@@ -1,0 +1,119 @@
+.agents/skills/domain-modeling/ADR-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-47
+.gitignore
+  s_21f53fe207cc91::t_dc305b5d1d76e6 1-4
+AGENTS.md
+  s_21f53fe207cc91::t_8e87fb22e6c9de 1-16
+.agents/skills/prototype/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-30
+.agents/skills/writing-great-skills/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-83
+.agents/skills/code-review/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-89
+.agents/skills/research/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-12
+.agents/skills/handoff/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-16
+docs/agents/triage-labels.md
+  s_21f53fe207cc91::t_8e87fb22e6c9de 1-14
+.agents/skills/setup-matt-pocock-skills/issue-tracker-github.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-45
+.agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh
+  s_21f53fe207cc91::t_e60d0de884e549 1-41
+.agents/skills/triage/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-112
+.agents/skills/writing-great-skills/GLOSSARY.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-201
+.agents/skills/teach/RESOURCES-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-32
+.agents/skills/INSTALL.md
+  s_21f53fe207cc91::t_657674f8c59f12 1-41
+.agents/skills/diagnosing-bugs/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-134
+.agents/skills/setup-matt-pocock-skills/issue-tracker-local.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-30
+.agents/skills/subagent-orchestrator/SKILL.md
+  s_21f53fe207cc91::t_dc305b5d1d76e6 1-19
+.agents/skills/grill-me/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-7
+.agents/skills/domain-modeling/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-74
+.agents/skills/grilling/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-12
+.agents/skills/setup-matt-pocock-skills/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-127
+.agents/skills/tdd/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-36
+.agents/skills/codebase-design/DEEPENING.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-37
+.agents/skills/teach/GLOSSARY-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-35
+.agents/skills/domain-modeling/CONTEXT-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-60
+.agents/skills/teach/LEARNING-RECORD-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-46
+.agents/skills/teach/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-140
+.agents/skills/triage/AGENT-BRIEF.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-207
+.agents/skills/wayfinder/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-127
+docs/agents/issue-tracker.md
+  s_21f53fe207cc91::t_8e87fb22e6c9de 1-18
+docs/agents/domain.md
+  s_21f53fe207cc91::t_8e87fb22e6c9de 1-25
+.agents/skills/codebase-design/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-114
+.agents/skills/improve-codebase-architecture/HTML-REPORT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-123
+.agents/skills/codebase-design/DESIGN-IT-TWICE.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-44
+.agents/skills/ask-matt/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-76
+.agents/skills/setup-matt-pocock-skills/domain.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-51
+.agents/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-46
+.agents/skills/tdd/mocking.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-59
+CLAUDE.md
+  s_21f53fe207cc91::t_8e87fb22e6c9de 1-2
+.agents/skills/implement/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-15
+.agents/skills/improve-codebase-architecture/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-66
+.agents/skills/tdd/tests.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-77
+.agents/skills/to-spec/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-75
+.agents/skills/prototype/UI.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-112
+.agents/skills/grill-with-docs/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-7
+.agents/skills/teach/MISSION-FORMAT.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-31
+.agents/skills/setup-matt-pocock-skills/triage-labels.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-15
+.agents/skills/to-tickets/SKILL.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-112
+.agents/skills/prototype/LOGIC.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-79
+.agents/skills/triage/OUT-OF-SCOPE.md
+  s_21f53fe207cc91::t_e60d0de884e549 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.10",
+  "base_commit_sha": "5e34e7dfea0938d3e6633db8ee385df6aaa050a6",
+  "prompts": {},
+  "sessions": {
+    "s_21f53fe207cc91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f38b2-b435-7ad3-b9e2-6ad0505034d2",
+        "model": "gpt-5.5"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

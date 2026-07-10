@@ -1,0 +1,73 @@
+apps/linear-agent/src/db/migrations.ts
+  s_fdfdce1a120e37::t_a1be0e5da7aaa0 14-21,25-31,62-63,71-75
+packages/conductor-client/test/transcript.test.ts
+  s_7f63479cbf30da::t_28ebcd0d34c972 48-58,72-73,77-78
+apps/linear-agent/src/db/oauthStates.ts
+  s_fdfdce1a120e37::t_33505b982e4b7a 6-20
+apps/linear-agent/test/unit/outbox.test.ts
+  s_fdfdce1a120e37::t_69a782b927c5d0 72,76-133
+  s_7f63479cbf30da::t_4f1734997afc5e 134
+apps/linear-agent/test/scenarios/stop-command.test.ts
+  s_7f63479cbf30da::t_98c8f3dc61e584 177-254
+apps/linear-agent/src/runs/provision.ts
+  s_fdfdce1a120e37::t_923ea49825e0f4 128
+apps/linear-agent/src/runs/recovery.ts
+  s_7f63479cbf30da::t_ab7cdb77abe60d 5-7,14-17,19-45,56,73,85,95
+  s_7f63479cbf30da::t_d826bfe1888d7c 18
+  s_7f63479cbf30da::t_b64a08585c0edd 96
+apps/linear-agent/src/http/oauth.ts
+  s_fdfdce1a120e37::t_1541443ef2518e 13
+apps/linear-agent/src/index.ts
+  s_fdfdce1a120e37::t_a6e6c1ae99a194 46-47
+apps/linear-agent/test/scenarios/missing-env.test.ts
+  s_7f63479cbf30da::t_f8826e175ace7c 46-55
+packages/conductor-client/test/client.test.ts
+  s_fdfdce1a120e37::t_9ad4c5dc24d496 219-248
+  s_7f63479cbf30da::t_014d5e698b23e0 217-218
+apps/linear-agent/test/scenarios/webhook-rejects.test.ts
+  s_7f63479cbf30da::t_d841e7bce3e293 16,29,33,39,50-51
+apps/linear-agent/src/linear/client.ts
+  s_fdfdce1a120e37::t_c450f97e9f10db 221
+  s_fdfdce1a120e37::t_92e7972f1c9d27 21,23-25
+  s_fdfdce1a120e37::t_7dae74e7865c99 219-220,222
+apps/linear-agent/test/unit/db-migrations.test.ts
+  s_fdfdce1a120e37::t_baadd9b59f8e90 3-5,10,16-21,50-86,91
+  s_fdfdce1a120e37::t_7819f8701cafb3 87-90
+  s_fdfdce1a120e37::t_43ada6a21593d8 92-93
+apps/linear-agent/src/http/health.ts
+  s_fdfdce1a120e37::t_be9e3a34066a8d 10
+packages/conductor-client/src/client.ts
+  s_fdfdce1a120e37::t_92b95d82722a12 22-29,33,35-40,60-61,95,100,237-253
+apps/linear-agent/test/unit/webhook-verify.test.ts
+  s_7f63479cbf30da::t_896b66a448438a 72-77
+apps/linear-agent/src/outbox/outbox.ts
+  s_fdfdce1a120e37::t_0725038686f4e8 207-215
+apps/linear-agent/test/unit/db-aux.test.ts
+  s_fdfdce1a120e37::t_6366785eca6a45 66,70,74-84,87-95,97-102
+  s_fdfdce1a120e37::t_24b52d35265149 85-86,96
+  s_fdfdce1a120e37::t_9082108fb5ad48 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "795d38b017c8dfa026186c06d045934a1a92a72c",
+  "prompts": {},
+  "sessions": {
+    "s_7f63479cbf30da": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c58fb2ac-7846-4018-a0db-dc774ec70ed3",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_fdfdce1a120e37": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "9af24086-fb03-45ee-b88b-92367feb543d",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

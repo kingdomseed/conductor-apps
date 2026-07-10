@@ -1,0 +1,112 @@
+apps/linear-agent/src/http/health.ts
+  s_bf71ec2e92704d::t_65ec8af500a6d6 6,10,13
+apps/linear-agent/test/scenarios/duplicate-created.test.ts
+  s_bf71ec2e92704d::t_9ae11c5a9ed066 98-160,167-209
+  s_bf71ec2e92704d::t_39ac71d9a297a3 161-166
+  s_bf71ec2e92704d::t_b1852ff63b3faf 75-80
+apps/linear-agent/test/unit/db-aux.test.ts
+  s_bf71ec2e92704d::t_f3a9babf1cebb0 34-35,52-59
+apps/linear-agent/test/unit/http-webhook.test.ts
+  s_3aa0d930c9886a::t_e97bdf02ba0755 388
+  s_3aa0d930c9886a::t_16df6e0e2729cf 299,317
+  s_3aa0d930c9886a::t_b30a8780dcea25 159-173
+  s_3aa0d930c9886a::t_2e2895fa1313ea 360
+apps/linear-agent/src/linear/client.ts
+  s_3aa0d930c9886a::t_cf95f2d8d4b775 275-294
+  s_3aa0d930c9886a::t_44072920965a3c 31-38
+SPEC.md
+  s_bf71ec2e92704d::t_ce31215220b0d2 59,61-68,70-71,76-79
+apps/linear-agent/src/runs/provision.ts
+  s_1b3982fac51c81::t_fad247d1a7bb22 149-177
+apps/linear-agent/src/webhooks/schemas.ts
+  s_3aa0d930c9886a::t_a901b4e19cffe6 96,112
+  s_3aa0d930c9886a::t_6ce52fa43e15cd 18,32
+apps/linear-agent/src/db/database.ts
+  s_bf71ec2e92704d::t_3e593eca5322dd 34-37,46-52
+apps/linear-agent/test/harness/webhook.ts
+  s_3aa0d930c9886a::t_00f4e1c0d73bac 22
+  s_3aa0d930c9886a::t_af4ec97f4df160 69-81,89
+apps/linear-agent/test/scenarios/stop-command.test.ts
+  s_3aa0d930c9886a::t_253306b625ff10 94-176
+apps/linear-agent/src/config.ts
+  s_bf71ec2e92704d::t_699738d39c23f5 28-30
+  s_bf71ec2e92704d::t_ad6afe23b32048 72
+apps/linear-agent/test/unit/webhook-parse.test.ts
+  s_3aa0d930c9886a::t_6cc6a377213743 70-144
+apps/linear-agent/src/runs/prompted.ts
+  s_3aa0d930c9886a::t_37ac1f8cade646 180,192,220
+  s_3aa0d930c9886a::t_c4200076e11292 36-44,62-75,85-93,99-114,118-157,161-176,187-191,193-201,215-219,221-229
+  s_21898373643195::t_6d9b1255734a7f 182
+.gitignore
+  s_1b3982fac51c81::t_99f8dc63db8b33 11-13
+apps/linear-agent/test/harness/env.ts
+  s_bf71ec2e92704d::t_357321ba5651e2 28,32
+  s_bf71ec2e92704d::t_b273b794d63ebe 29-31
+biome.json
+  s_1b3982fac51c81::t_3e616860144669 4-11
+apps/linear-agent/test/unit/config.test.ts
+  s_bf71ec2e92704d::t_3c622e55d16d0b 87-100
+apps/linear-agent/src/http/webhooks.ts
+  s_3aa0d930c9886a::t_12ba2040fc0c45 128
+apps/linear-agent/src/linear/schemas.ts
+  s_bf71ec2e92704d::t_7f0951d3464c93 8-19,30
+apps/linear-agent/src/webhooks/verify.ts
+  s_3aa0d930c9886a::t_9860fcdf460970 66-72
+apps/linear-agent/src/webhooks/parse.ts
+  s_3aa0d930c9886a::t_8231ca785a70d4 53,64
+apps/linear-agent/src/db/turns.ts
+  s_1b3982fac51c81::t_42d608ccf69cc1 67-71,87-89,116-118,121-123
+apps/linear-agent/test/harness/app.ts
+  s_bf71ec2e92704d::t_afea92832a6823 43-44,73-80,86-88,108-137,139-145
+  s_bf71ec2e92704d::t_ea12c904d1d2f2 147-148,180,183-184,188,194-195,206-207,214-218,224,229,231-234,237,241,247
+  s_bf71ec2e92704d::t_137dd609ba4762 85
+  s_ebe4dbba1d6021::t_7c88cc99f380bb 81,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "8764aef652872af7ce89fd8f22965d5078ed0ed1",
+  "prompts": {},
+  "sessions": {
+    "s_1b3982fac51c81": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4e60a54a-dfb9-43c7-978a-6111c80ee2d1",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_21898373643195": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4c72-0f0f-7f92-818d-a03bb95323cb",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_3aa0d930c9886a": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4c0626d9-db5d-43b4-a306-fa2dedc2486f",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_bf71ec2e92704d": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "6cbcd9c3-a729-46ba-9f9a-6937287e2d06",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_ebe4dbba1d6021": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4cee-29b4-7ea1-8ef5-cb9756fa722f",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+apps/linear-agent/src/runs/provision.ts
+  s_48c49145d0caaa::t_5ec33db5c196ed 5,43,50-54,103-113,143-147,171-174,200-203,207-210,225-231,235-266,268-271,273-274,276-278,286-289,325-328,338-341,358-370
+  s_48c49145d0caaa::t_fb522ef72184d1 371-372
+apps/linear-agent/test/scenarios/stop-during-provision.test.ts
+  s_48c49145d0caaa::t_1dc888c0b723fa 1-85
+apps/linear-agent/test/harness/fake-conductor.ts
+  s_48c49145d0caaa::t_c0b408eec71275 127-129,150-152
+  s_48c49145d0caaa::t_0a65be812d732f 67-69
+apps/linear-agent/src/index.ts
+  s_48c49145d0caaa::t_43650013dc4773 20,26-27,127-140
+apps/linear-agent/src/runs/poller.ts
+  s_48c49145d0caaa::t_fbc4c6299d92d3 31
+  s_48c49145d0caaa::t_793cd8f9d09150 60-64
+  s_48c49145d0caaa::t_b61d6aefa10e42 88,91-100
+apps/linear-agent/src/runs/index.ts
+  s_48c49145d0caaa::t_a82563df257b5a 18
+  s_48c49145d0caaa::t_cffafbe9d45bad 19-23
+apps/linear-agent/src/db/runs.ts
+  s_48c49145d0caaa::t_477dd95aec7364 199-201,207,217,226-232
+  s_48c49145d0caaa::t_9ab0d96ca21fad 37-40
+apps/linear-agent/src/runs/prompted.ts
+  s_48c49145d0caaa::t_64c3268498f11f 129-136
+  s_48c49145d0caaa::t_7ff389e12ac2ca 141
+apps/linear-agent/test/scenarios/shutdown-drain.test.ts
+  s_48c49145d0caaa::t_d8663df7aebe31 12,59-67
+  s_48c49145d0caaa::t_77aa3c415763b3 1-11,13-58,68-84
+apps/linear-agent/test/unit/oauth-timeout.test.ts
+  s_cfdfef9673d096::t_615794a6dc0d67 1-168
+apps/linear-agent/test/unit/db-turns.test.ts
+  s_48c49145d0caaa::t_e6e7148fe56d91 184-189,211-239
+  s_21898373643195::t_74937dd03ef5c1 240-241
+apps/linear-agent/test/unit/db-runs.test.ts
+  s_48c49145d0caaa::t_61daa5fdf27d63 146-184
+apps/linear-agent/test/harness/types.ts
+  s_48c49145d0caaa::t_fd6fab53edeab7 86-93
+  s_48c49145d0caaa::t_a4d3c9bd7f0cb5 3-4,7
+  s_21898373643195::t_08b60a73f8fd78 8
+apps/linear-agent/test/harness/fake-linear.ts
+  s_48c49145d0caaa::t_24577a448af02c 173-174,176
+  s_48c49145d0caaa::t_8ce690777a729d 82,97,175
+apps/linear-agent/src/outbox/worker.ts
+  s_48c49145d0caaa::t_49e031ed501741 57-61
+  s_48c49145d0caaa::t_436f3f9b1dabaa 75,78-87
+  s_48c49145d0caaa::t_0a46803c0fdd76 27
+apps/linear-agent/src/linear/oauth.ts
+  s_cfdfef9673d096::t_e369ddca1b1ca9 104
+  s_cfdfef9673d096::t_3957067339d7d4 6-7,33-34,43-44,47-53,89-103,105-109,129-133,140-141,167-171,177-178
+apps/linear-agent/test/harness/gate.ts
+  s_48c49145d0caaa::t_036111db18fd36 1-50
+apps/linear-agent/test/scenarios/stop-during-pending-send.test.ts
+  s_48c49145d0caaa::t_85f78aafb03cb4 1-107
+apps/linear-agent/src/db/turns.ts
+  s_48c49145d0caaa::t_aaf386d4ae06b9 148-153,155-158,164,177-181
+  s_48c49145d0caaa::t_2c8307930ea0a3 280-297
+  s_48c49145d0caaa::t_7592b493e7324c 48-51
+apps/linear-agent/test/harness/index.ts
+  s_48c49145d0caaa::t_eee9803396431b 14-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "746a86436938123a097416d4df97f1b4280c1af2",
+  "prompts": {},
+  "sessions": {
+    "s_21898373643195": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4c72-0f0f-7f92-818d-a03bb95323cb",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_48c49145d0caaa": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "8e1e287c-0c41-4cd9-a4c1-525a48541125",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_cfdfef9673d096": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "2b0b2a1b-7383-47c7-aca5-6b623968a9a6",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

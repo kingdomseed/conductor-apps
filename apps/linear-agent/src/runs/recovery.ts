@@ -1,6 +1,11 @@
-import { provisionRun } from "./provision.ts";
+import { dispatchPendingTurn, provisionRun } from "./provision.ts";
 import type { AppContext } from "./types.ts";
-import { enqueueError, linearFailureBody } from "./writeback.ts";
+import {
+  enqueueError,
+  errorMessage,
+  failRunVisible,
+  linearFailureBody,
+} from "./writeback.ts";
 
 /** Cap cross-run provision concurrency during boot recovery (SPEC §6.9). */
 const BOOT_RECOVERY_CONCURRENCY = 3;
@@ -45,7 +50,8 @@ function runBoundedPool(tasks: Array<() => Promise<void>>, concurrency: number):
 
 /**
  * On boot: mark interrupted create-window runs ambiguous, resume un-provisioned
- * runs, and leave turn_active / outbox work to their workers (SPEC §6.9).
+ * runs, re-activate ready/complete runs stuck with a sent turn, and dispatch
+ * durable pending follow-ups on complete runs (SPEC §6.9).
  */
 export function recoverOnBoot(ctx: AppContext): {
   ambiguous: number;
@@ -82,11 +88,62 @@ export function recoverOnBoot(ctx: AppContext): {
 
   for (const phase of ["target_bound", "linked", "ready"] as const) {
     for (const run of ctx.repos.runs.listRunsByPhase(phase)) {
+      // F12: ready + sent turn never reached turn_active — advance so poller resumes.
+      if (phase === "ready") {
+        const sent = ctx.repos.turns.getActiveTurn(
+          run.organizationId,
+          run.agentSessionId,
+        );
+        if (sent !== null) {
+          ctx.repos.runs.advanceRunPhase(
+            run.organizationId,
+            run.agentSessionId,
+            "turn_active",
+            ctx.now(),
+          );
+          resumed += 1;
+          continue;
+        }
+      }
       toResume.push(() =>
         provisionRun(ctx, {
           organizationId: run.organizationId,
           agentSessionId: run.agentSessionId,
         }),
+      );
+      resumed += 1;
+    }
+  }
+
+  // F11/F12: complete-phase runs with a sent turn or durable pending follow-up.
+  for (const run of ctx.repos.runs.listRunsByPhase("complete")) {
+    const sent = ctx.repos.turns.getActiveTurn(run.organizationId, run.agentSessionId);
+    if (sent !== null) {
+      ctx.repos.runs.advanceRunPhase(
+        run.organizationId,
+        run.agentSessionId,
+        "turn_active",
+        ctx.now(),
+      );
+      resumed += 1;
+      continue;
+    }
+    const pending = ctx.repos.turns.getPendingTurn(
+      run.organizationId,
+      run.agentSessionId,
+    );
+    if (pending !== null) {
+      toResume.push(() =>
+        dispatchPendingTurn(ctx, run.organizationId, run.agentSessionId).catch(
+          (error: unknown) => {
+            failRunVisible(
+              ctx,
+              run.organizationId,
+              run.agentSessionId,
+              errorMessage(error),
+            );
+          },
+        ),
       );
       resumed += 1;
     }

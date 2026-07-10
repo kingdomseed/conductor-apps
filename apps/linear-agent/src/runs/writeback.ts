@@ -3,13 +3,34 @@ import type { OutboxItem, OutboxKind } from "../outbox/index.ts";
 import type { AppContext } from "./types.ts";
 import { OWNER_BOUND_REJECTION_BODY } from "./types.ts";
 
+/**
+ * Stable UUID v4-shaped id from an arbitrary seed. Sets version=4 and
+ * variant=10xx so Linear's AgentActivityCreateInput.id accepts it.
+ */
+export function deterministicUuid(seed: string): string {
+  const hex = createHash("sha256").update(seed).digest("hex").slice(0, 32);
+  const chars = hex.split("");
+  chars[12] = "4";
+  const variantNibble = Number.parseInt(chars[16] ?? "0", 16);
+  chars[16] = ((variantNibble & 0x3) | 0x8).toString(16);
+  const out = chars.join("");
+  return `${out.slice(0, 8)}-${out.slice(8, 12)}-${out.slice(12, 16)}-${out.slice(16, 20)}-${out.slice(20, 32)}`;
+}
+
 /** Stable UUID so duplicate deliveries reuse the same preallocated Linear activity id. */
 export function rejectionActivityId(organizationId: string, eventKey: string): string {
-  const hex = createHash("sha256")
-    .update(`rejection\0${organizationId}\0${eventKey}`)
-    .digest("hex")
-    .slice(0, 32);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  return deterministicUuid(`rejection\0${organizationId}\0${eventKey}`);
+}
+
+export function responseActivityId(messageId: string): string {
+  return deterministicUuid(`response\0${messageId}`);
+}
+
+export function thoughtActivityId(
+  organizationId: string,
+  agentSessionId: string,
+): string {
+  return deterministicUuid(`thought\0${organizationId}\0${agentSessionId}`);
 }
 
 function ensureActivity(
@@ -165,6 +186,38 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown integration failure.";
 }
 
+/**
+ * Fail the run without a visible Linear error activity. Used for launch-validity
+ * ignores (dismissed/archived/ended/status) that must stay non-noisy.
+ */
+export function failRunQuiet(
+  ctx: AppContext,
+  organizationId: string,
+  agentSessionId: string,
+  message: string,
+): void {
+  if (ctx.shuttingDown) {
+    return;
+  }
+  const now = ctx.now();
+  ctx.db.transaction(() => {
+    ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
+    const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
+    if (active !== null) {
+      try {
+        ctx.repos.turns.markFailed({
+          organizationId,
+          agentSessionId,
+          messageId: active.messageId,
+          now,
+        });
+      } catch {
+        // Turn may already be terminal.
+      }
+    }
+  })();
+}
+
 /** Fail the run and enqueue a single visible Linear error activity. */
 export function failRunVisible(
   ctx: AppContext,
@@ -176,21 +229,23 @@ export function failRunVisible(
     return;
   }
   const now = ctx.now();
-  ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
-  const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
-  if (active !== null) {
-    try {
-      ctx.repos.turns.markFailed({
-        organizationId,
-        agentSessionId,
-        messageId: active.messageId,
-        now,
-      });
-    } catch {
-      // Turn may already be terminal.
+  ctx.db.transaction(() => {
+    ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
+    const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
+    if (active !== null) {
+      try {
+        ctx.repos.turns.markFailed({
+          organizationId,
+          agentSessionId,
+          messageId: active.messageId,
+          now,
+        });
+      } catch {
+        // Turn may already be terminal.
+      }
     }
-  }
-  enqueueError(ctx, organizationId, agentSessionId, linearFailureBody(message));
+    enqueueError(ctx, organizationId, agentSessionId, linearFailureBody(message));
+  })();
 }
 
 export type OutboxDispatchDeps = {

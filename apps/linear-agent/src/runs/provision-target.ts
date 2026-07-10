@@ -41,7 +41,20 @@ export async function waitForWorkspaceReady(
   let lastStatus = "unknown";
 
   while (ctx.now() < deadline) {
-    const status = await ctx.conductor.getWorkspaceStatus(workspaceId);
+    let status: Awaited<ReturnType<typeof ctx.conductor.getWorkspaceStatus>>;
+    try {
+      status = await ctx.conductor.getWorkspaceStatus(workspaceId);
+    } catch (error) {
+      // Transient status-read failures (502, reset, timeout) must not kill the run;
+      // keep polling until the existing deadline, matching SessionPoller.
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error(
+        `[runs/provision] workspace status read failed for ${workspaceId}: ${detail}`,
+      );
+      await Bun.sleep(ctx.config.conductorStatusPollMs);
+      continue;
+    }
+
     if (status.workspaceId !== workspaceId) {
       throw new Error("Conductor returned status for a different workspace.");
     }

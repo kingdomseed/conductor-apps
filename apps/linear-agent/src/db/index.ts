@@ -18,6 +18,7 @@ export {
   type MarkFailedInput,
   type MarkRespondedInput,
   type MarkSentInput,
+  type TurnKind,
   TurnsRepository,
 } from "./turns.ts";
 export {

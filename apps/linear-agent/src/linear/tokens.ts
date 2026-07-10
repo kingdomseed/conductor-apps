@@ -3,8 +3,18 @@ import type {
   InstallationIdentity,
   InstallationsRepository,
 } from "../db/installations.ts";
-import { LinearClient } from "./client.ts";
+import {
+  type AttachExternalUrlInput,
+  type CreateActivityInput,
+  LinearApiError,
+  LinearClient,
+} from "./client.ts";
 import { refreshAccessToken } from "./oauth.ts";
+import type {
+  LinearAgentSession,
+  LinearExternalLink,
+  LinearViewerIdentity,
+} from "./schemas.ts";
 
 /** Refresh when expiry is within this window (SPEC §7). */
 export const TOKEN_REFRESH_SKEW_MS = 5 * 60 * 1_000;
@@ -28,8 +38,74 @@ export type LinearTokenProviderOptions = {
 };
 
 /**
+ * LinearClient wrapper that force-refreshes once on HTTP 401 and retries the
+ * call. Call sites keep using getClient() without knowing about auth retry.
+ */
+export class AuthRetryLinearClient {
+  #client: LinearClient;
+  readonly #provider: LinearTokenProvider;
+  readonly #organizationId: string;
+
+  constructor(
+    client: LinearClient,
+    provider: LinearTokenProvider,
+    organizationId: string,
+  ) {
+    this.#client = client;
+    this.#provider = provider;
+    this.#organizationId = organizationId;
+  }
+
+  async fetchViewerIdentity(): Promise<LinearViewerIdentity> {
+    return this.#withAuthRetry((client) => client.fetchViewerIdentity());
+  }
+
+  async readAgentSession(agentSessionId: string): Promise<LinearAgentSession | null> {
+    return this.#withAuthRetry((client) => client.readAgentSession(agentSessionId));
+  }
+
+  async readAgentSessionExternalLinks(
+    agentSessionId: string,
+  ): Promise<LinearExternalLink[]> {
+    return this.#withAuthRetry((client) =>
+      client.readAgentSessionExternalLinks(agentSessionId),
+    );
+  }
+
+  async attachExternalUrl(input: AttachExternalUrlInput): Promise<void> {
+    return this.#withAuthRetry((client) => client.attachExternalUrl(input));
+  }
+
+  async createThoughtActivity(input: CreateActivityInput): Promise<string> {
+    return this.#withAuthRetry((client) => client.createThoughtActivity(input));
+  }
+
+  async createResponseActivity(input: CreateActivityInput): Promise<string> {
+    return this.#withAuthRetry((client) => client.createResponseActivity(input));
+  }
+
+  async createErrorActivity(input: CreateActivityInput): Promise<string> {
+    return this.#withAuthRetry((client) => client.createErrorActivity(input));
+  }
+
+  async #withAuthRetry<T>(fn: (client: LinearClient) => Promise<T>): Promise<T> {
+    try {
+      return await fn(this.#client);
+    } catch (error) {
+      if (!(error instanceof LinearApiError) || error.status !== 401) {
+        throw error;
+      }
+      const accessToken = await this.#provider.forceRefresh(this.#organizationId);
+      this.#client = this.#provider.createClient(accessToken);
+      return await fn(this.#client);
+    }
+  }
+}
+
+/**
  * Supplies a LinearClient with a fresh access token. Refreshes and persists the
- * encrypted token bundle when `expires_at` is within five minutes.
+ * encrypted token bundle when `expires_at` is within five minutes. Also force-
+ * refreshes once on HTTP 401 via AuthRetryLinearClient.
  */
 export class LinearTokenProvider {
   readonly #installations: InstallationsRepository;
@@ -50,12 +126,20 @@ export class LinearTokenProvider {
     this.#tokenUrl = options.tokenUrl;
   }
 
-  async getClient(organizationId: string): Promise<LinearClient> {
-    const accessToken = await this.getAccessToken(organizationId);
+  createClient(accessToken: string): LinearClient {
     return new LinearClient({
       accessToken,
       ...(this.#graphqlUrl !== undefined ? { graphqlUrl: this.#graphqlUrl } : {}),
     });
+  }
+
+  async getClient(organizationId: string): Promise<AuthRetryLinearClient> {
+    const accessToken = await this.getAccessToken(organizationId);
+    return new AuthRetryLinearClient(
+      this.createClient(accessToken),
+      this,
+      organizationId,
+    );
   }
 
   async getAccessToken(organizationId: string): Promise<string> {
@@ -72,19 +156,15 @@ export class LinearTokenProvider {
     if (!this.#needsRefresh(installation, this.#now())) {
       return installation.accessToken;
     }
+    return this.#coalescedRefresh(installation.organizationId, false);
+  }
 
-    const inFlight = this.#refreshInFlight.get(installation.organizationId);
-    if (inFlight !== undefined) {
-      return inFlight;
-    }
-
-    const refreshPromise = this.#refreshAndPersist(installation.organizationId).finally(
-      () => {
-        this.#refreshInFlight.delete(installation.organizationId);
-      },
-    );
-    this.#refreshInFlight.set(installation.organizationId, refreshPromise);
-    return refreshPromise;
+  /**
+   * Force a refresh regardless of expiresAt (e.g. after Linear HTTP 401).
+   * Shares the same single-flight map as ensureFresh.
+   */
+  async forceRefresh(organizationId: string): Promise<string> {
+    return this.#coalescedRefresh(organizationId, true);
   }
 
   #needsRefresh(installation: Installation, now: number): boolean {
@@ -94,11 +174,24 @@ export class LinearTokenProvider {
     );
   }
 
+  async #coalescedRefresh(organizationId: string, force: boolean): Promise<string> {
+    const inFlight = this.#refreshInFlight.get(organizationId);
+    if (inFlight !== undefined) {
+      return inFlight;
+    }
+
+    const refreshPromise = this.#refreshAndPersist(organizationId, force).finally(() => {
+      this.#refreshInFlight.delete(organizationId);
+    });
+    this.#refreshInFlight.set(organizationId, refreshPromise);
+    return refreshPromise;
+  }
+
   /**
    * Single-flight refresh: re-read the row so a waiter that raced in with a
    * stale snapshot does not replay an already-rotated refresh_token.
    */
-  async #refreshAndPersist(organizationId: string): Promise<string> {
+  async #refreshAndPersist(organizationId: string, force: boolean): Promise<string> {
     const now = this.#now();
     const current = await this.#installations.get(organizationId);
     if (current === null) {
@@ -107,7 +200,7 @@ export class LinearTokenProvider {
       );
     }
 
-    if (!this.#needsRefresh(current, now)) {
+    if (!force && !this.#needsRefresh(current, now)) {
       return current.accessToken;
     }
 

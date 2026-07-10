@@ -9,6 +9,7 @@ import {
   enqueueResponse,
   errorMessage,
   failRunVisible,
+  responseActivityId,
   terminalResponseBody,
 } from "./writeback.ts";
 
@@ -211,27 +212,51 @@ export class SessionPoller {
     }
 
     const routingUrl = routingUrlForRun(this.#ctx, run);
-    const activityId = enqueueResponse(
-      this.#ctx,
-      run.organizationId,
-      run.agentSessionId,
-      terminalResponseBody(finalAnswer, routingUrl),
-    );
-
+    const body = terminalResponseBody(finalAnswer, routingUrl);
+    const activityId = responseActivityId(turn.messageId);
     const now = this.#ctx.now();
-    this.#ctx.repos.turns.markResponded({
-      organizationId: run.organizationId,
-      agentSessionId: run.agentSessionId,
-      messageId: turn.messageId,
-      responseActivityId: activityId,
-      now,
-    });
-    this.#ctx.repos.runs.advanceRunPhase(
-      run.organizationId,
-      run.agentSessionId,
-      "complete",
-      now,
-    );
+
+    // Re-check turn status inside the transaction so an owner stop/failure
+    // during the async transcript read cannot produce a late final answer (F6).
+    let completed = false;
+    this.#ctx.db.transaction(() => {
+      const current = this.#ctx.repos.turns.getActiveTurn(
+        run.organizationId,
+        run.agentSessionId,
+      );
+      if (current === null || current.messageId !== turn.messageId) {
+        return;
+      }
+      if (current.status !== "sent") {
+        return;
+      }
+      enqueueResponse(
+        this.#ctx,
+        run.organizationId,
+        run.agentSessionId,
+        body,
+        activityId,
+      );
+      this.#ctx.repos.turns.markResponded({
+        organizationId: run.organizationId,
+        agentSessionId: run.agentSessionId,
+        messageId: turn.messageId,
+        responseActivityId: activityId,
+        now,
+      });
+      this.#ctx.repos.runs.advanceRunPhase(
+        run.organizationId,
+        run.agentSessionId,
+        "complete",
+        now,
+      );
+      completed = true;
+    })();
+
+    if (!completed) {
+      this.clearBackoff(turn.messageId);
+      return;
+    }
     this.clearBackoff(turn.messageId);
 
     // Dispatch any queued owner follow-up (SPEC §8.1).

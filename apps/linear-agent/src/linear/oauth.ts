@@ -26,6 +26,8 @@ export type ExchangeAuthorizationCodeInput = {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  /** Override token endpoint (tests / local doubles). */
+  tokenUrl?: string;
 };
 
 export type RefreshAccessTokenInput = {
@@ -89,7 +91,8 @@ export async function exchangeAuthorizationCode(
   input: ExchangeAuthorizationCodeInput,
 ): Promise<LinearTokenBundle> {
   const operation = "Linear OAuth code exchange";
-  const response = await fetch(LINEAR_TOKEN_URL, {
+  const tokenUrl = input.tokenUrl ?? LINEAR_TOKEN_URL;
+  const response = await fetch(tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

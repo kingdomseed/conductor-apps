@@ -3,10 +3,10 @@ import { highestSessionIndex } from "@conductor-apps/conductor-client";
 import type { Run } from "../domain/types.ts";
 import { buildInitialPrompt } from "../prompt/normalize.ts";
 import {
-  buildRoutingUrl,
-  type RoutingPayload,
-  verifyRoutingUrl,
-} from "../routing/marker.ts";
+  recoverTargetFromLinear,
+  routingUrlForRun,
+  validateLaunchSession,
+} from "./provision-launch.ts";
 import {
   applyLinearWorkspaceName,
   bindProvisionedTarget,
@@ -23,79 +23,10 @@ import {
   errorMessage,
   failRunVisible,
   linearFailureBody,
+  thoughtActivityId,
 } from "./writeback.ts";
 
-function routingPayloadForRun(run: Run): RoutingPayload {
-  if (run.workspaceId === null || run.conductorSessionId === null) {
-    throw new Error("Run cannot produce a complete routing marker.");
-  }
-  return {
-    version: 1,
-    organizationId: run.organizationId,
-    agentSessionId: run.agentSessionId,
-    workspaceId: run.workspaceId,
-    sessionId: run.conductorSessionId,
-    ownerLinearUserId: run.ownerLinearUserId,
-    ownerConductorUserId: run.ownerConductorUserId,
-  };
-}
-
-export function routingUrlForRun(ctx: AppContext, run: Run): string {
-  return buildRoutingUrl({
-    publicBaseUrl: ctx.config.publicBaseUrl,
-    signingSecret: ctx.config.routingMarkerSigningSecret,
-    payload: routingPayloadForRun(run),
-  });
-}
-
-async function recoverTargetFromLinear(
-  ctx: AppContext,
-  run: Run,
-): Promise<{ workspaceId: string; sessionId: string; deepLink: string } | null> {
-  const client = await ctx.tokens.getClient(run.organizationId);
-  const links = await client.readAgentSessionExternalLinks(run.agentSessionId);
-  const candidates = links.filter((link) => link.label === OPEN_IN_CONDUCTOR_LABEL);
-  if (candidates.length === 0) {
-    return null;
-  }
-
-  const payloads: RoutingPayload[] = [];
-  for (const link of candidates) {
-    const payload = verifyRoutingUrl({
-      value: link.url,
-      publicBaseUrl: ctx.config.publicBaseUrl,
-      signingSecret: ctx.config.routingMarkerSigningSecret,
-    });
-    if (
-      payload.organizationId !== run.organizationId ||
-      payload.agentSessionId !== run.agentSessionId ||
-      payload.ownerLinearUserId !== run.ownerLinearUserId ||
-      payload.ownerConductorUserId !== run.ownerConductorUserId
-    ) {
-      throw new Error("Linear routing marker does not match the run owner binding.");
-    }
-    payloads.push(payload);
-  }
-
-  const targets = new Map(
-    payloads.map((payload) => [`${payload.workspaceId}\0${payload.sessionId}`, payload]),
-  );
-  if (targets.size !== 1) {
-    throw new Error("Linear Agent Session contains conflicting routing markers.");
-  }
-
-  const first = targets.values().next();
-  if (first.done) {
-    throw new Error("Linear routing marker recovery produced no target.");
-  }
-  const payload = first.value;
-  const workspace = await ctx.conductor.getWorkspace(payload.workspaceId);
-  return {
-    workspaceId: payload.workspaceId,
-    sessionId: payload.sessionId,
-    deepLink: workspace.deepLink,
-  };
-}
+export { routingUrlForRun } from "./provision-launch.ts";
 
 async function sendTurnPrompt(
   ctx: AppContext,
@@ -135,10 +66,6 @@ async function sendTurnPrompt(
   }
 }
 
-/**
- * Provision (or recover) a Conductor target for a claimed run, attach the
- * signed Open-in-Conductor link, wait for ready, and start the initial turn.
- */
 /**
  * One provisioner per run per process: duplicate `created` deliveries and
  * recovery re-enqueues join the in-flight provision instead of racing it
@@ -180,17 +107,43 @@ async function provisionRunExclusive(
       throw new Error("Claimed run disappeared before provisioning.");
     }
 
-    if (run.phase === "claimed") {
-      enqueueThought(ctx, run.organizationId, run.agentSessionId, THOUGHT_BODY);
-      const advanced = ctx.repos.runs.advanceRunPhase(
-        run.organizationId,
-        run.agentSessionId,
-        "acknowledged",
-        ctx.now(),
-      );
-      if (advanced.kind === "advanced") {
-        run = advanced.run;
+    // Launch-validity before thought / Conductor create (F1/F2).
+    if (
+      run.phase === "claimed" ||
+      run.phase === "acknowledged" ||
+      (run.workspaceId === null &&
+        run.phase !== "failed" &&
+        run.phase !== "ambiguous" &&
+        run.phase !== "complete")
+    ) {
+      const validated = await validateLaunchSession(ctx, run);
+      if (validated.kind === "rejected") {
+        return;
       }
+      run = validated.run;
+    }
+
+    if (run.phase === "claimed") {
+      // Thought + phase advance are atomic so a crash cannot leave phase=claimed
+      // after the session has already been acknowledged in Linear.
+      const organizationId = run.organizationId;
+      const agentSessionId = run.agentSessionId;
+      ctx.db.transaction(() => {
+        enqueueThought(
+          ctx,
+          organizationId,
+          agentSessionId,
+          THOUGHT_BODY,
+          thoughtActivityId(organizationId, agentSessionId),
+        );
+        ctx.repos.runs.advanceRunPhase(
+          organizationId,
+          agentSessionId,
+          "acknowledged",
+          ctx.now(),
+        );
+      })();
+      run = ctx.repos.runs.getRun(organizationId, agentSessionId) ?? run;
     }
 
     run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId) ?? run;
@@ -360,15 +313,21 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
     return;
   }
 
-  // Preserve any early owner follow-up queued before the initial turn starts.
-  const earlyFollowUp = ctx.repos.turns.getPendingTurn(
+  // Resume a durable pending initial after crash (never memory-only follow-up).
+  const existingInitial = ctx.repos.turns.getPendingInitialTurn(
     run.organizationId,
     run.agentSessionId,
   );
-  const preservedFollowUp =
-    earlyFollowUp === null
-      ? null
-      : { messageId: earlyFollowUp.messageId, body: earlyFollowUp.body };
+  if (existingInitial !== null) {
+    await sendTurnPrompt(
+      ctx,
+      run,
+      target.sessionId,
+      existingInitial.messageId,
+      existingInitial.body,
+    );
+    return;
+  }
 
   const messageId = randomUUID();
   const body = buildInitialPrompt({
@@ -376,27 +335,18 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
     promptContext: run.promptContext,
   });
 
+  // Insert initial without deleting any early owner follow-up (F9).
   ctx.repos.turns.createPendingTurn({
     organizationId: run.organizationId,
     agentSessionId: run.agentSessionId,
     messageId,
     body,
+    kind: "initial",
     now: ctx.now(),
-    replaceExistingPending: true,
+    replaceExistingPending: false,
   });
 
   await sendTurnPrompt(ctx, run, target.sessionId, messageId, body);
-
-  if (preservedFollowUp !== null) {
-    ctx.repos.turns.createPendingTurn({
-      organizationId: run.organizationId,
-      agentSessionId: run.agentSessionId,
-      messageId: preservedFollowUp.messageId,
-      body: preservedFollowUp.body,
-      now: ctx.now(),
-      replaceExistingPending: true,
-    });
-  }
 }
 
 /** Dispatch a queued owner follow-up once the prior turn has completed. */

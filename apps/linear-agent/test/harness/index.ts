@@ -3,7 +3,12 @@ export {
   type StartHarnessOptions,
   startScenarioHarness,
 } from "./app.ts";
-export { buildTestEnv, createIdentity, reservePort, TEST_SECRETS } from "./env.ts";
+export {
+  buildTestEnv,
+  createIdentity,
+  reservePort,
+  TEST_SECRETS,
+} from "./env.ts";
 export { type FakeConductor, startFakeConductor } from "./fake-conductor.ts";
 export { type FakeLinear, startFakeLinear } from "./fake-linear.ts";
 export {

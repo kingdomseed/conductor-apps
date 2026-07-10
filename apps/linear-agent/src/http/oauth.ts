@@ -66,9 +66,17 @@ export async function handleOauthCallback(ctx: AppContext, url: URL): Promise<Re
       clientId: ctx.config.linearOauthClientId,
       clientSecret: ctx.config.linearOauthClientSecret,
       redirectUri: oauthRedirectUri(ctx),
+      ...(ctx.config.linearOauthTokenUrl !== undefined
+        ? { tokenUrl: ctx.config.linearOauthTokenUrl }
+        : {}),
     });
 
-    const client = new LinearClient({ accessToken: token.accessToken });
+    const client = new LinearClient({
+      accessToken: token.accessToken,
+      ...(ctx.config.linearGraphqlUrl !== undefined
+        ? { graphqlUrl: ctx.config.linearGraphqlUrl }
+        : {}),
+    });
     const identity = await client.fetchViewerIdentity();
 
     if (identity.organizationId !== ctx.config.linearOrganizationId) {

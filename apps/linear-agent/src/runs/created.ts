@@ -11,9 +11,10 @@ function runInBackground(operation: Promise<void>): void {
 }
 
 /**
- * Handle AgentSessionEvent `created`: launch-validity gate, claim, enqueue
- * provisioning. Fast path only — no Conductor create in this function's
- * synchronous critical section after claim (SPEC §6.1–6.2).
+ * Handle AgentSessionEvent `created`: claim + enqueue provisioning.
+ * Fast path only — no Linear GraphQL or Conductor I/O in the synchronous
+ * critical section after claim (SPEC §6.1–6.2). Launch-validity readback runs
+ * inside provisionRun.
  */
 export async function handleCreated(
   ctx: AppContext,
@@ -42,39 +43,43 @@ export async function handleCreated(
 
   if (event.creatorId === null) {
     const outcome = "created-rejected-missing-owner";
-    ctx.repos.processedEvents.saveOutcome(
-      event.organizationId,
-      eventKey,
-      outcome,
-      ctx.now(),
-    );
     const installation = await ctx.repos.installations.get(event.organizationId);
-    if (installation !== null) {
-      enqueueError(
-        ctx,
+    ctx.db.transaction(() => {
+      ctx.repos.processedEvents.saveOutcome(
         event.organizationId,
-        event.agentSessionId,
-        linearFailureBody(
-          "Linear's created event omitted the Agent Session creator. This deployment cannot claim the session without an owner.",
-        ),
+        eventKey,
+        outcome,
+        ctx.now(),
       );
-    }
+      if (installation !== null) {
+        enqueueError(
+          ctx,
+          event.organizationId,
+          event.agentSessionId,
+          linearFailureBody(
+            "Linear's created event omitted the Agent Session creator. This deployment cannot claim the session without an owner.",
+          ),
+        );
+      }
+    })();
     return { outcome, status: 200 };
   }
 
   if (!isDeployerOwner(ctx.config, event.organizationId, event.creatorId)) {
     const outcome = "created-rejected-unlinked-owner";
-    ctx.repos.processedEvents.saveOutcome(
-      event.organizationId,
-      eventKey,
-      outcome,
-      ctx.now(),
-    );
-    // Visible outcome for rejected created (SPEC §8.2) when we have an install.
     const installation = await ctx.repos.installations.get(event.organizationId);
-    if (installation !== null) {
-      enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
-    }
+    ctx.db.transaction(() => {
+      ctx.repos.processedEvents.saveOutcome(
+        event.organizationId,
+        eventKey,
+        outcome,
+        ctx.now(),
+      );
+      // Visible outcome for rejected created (SPEC §8.2) when we have an install.
+      if (installation !== null) {
+        enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
+      }
+    })();
     return { outcome, status: 200 };
   }
 
@@ -83,34 +88,7 @@ export async function handleCreated(
     throw new Error("Linear installation not found for the webhook organization.");
   }
 
-  const client = await ctx.tokens.getClient(event.organizationId);
-  const currentSession = await client.readAgentSession(event.agentSessionId);
-
-  let unavailableOutcome: string | null = null;
-  if (currentSession === null) {
-    unavailableOutcome = "created-ignored-current-session-missing";
-  } else if (currentSession.appUserId !== installation.appUserId) {
-    unavailableOutcome = "created-rejected-current-session-app-mismatch";
-  } else if (currentSession.dismissedAt !== null) {
-    unavailableOutcome = "created-ignored-current-session-dismissed";
-  } else if (currentSession.archivedAt !== null) {
-    unavailableOutcome = "created-ignored-current-session-archived";
-  } else if (currentSession.endedAt !== null) {
-    unavailableOutcome = "created-ignored-current-session-ended";
-  } else if (currentSession.status !== "pending") {
-    unavailableOutcome = `created-ignored-current-session-status-${currentSession.status}`;
-  }
-
-  if (unavailableOutcome !== null) {
-    ctx.repos.processedEvents.saveOutcome(
-      event.organizationId,
-      eventKey,
-      unavailableOutcome,
-      ctx.now(),
-    );
-    return { outcome: unavailableOutcome, status: 200 };
-  }
-
+  // claimRun owns BEGIN IMMEDIATE — do not nest it in another transaction.
   const claim = ctx.repos.runs.claimRun({
     organizationId: event.organizationId,
     agentSessionId: event.agentSessionId,
@@ -124,28 +102,30 @@ export async function handleCreated(
   switch (claim.kind) {
     case "owner-conflict": {
       const outcome = "created-rejected-owner-conflict";
-      ctx.repos.processedEvents.saveOutcome(
-        event.organizationId,
-        eventKey,
-        outcome,
-        ctx.now(),
-      );
-      enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
+      ctx.db.transaction(() => {
+        ctx.repos.processedEvents.saveOutcome(
+          event.organizationId,
+          eventKey,
+          outcome,
+          ctx.now(),
+        );
+        enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
+      })();
       return { outcome, status: 200 };
     }
     case "existing": {
       const outcome = `created-recovered-${claim.run.phase}`;
-      ctx.repos.processedEvents.saveOutcome(
-        event.organizationId,
-        eventKey,
-        outcome,
-        ctx.now(),
-      );
       if (
         claim.run.phase !== "complete" &&
         claim.run.phase !== "failed" &&
         claim.run.phase !== "ambiguous"
       ) {
+        ctx.repos.processedEvents.saveOutcome(
+          event.organizationId,
+          eventKey,
+          outcome,
+          ctx.now(),
+        );
         runInBackground(
           provisionRun(ctx, {
             organizationId: event.organizationId,
@@ -153,13 +133,28 @@ export async function handleCreated(
           }),
         );
       } else if (claim.run.phase === "ambiguous" && claim.run.failureMessage === null) {
-        enqueueError(
-          ctx,
+        ctx.db.transaction(() => {
+          ctx.repos.processedEvents.saveOutcome(
+            event.organizationId,
+            eventKey,
+            outcome,
+            ctx.now(),
+          );
+          enqueueError(
+            ctx,
+            event.organizationId,
+            event.agentSessionId,
+            linearFailureBody(
+              "This Agent Session is in an ambiguous state and cannot be safely retried. Start a new Agent Session.",
+            ),
+          );
+        })();
+      } else {
+        ctx.repos.processedEvents.saveOutcome(
           event.organizationId,
-          event.agentSessionId,
-          linearFailureBody(
-            "This Agent Session is in an ambiguous state and cannot be safely retried. Start a new Agent Session.",
-          ),
+          eventKey,
+          outcome,
+          ctx.now(),
         );
       }
       return { outcome, status: 200 };

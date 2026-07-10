@@ -27,10 +27,13 @@ export {
 } from "./types.ts";
 export {
   createOutboxDispatcher,
+  deterministicUuid,
   enqueueOwnerRejection,
   enqueueThought,
   failRunVisible,
   rejectionActivityId,
+  responseActivityId,
+  thoughtActivityId,
 } from "./writeback.ts";
 
 export async function processAgentSessionEvent(

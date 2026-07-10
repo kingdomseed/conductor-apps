@@ -2,6 +2,8 @@ import type { Database } from "bun:sqlite";
 import { advanceTurnStatus, isTurnStatus } from "../domain/turn-status.ts";
 import type { Turn } from "../domain/types.ts";
 
+export type TurnKind = "initial" | "followup";
+
 type TurnRow = {
   id: number;
   organization_id: string;
@@ -10,6 +12,7 @@ type TurnRow = {
   body: string;
   baseline_session_index: number | null;
   status: string;
+  kind: string;
   sent_at: number | null;
   response_activity_id: string | null;
   completed_at: number | null;
@@ -23,11 +26,13 @@ export type CreatePendingTurnInput = {
   messageId: string;
   body: string;
   now: number;
+  /** Defaults to `followup`. Initial turns are never deleted by follow-up replace. */
+  kind?: TurnKind;
   /**
-   * When true (default), replaces any existing unsent pending turn (queue depth 1).
-   * When false, leaves an existing pending turn intact and inserts alongside it
-   * only if none exists — used for the initial prompt so an early follow-up is
-   * not clobbered (and vice versa).
+   * When true (default for follow-ups), replaces any existing unsent pending
+   * *follow-up* turn (queue depth 1). Never deletes a pending initial turn.
+   * When false, inserts alongside any existing pending rows (used for the
+   * initial prompt so an early follow-up stays durable).
    */
   replaceExistingPending?: boolean;
 };
@@ -55,14 +60,20 @@ export type MarkFailedInput = {
   now: number;
 };
 
+function isTurnKind(value: string): value is TurnKind {
+  return value === "initial" || value === "followup";
+}
+
 export class TurnsRepository {
   constructor(private readonly db: Database) {}
 
   /**
-   * Queue-depth 1 by default: a newer owner prompt replaces any unsent
-   * (`pending`) turn for the same run. Sent/responded turns are left intact.
+   * Queue-depth 1 for follow-ups by default: a newer owner prompt replaces any
+   * unsent pending follow-up. Pending initial turns and sent/responded turns
+   * are left intact.
    */
   createPendingTurn(input: CreatePendingTurnInput): Turn {
+    const kind: TurnKind = input.kind ?? "followup";
     const replaceExisting = input.replaceExistingPending !== false;
     // Join a caller-owned transaction when one is active; own one otherwise.
     const ownsTransaction = !this.db.inTransaction;
@@ -70,7 +81,18 @@ export class TurnsRepository {
       this.db.exec("BEGIN IMMEDIATE");
     }
     try {
-      if (replaceExisting) {
+      if (kind === "initial") {
+        const existingInitial = this.getPendingInitialTurn(
+          input.organizationId,
+          input.agentSessionId,
+        );
+        if (existingInitial !== null) {
+          if (ownsTransaction) {
+            this.db.exec("COMMIT");
+          }
+          return existingInitial;
+        }
+      } else if (replaceExisting) {
         this.db
           .query(
             `
@@ -78,26 +100,19 @@ export class TurnsRepository {
             WHERE organization_id = ?
               AND agent_session_id = ?
               AND status = 'pending'
+              AND kind = 'followup'
           `,
           )
           .run(input.organizationId, input.agentSessionId);
-      } else {
-        const existing = this.getPendingTurn(input.organizationId, input.agentSessionId);
-        if (existing !== null) {
-          if (ownsTransaction) {
-            this.db.exec("COMMIT");
-          }
-          return existing;
-        }
       }
 
       this.db
         .query(
           `
           INSERT INTO turns (
-            organization_id, agent_session_id, message_id, body, status,
+            organization_id, agent_session_id, message_id, body, status, kind,
             created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'pending', ?, ?)
+          ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)
         `,
         )
         .run(
@@ -105,6 +120,7 @@ export class TurnsRepository {
           input.agentSessionId,
           input.messageId,
           input.body,
+          kind,
           input.now,
           input.now,
         );
@@ -208,13 +224,34 @@ export class TurnsRepository {
     return row === null ? null : mapTurn(row);
   }
 
+  /**
+   * Oldest pending *follow-up* turn. Initial turns are excluded so dispatch
+   * never races startInitialTurn's in-flight pending initial.
+   */
   getPendingTurn(organizationId: string, agentSessionId: string): Turn | null {
     const row = this.db
       .query<TurnRow, [string, string]>(
         `
         SELECT * FROM turns
-        WHERE organization_id = ? AND agent_session_id = ? AND status = 'pending'
-        ORDER BY created_at DESC
+        WHERE organization_id = ? AND agent_session_id = ?
+          AND status = 'pending' AND kind = 'followup'
+        ORDER BY created_at ASC
+        LIMIT 1
+      `,
+      )
+      .get(organizationId, agentSessionId);
+
+    return row === null ? null : mapTurn(row);
+  }
+
+  getPendingInitialTurn(organizationId: string, agentSessionId: string): Turn | null {
+    const row = this.db
+      .query<TurnRow, [string, string]>(
+        `
+        SELECT * FROM turns
+        WHERE organization_id = ? AND agent_session_id = ?
+          AND status = 'pending' AND kind = 'initial'
+        ORDER BY created_at ASC
         LIMIT 1
       `,
       )
@@ -242,6 +279,9 @@ export class TurnsRepository {
 function mapTurn(row: TurnRow): Turn {
   if (!isTurnStatus(row.status)) {
     throw new Error(`Corrupt turns.status value: ${row.status}`);
+  }
+  if (!isTurnKind(row.kind)) {
+    throw new Error(`Corrupt turns.kind value: ${row.kind}`);
   }
 
   return {

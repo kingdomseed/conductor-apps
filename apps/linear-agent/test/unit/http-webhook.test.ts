@@ -439,3 +439,54 @@ describe("handleCreated missing creator", () => {
     expect(errors[0]?.payloadJson).toContain("omitted the Agent Session creator");
   });
 });
+
+describe("handleCreated fast path (F1)", () => {
+  test("does not call Linear readAgentSession before returning", async () => {
+    const db = testDb();
+    const ctx = buildCtx(db);
+    const now = Date.now();
+    await ctx.repos.installations.save(
+      {
+        organizationId: "org-1",
+        organizationName: "Org",
+        appUserId: "app-user",
+        appUserName: "App",
+      },
+      {
+        accessToken: "access",
+        refreshToken: "refresh",
+        tokenType: "Bearer",
+        scopes: "read,write",
+        expiresAt: now + 60_000,
+      },
+      now,
+    );
+
+    let getClientCalls = 0;
+    const tokens = ctx.tokens;
+    const originalGetClient = tokens.getClient.bind(tokens);
+    tokens.getClient = async (organizationId: string) => {
+      getClientCalls += 1;
+      return originalGetClient(organizationId);
+    };
+
+    const result = await handleCreated(ctx, {
+      kind: "created",
+      action: "created",
+      type: "AgentSessionEvent",
+      organizationId: "org-1",
+      webhookId: null,
+      webhookTimestamp: now,
+      agentSessionId: "sess-fast",
+      creatorId: "user-owner",
+      issueIdentifier: "TOM-1",
+      promptContext: "ctx",
+    });
+
+    expect(result.outcome).toBe("created-accepted");
+    expect(getClientCalls).toBe(0);
+    expect(ctx.repos.runs.getRun("org-1", "sess-fast")?.phase).toBe("claimed");
+    // Prevent background provision from writing after the test DB closes.
+    ctx.shuttingDown = true;
+  });
+});

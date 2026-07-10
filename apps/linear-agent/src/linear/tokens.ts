@@ -21,6 +21,10 @@ export type LinearTokenProviderOptions = {
   clientId: string;
   clientSecret: string;
   now?: () => number;
+  /** Override Linear GraphQL URL (tests / local doubles). */
+  graphqlUrl?: string;
+  /** Override Linear OAuth token URL (tests / local doubles). */
+  tokenUrl?: string;
 };
 
 /**
@@ -32,17 +36,24 @@ export class LinearTokenProvider {
   readonly #clientId: string;
   readonly #clientSecret: string;
   readonly #now: () => number;
+  readonly #graphqlUrl: string | undefined;
+  readonly #tokenUrl: string | undefined;
 
   constructor(options: LinearTokenProviderOptions) {
     this.#installations = options.installations;
     this.#clientId = options.clientId;
     this.#clientSecret = options.clientSecret;
     this.#now = options.now ?? Date.now;
+    this.#graphqlUrl = options.graphqlUrl;
+    this.#tokenUrl = options.tokenUrl;
   }
 
   async getClient(organizationId: string): Promise<LinearClient> {
     const accessToken = await this.getAccessToken(organizationId);
-    return new LinearClient({ accessToken });
+    return new LinearClient({
+      accessToken,
+      ...(this.#graphqlUrl !== undefined ? { graphqlUrl: this.#graphqlUrl } : {}),
+    });
   }
 
   async getAccessToken(organizationId: string): Promise<string> {
@@ -76,6 +87,7 @@ export class LinearTokenProvider {
         clientId: this.#clientId,
         clientSecret: this.#clientSecret,
         refreshToken: installation.refreshToken,
+        ...(this.#tokenUrl !== undefined ? { tokenUrl: this.#tokenUrl } : {}),
       });
 
       const identity: InstallationIdentity = {

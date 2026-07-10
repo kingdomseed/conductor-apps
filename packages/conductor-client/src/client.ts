@@ -115,6 +115,28 @@ export class ConductorClient {
     const parsed = parseWithSchema(operation, conductorWorkspaceReferenceSchema, body);
     return {
       workspaceId: parsed.id,
+      name: parsed.name,
+      deepLink: parsed.deepLink,
+    };
+  }
+
+  async renameWorkspace(
+    workspaceId: string,
+    name: string,
+  ): Promise<ConductorWorkspaceReference> {
+    const operation = "Conductor workspace rename";
+    const body = await this.#requestJson(
+      operation,
+      `/v0/workspaces/${encodeURIComponent(workspaceId)}/rename`,
+      {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      },
+    );
+    const parsed = parseWithSchema(operation, conductorWorkspaceReferenceSchema, body);
+    return {
+      workspaceId: parsed.id,
+      name: parsed.name,
       deepLink: parsed.deepLink,
     };
   }

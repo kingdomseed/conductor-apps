@@ -191,6 +191,35 @@ export class RunsRepository {
     return run;
   }
 
+  /**
+   * Atomically claim the workspace-create slot (create_calls 0→1 while unbound).
+   * Concurrent provisioners lose the race and must await/reuse the winner's target.
+   */
+  tryReserveWorkspaceCreate(
+    organizationId: string,
+    agentSessionId: string,
+    now: number,
+  ): { kind: "reserved"; run: Run } | { kind: "lost-race"; run: Run } {
+    const result = this.db
+      .query(
+        `
+        UPDATE runs
+        SET create_calls = create_calls + 1, updated_at = ?
+        WHERE organization_id = ?
+          AND agent_session_id = ?
+          AND workspace_id IS NULL
+          AND create_calls = 0
+      `,
+      )
+      .run(now, organizationId, agentSessionId);
+
+    const run = this.getRun(organizationId, agentSessionId);
+    if (run === null) {
+      throw new Error("Run not found when reserving workspace create");
+    }
+    return result.changes === 1 ? { kind: "reserved", run } : { kind: "lost-race", run };
+  }
+
   failRun(
     organizationId: string,
     agentSessionId: string,

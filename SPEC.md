@@ -18,7 +18,10 @@ prototype's *behavior* and discard its *structure*.
    `AgentSessionEvent` webhook (`created`) to the app.
 2. The app acks within 5 seconds, emits a Linear `thought` activity within 10
    seconds, creates a Conductor cloud workspace (`POST /v0/workspaces`), and
-   attaches one HMAC-signed app-owned `Open in Conductor` external URL.
+   attaches one HMAC-signed app-owned `Open in Conductor` external URL. Freshly
+   created workspaces are renamed from Conductor's default `Conductor/<city>`
+   to `linear/<city>` so their Linear origin is visible in the Conductor UI
+   (best-effort; a rename failure never fails the run).
 3. When the workspace is `ready`, the app sends the normalized prompt to the
    returned Conductor session (`POST /v0/sessions/{sessionId}/messages`).
 4. The app polls session status; on genuine completion it writes the agent's final

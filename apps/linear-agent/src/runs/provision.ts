@@ -7,6 +7,13 @@ import {
   type RoutingPayload,
   verifyRoutingUrl,
 } from "../routing/marker.ts";
+import {
+  applyLinearWorkspaceName,
+  bindProvisionedTarget,
+  requireBoundTarget,
+  waitForProvisionedTarget,
+  waitForWorkspaceReady,
+} from "./provision-target.ts";
 import type { AppContext } from "./types.ts";
 import { OPEN_IN_CONDUCTOR_LABEL, THOUGHT_BODY } from "./types.ts";
 import {
@@ -90,66 +97,6 @@ async function recoverTargetFromLinear(
   };
 }
 
-async function waitForWorkspaceReady(
-  ctx: AppContext,
-  run: Run,
-  workspaceId: string,
-): Promise<"ready" | "failed"> {
-  const deadline = ctx.now() + ctx.config.conductorStatusTimeoutMs;
-  let lastStatus = "unknown";
-
-  while (ctx.now() < deadline) {
-    const status = await ctx.conductor.getWorkspaceStatus(workspaceId);
-    if (status.workspaceId !== workspaceId) {
-      throw new Error("Conductor returned status for a different workspace.");
-    }
-    lastStatus = status.status;
-
-    if (status.errorMessage !== null) {
-      failRunVisible(ctx, run.organizationId, run.agentSessionId, status.errorMessage);
-      return "failed";
-    }
-
-    switch (status.status) {
-      case "ready":
-        return "ready";
-      case "archived":
-      case "deleted":
-        failRunVisible(
-          ctx,
-          run.organizationId,
-          run.agentSessionId,
-          `Conductor workspace entered terminal status ${status.status}.`,
-        );
-        return "failed";
-      case "sleeping":
-        failRunVisible(
-          ctx,
-          run.organizationId,
-          run.agentSessionId,
-          `Conductor workspace is sleeping before first ready (status=${status.status}). Start a new Agent Session after waking the workspace in Conductor.`,
-        );
-        return "failed";
-      case "initializing":
-      case "updating":
-        await Bun.sleep(ctx.config.conductorStatusPollMs);
-        break;
-      default: {
-        const _exhaustive: never = status.status;
-        throw new Error(`Unhandled workspace status: ${_exhaustive}`);
-      }
-    }
-  }
-
-  failRunVisible(
-    ctx,
-    run.organizationId,
-    run.agentSessionId,
-    `Timed out waiting for the Conductor workspace to become ready (last status=${lastStatus}).`,
-  );
-  return "failed";
-}
-
 async function sendTurnPrompt(
   ctx: AppContext,
   run: Run,
@@ -195,25 +142,6 @@ async function sendTurnPrompt(
   }
 }
 
-function requireBoundTarget(run: Run): {
-  workspaceId: string;
-  sessionId: string;
-  deepLink: string;
-} {
-  if (
-    run.workspaceId === null ||
-    run.conductorSessionId === null ||
-    run.conductorDeepLink === null
-  ) {
-    throw new Error("Run contains an incomplete Conductor target binding.");
-  }
-  return {
-    workspaceId: run.workspaceId,
-    sessionId: run.conductorSessionId,
-    deepLink: run.conductorDeepLink,
-  };
-}
-
 /**
  * Provision (or recover) a Conductor target for a claimed run, attach the
  * signed Open-in-Conductor link, wait for ready, and start the initial turn.
@@ -245,60 +173,87 @@ export async function provisionRun(
 
     if (run.workspaceId === null) {
       if (run.createCalls > 0) {
-        ctx.repos.runs.markAmbiguous(run.organizationId, run.agentSessionId, ctx.now());
-        enqueueError(
+        const bound = await waitForProvisionedTarget(
           ctx,
           run.organizationId,
           run.agentSessionId,
-          linearFailureBody(
-            "This Agent Session was interrupted while creating a Conductor workspace and cannot be safely retried. Start a new Agent Session.",
-          ),
         );
-        return;
+        if (bound !== null) {
+          run = bound;
+        } else {
+          ctx.repos.runs.markAmbiguous(run.organizationId, run.agentSessionId, ctx.now());
+          enqueueError(
+            ctx,
+            run.organizationId,
+            run.agentSessionId,
+            linearFailureBody(
+              "This Agent Session was interrupted while creating a Conductor workspace and cannot be safely retried. Start a new Agent Session.",
+            ),
+          );
+          return;
+        }
       }
+    }
 
+    run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId) ?? run;
+
+    if (run.workspaceId === null) {
       const recovered = await recoverTargetFromLinear(ctx, run);
-      let workspaceId: string;
-      let sessionId: string;
-      let deepLink: string;
-
       if (recovered !== null) {
-        workspaceId = recovered.workspaceId;
-        sessionId = recovered.sessionId;
-        deepLink = recovered.deepLink;
+        run = bindProvisionedTarget(
+          ctx,
+          run,
+          recovered.workspaceId,
+          recovered.sessionId,
+          recovered.deepLink,
+        );
       } else {
-        ctx.repos.runs.incrementCreateCalls(
+        const reservation = ctx.repos.runs.tryReserveWorkspaceCreate(
           run.organizationId,
           run.agentSessionId,
           ctx.now(),
         );
-        const createInput: { projectId: string; branch?: string } = {
-          projectId: ctx.config.conductorProjectId,
-        };
-        if (ctx.config.conductorBranch !== undefined) {
-          createInput.branch = ctx.config.conductorBranch;
+        if (reservation.kind === "lost-race") {
+          const bound = await waitForProvisionedTarget(
+            ctx,
+            run.organizationId,
+            run.agentSessionId,
+          );
+          if (bound === null) {
+            ctx.repos.runs.markAmbiguous(
+              run.organizationId,
+              run.agentSessionId,
+              ctx.now(),
+            );
+            enqueueError(
+              ctx,
+              run.organizationId,
+              run.agentSessionId,
+              linearFailureBody(
+                "This Agent Session was interrupted while creating a Conductor workspace and cannot be safely retried. Start a new Agent Session.",
+              ),
+            );
+            return;
+          }
+          run = bound;
+        } else {
+          const createInput: { projectId: string; branch?: string } = {
+            projectId: ctx.config.conductorProjectId,
+          };
+          if (ctx.config.conductorBranch !== undefined) {
+            createInput.branch = ctx.config.conductorBranch;
+          }
+          const created = await ctx.conductor.createWorkspace(createInput);
+          run = bindProvisionedTarget(
+            ctx,
+            run,
+            created.workspaceId,
+            created.sessionId,
+            created.deepLink,
+          );
+          await applyLinearWorkspaceName(ctx, created.workspaceId);
         }
-        const created = await ctx.conductor.createWorkspace(createInput);
-        workspaceId = created.workspaceId;
-        sessionId = created.sessionId;
-        deepLink = created.deepLink;
       }
-
-      run = ctx.repos.runs.recordProvisionedTarget(
-        run.organizationId,
-        run.agentSessionId,
-        workspaceId,
-        sessionId,
-        deepLink,
-        ctx.now(),
-      );
-      ctx.repos.runs.advanceRunPhase(
-        run.organizationId,
-        run.agentSessionId,
-        "target_bound",
-        ctx.now(),
-      );
-      run = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId) ?? run;
     } else {
       requireBoundTarget(run);
     }

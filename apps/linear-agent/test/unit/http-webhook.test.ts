@@ -57,6 +57,9 @@ function stubConfig(): AppConfig {
     conductorSessionTimeoutMs: 60_000,
     conductorBranch: undefined,
     outboxPollMs: 1000,
+    conductorApiBaseUrl: undefined,
+    linearGraphqlUrl: undefined,
+    linearOauthTokenUrl: undefined,
   };
 }
 

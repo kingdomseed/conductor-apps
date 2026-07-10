@@ -51,7 +51,8 @@ function allowedNext(current: Phase): ReadonlySet<Phase> {
     case "turn_active":
       return new Set<Phase>(["complete", "failed"]);
     case "complete":
-      return new Set<Phase>(["turn_active"]);
+      // Owner stop (and similar explicit halts) may end a completed run.
+      return new Set<Phase>(["turn_active", "failed"]);
     case "failed":
       return new Set<Phase>();
     case "ambiguous":

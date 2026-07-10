@@ -26,7 +26,7 @@ describe("advancePhase", () => {
     });
   });
 
-  test("allows failure from non-terminal phases", () => {
+  test("allows failure from non-terminal phases including complete (owner stop)", () => {
     const sources: Phase[] = [
       "claimed",
       "acknowledged",
@@ -34,6 +34,7 @@ describe("advancePhase", () => {
       "linked",
       "ready",
       "turn_active",
+      "complete",
     ];
     for (const from of sources) {
       expect(advancePhase(from, "failed").kind).toBe("allowed");
@@ -52,7 +53,6 @@ describe("advancePhase", () => {
     expect(advancePhase("claimed", "claimed").kind).toBe("rejected");
     expect(advancePhase("failed", "claimed").kind).toBe("rejected");
     expect(advancePhase("ambiguous", "failed").kind).toBe("rejected");
-    expect(advancePhase("complete", "failed").kind).toBe("rejected");
     expect(advancePhase("turn_active", "ready").kind).toBe("rejected");
   });
 

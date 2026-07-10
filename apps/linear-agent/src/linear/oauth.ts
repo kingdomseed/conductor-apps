@@ -32,6 +32,8 @@ export type RefreshAccessTokenInput = {
   clientId: string;
   clientSecret: string;
   refreshToken: string;
+  /** Override token endpoint (tests / local doubles). */
+  tokenUrl?: string;
 };
 
 function summarizeZodError(error: ZodError): string {
@@ -122,7 +124,8 @@ export async function refreshAccessToken(
   input: RefreshAccessTokenInput,
 ): Promise<LinearTokenBundle> {
   const operation = "Linear OAuth token refresh";
-  const response = await fetch(LINEAR_TOKEN_URL, {
+  const tokenUrl = input.tokenUrl ?? LINEAR_TOKEN_URL;
+  const response = await fetch(tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

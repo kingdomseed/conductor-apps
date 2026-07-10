@@ -75,6 +75,12 @@ const envSchema = z.object({
   CONDUCTOR_SESSION_TIMEOUT_MS: positiveInt.default(30 * 60 * 1_000),
   CONDUCTOR_BRANCH: nonEmptyString.optional(),
   OUTBOX_POLL_MS: positiveInt.default(1_000),
+  /** Override Conductor API origin (tests / local doubles). */
+  CONDUCTOR_API_BASE_URL: nonEmptyString.optional(),
+  /** Override Linear GraphQL endpoint (tests / local doubles). */
+  LINEAR_GRAPHQL_URL: nonEmptyString.optional(),
+  /** Override Linear OAuth token endpoint (tests / local doubles). */
+  LINEAR_OAUTH_TOKEN_URL: nonEmptyString.optional(),
 });
 
 export type AppConfig = {
@@ -97,6 +103,9 @@ export type AppConfig = {
   conductorSessionTimeoutMs: number;
   conductorBranch: string | undefined;
   outboxPollMs: number;
+  conductorApiBaseUrl: string | undefined;
+  linearGraphqlUrl: string | undefined;
+  linearOauthTokenUrl: string | undefined;
 };
 
 export class ConfigError extends Error {
@@ -155,5 +164,8 @@ export function loadConfig(
     conductorSessionTimeoutMs: raw.CONDUCTOR_SESSION_TIMEOUT_MS,
     conductorBranch: raw.CONDUCTOR_BRANCH,
     outboxPollMs: raw.OUTBOX_POLL_MS,
+    conductorApiBaseUrl: raw.CONDUCTOR_API_BASE_URL,
+    linearGraphqlUrl: raw.LINEAR_GRAPHQL_URL,
+    linearOauthTokenUrl: raw.LINEAR_OAUTH_TOKEN_URL,
   };
 }

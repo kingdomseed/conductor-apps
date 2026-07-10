@@ -55,7 +55,12 @@ export async function startApp(
     oauthStates: new OauthStatesRepository(db),
   };
 
-  const conductor = new ConductorClient({ apiKey: config.conductorApiKey });
+  const conductor = new ConductorClient({
+    apiKey: config.conductorApiKey,
+    ...(config.conductorApiBaseUrl !== undefined
+      ? { baseUrl: config.conductorApiBaseUrl }
+      : {}),
+  });
   const identity = await conductor.getIdentity();
   if (identity.authMethod !== "api-key") {
     db.close();
@@ -68,6 +73,12 @@ export async function startApp(
     installations,
     clientId: config.linearOauthClientId,
     clientSecret: config.linearOauthClientSecret,
+    ...(config.linearGraphqlUrl !== undefined
+      ? { graphqlUrl: config.linearGraphqlUrl }
+      : {}),
+    ...(config.linearOauthTokenUrl !== undefined
+      ? { tokenUrl: config.linearOauthTokenUrl }
+      : {}),
   });
 
   const outboxWorker = new OutboxWorker({

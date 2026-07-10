@@ -234,8 +234,35 @@ describe("ConductorClient", () => {
     );
     expect(workspace).toEqual({
       workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      name: "ignored",
       deepLink: "conductor://workspace/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     });
+  });
+
+  test("renameWorkspace posts the new name and returns the reference", async () => {
+    let captured: unknown = null;
+    const double = startDouble({
+      "POST /v0/workspaces/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/rename": async (
+        request,
+      ) => {
+        captured = await request.json();
+        return json({
+          id: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          name: "linear/yokohama",
+          createdAt: "2026-07-10T00:00:00.000Z",
+          deepLink: "conductor://workspace/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        });
+      },
+    });
+    doubles.push(double.stop);
+
+    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
+    const workspace = await client.renameWorkspace(
+      "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "linear/yokohama",
+    );
+    expect(captured).toEqual({ name: "linear/yokohama" });
+    expect(workspace.name).toBe("linear/yokohama");
   });
 
   test("createMessage and getSessionStatus happy paths", async () => {

@@ -27,6 +27,7 @@ export const conductorWorkspaceSchema = z.object({
 
 export const conductorWorkspaceReferenceSchema = z.object({
   id: z.string().min(1),
+  name: nullableString,
   deepLink: z.string().min(1),
 });
 
@@ -120,6 +121,7 @@ export type ConductorIdentity = z.infer<typeof conductorIdentitySchema>;
 export type ConductorWorkspace = z.infer<typeof conductorWorkspaceSchema>;
 export type ConductorWorkspaceReference = {
   workspaceId: string;
+  name: string | null;
   deepLink: string;
 };
 export type ConductorWorkspaceStatus = z.infer<typeof conductorWorkspaceStatusSchema>;

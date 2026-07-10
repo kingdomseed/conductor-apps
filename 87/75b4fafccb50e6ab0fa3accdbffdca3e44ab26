@@ -1,0 +1,88 @@
+apps/linear-agent/src/runs/types.ts
+  s_60e5249273c34a::t_00fc7ed7d9cc87 1-50
+  s_60e5249273c34a::t_adeb2810b773ab 51
+apps/linear-agent/src/runs/writeback.ts
+  s_60e5249273c34a::t_32a9a538fe38c6 1,5-13
+  s_60e5249273c34a::t_3a67c464692846 128-137
+  s_60e5249273c34a::t_c081f0f6871e8b 240
+  s_60e5249273c34a::t_5c5f01b1cd72eb 97
+  s_60e5249273c34a::t_89e3a93dd50e41 2-4,14-96,98-127,138-239,241-296
+apps/linear-agent/src/config.ts
+  s_60e5249273c34a::t_a9b89392a8acc3 1-159
+apps/linear-agent/src/http/server.ts
+  s_60e5249273c34a::t_878976c8d05b3c 62-68,70-72
+  s_60e5249273c34a::t_dd3b60fb4b09c2 1-61,69,73-82
+  s_60e5249273c34a::t_f2703d8cc3131c 83-86
+apps/linear-agent/test/unit/owner-binding.test.ts
+  s_60e5249273c34a::t_67d066acf578fd 1,3-11,17-45,51-78
+  s_60e5249273c34a::t_ff19f8a3925283 2,12-16,46-50
+apps/linear-agent/src/routing/index.ts
+  s_60e5249273c34a::t_0eb70cf8a46635 1-6
+  s_60e5249273c34a::t_b70b1d9e62f656 7
+apps/linear-agent/src/runs/index.ts
+  s_60e5249273c34a::t_c4f7fa7c485c70 9-15,33
+  s_60e5249273c34a::t_87ec59b5756bc3 1-8,16-32,34-62
+apps/linear-agent/src/http/responses.ts
+  s_60e5249273c34a::t_ac8b6d057afa2e 1-74
+apps/linear-agent/src/http/index.ts
+  s_60e5249273c34a::t_751909684bb75a 1-13
+  s_60e5249273c34a::t_6ee914c11da132 14
+apps/linear-agent/src/linear/tokens.ts
+  s_60e5249273c34a::t_0de08dbd062e9b 1-113
+apps/linear-agent/test/unit/config.test.ts
+  s_60e5249273c34a::t_739617cced60cb 1-87
+apps/linear-agent/src/runs/recovery.ts
+  s_60e5249273c34a::t_019ad55a023c4e 1-61
+apps/linear-agent/test/unit/http-webhook.test.ts
+  s_60e5249273c34a::t_30c11eb2448003 1-296
+apps/linear-agent/src/http/open.ts
+  s_60e5249273c34a::t_9ea639aa0bd3d4 1-5,10
+  s_60e5249273c34a::t_893f894863cdc2 6-9,11-45
+apps/linear-agent/src/runs/poller.ts
+  s_60e5249273c34a::t_3bab04394a175f 1-249
+apps/linear-agent/src/http/health.ts
+  s_60e5249273c34a::t_79c99837eefeca 1-24
+apps/linear-agent/src/routing/marker.ts
+  s_60e5249273c34a::t_31780e0df99820 1-108
+apps/linear-agent/src/runs/provision.ts
+  s_60e5249273c34a::t_f162c09bc073c3 1,12,17,183-210,212-216,223-226,248,250-251,255-257,277-279,304-305,308-317,320-335,339-340,368,376-379,408,422,429,435
+  s_60e5249273c34a::t_7bd8d6da21be1d 2-11,13-16,18-182,211,217-222,227-247,249,252-254,258-276,280-303,306-307,318-319,336-338,341-367,369-375,380-382,398,407,420-421,423-428,430-434,436-439
+  s_60e5249273c34a::t_081cf4725b61c7 383-392,409-419
+  s_60e5249273c34a::t_840fd16e470982 393-397,399-406
+apps/linear-agent/package.json
+  s_60e5249273c34a::t_f9b0f9b649a32c 7
+apps/linear-agent/src/runs/owner.ts
+  s_60e5249273c34a::t_e08e07c4654b23 1-12,14-18,21-93
+  s_60e5249273c34a::t_1a236ac70bd6dd 13,19-20
+apps/linear-agent/src/runs/created.ts
+  s_60e5249273c34a::t_d5d3416deba863 54
+  s_60e5249273c34a::t_f3016e5e6872b3 1-53,55-177
+apps/linear-agent/src/runs/prompted.ts
+  s_60e5249273c34a::t_1628a4be3719f8 1-188
+apps/linear-agent/src/http/oauth.ts
+  s_60e5249273c34a::t_99245a03ab1442 1-133
+apps/linear-agent/src/http/webhooks.ts
+  s_60e5249273c34a::t_cbd3c3c0d59765 1-149
+apps/linear-agent/src/db/turns.ts
+  s_60e5249273c34a::t_8e4b93c9f3c839 62-63,66,69-86
+  s_60e5249273c34a::t_45dfd81defd449 26-32
+apps/linear-agent/src/index.ts
+  s_60e5249273c34a::t_1ebe93c7e0a096 1-135,137-138
+  s_60e5249273c34a::t_7eb3af246cb7de 136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "8775b4fafccb50e6ab0fa3accdbffdca3e44ab26",
+  "prompts": {},
+  "sessions": {
+    "s_60e5249273c34a": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "89559be6-1bfd-4c5a-ba05-768aac2ff7a2",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

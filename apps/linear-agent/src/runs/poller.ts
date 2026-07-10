@@ -1,0 +1,249 @@
+import {
+  hasUnrecognizedAgentShape,
+  latestFinalAgentResponse,
+} from "@conductor-apps/conductor-client";
+import type { Run, Turn } from "../domain/types.ts";
+import { dispatchPendingTurn, routingUrlForRun } from "./provision.ts";
+import type { AppContext } from "./types.ts";
+import {
+  enqueueResponse,
+  errorMessage,
+  failRunVisible,
+  terminalResponseBody,
+} from "./writeback.ts";
+
+export type SessionPollerOptions = {
+  ctx: AppContext;
+  pollIntervalMs?: number;
+};
+
+/**
+ * Polls Conductor session status for every `turn_active` run. Completes a turn
+ * only when transcript evidence shows a final agent answer after the baseline
+ * (SPEC §6.6). Unrecognized shapes fail loud.
+ */
+export class SessionPoller {
+  readonly #ctx: AppContext;
+  readonly #pollIntervalMs: number;
+  #timer: ReturnType<typeof setInterval> | null = null;
+  #running = false;
+  #tickInFlight = false;
+  /** Per-turn backoff: messageId → next eligible poll time. */
+  readonly #nextPollAt = new Map<string, number>();
+  readonly #backoffMs = new Map<string, number>();
+
+  constructor(options: SessionPollerOptions) {
+    this.#ctx = options.ctx;
+    this.#pollIntervalMs =
+      options.pollIntervalMs ?? options.ctx.config.conductorSessionPollMs;
+  }
+
+  start(): void {
+    if (this.#timer !== null) {
+      return;
+    }
+    this.#running = true;
+    void this.safeTick();
+    this.#timer = setInterval(() => {
+      void this.safeTick();
+    }, this.#pollIntervalMs);
+  }
+
+  stop(): void {
+    this.#running = false;
+    if (this.#timer !== null) {
+      clearInterval(this.#timer);
+      this.#timer = null;
+    }
+  }
+
+  get isRunning(): boolean {
+    return this.#running;
+  }
+
+  async tick(): Promise<void> {
+    const activeRuns = this.#ctx.repos.runs.listRunsByPhase("turn_active");
+    for (const run of activeRuns) {
+      const turn = this.#ctx.repos.turns.getActiveTurn(
+        run.organizationId,
+        run.agentSessionId,
+      );
+      if (turn === null) {
+        continue;
+      }
+      const nextAt = this.#nextPollAt.get(turn.messageId) ?? 0;
+      if (this.#ctx.now() < nextAt) {
+        continue;
+      }
+      await this.pollTurn(run, turn);
+    }
+  }
+
+  private async safeTick(): Promise<void> {
+    if (this.#tickInFlight) {
+      return;
+    }
+    this.#tickInFlight = true;
+    try {
+      await this.tick();
+    } catch (error) {
+      console.error("[session-poller]", error);
+    } finally {
+      this.#tickInFlight = false;
+    }
+  }
+
+  private scheduleBackoff(messageId: string): void {
+    const previous = this.#backoffMs.get(messageId) ?? this.#pollIntervalMs;
+    const next = Math.min(previous * 2, 60_000);
+    this.#backoffMs.set(messageId, next);
+    this.#nextPollAt.set(messageId, this.#ctx.now() + previous);
+  }
+
+  private clearBackoff(messageId: string): void {
+    this.#backoffMs.delete(messageId);
+    this.#nextPollAt.delete(messageId);
+  }
+
+  private async pollTurn(run: Run, turn: Turn): Promise<void> {
+    if (run.conductorSessionId === null || run.workspaceId === null) {
+      failRunVisible(
+        this.#ctx,
+        run.organizationId,
+        run.agentSessionId,
+        "Active turn is missing Conductor target binding.",
+      );
+      this.clearBackoff(turn.messageId);
+      return;
+    }
+
+    if (turn.baselineSessionIndex === null || turn.sentAt === null) {
+      failRunVisible(
+        this.#ctx,
+        run.organizationId,
+        run.agentSessionId,
+        "Active turn is missing baseline session index.",
+      );
+      this.clearBackoff(turn.messageId);
+      return;
+    }
+
+    const timeoutMs = this.#ctx.config.conductorSessionTimeoutMs;
+    if (this.#ctx.now() - turn.sentAt > timeoutMs) {
+      failRunVisible(
+        this.#ctx,
+        run.organizationId,
+        run.agentSessionId,
+        "Timed out waiting for the Conductor session to finish.",
+      );
+      this.clearBackoff(turn.messageId);
+      return;
+    }
+
+    try {
+      const status = await this.#ctx.conductor.getSessionStatus(run.conductorSessionId);
+      if (
+        status.workspaceId !== run.workspaceId ||
+        status.sessionId !== run.conductorSessionId
+      ) {
+        throw new Error("Conductor returned status for a different session.");
+      }
+
+      switch (status.status) {
+        case "error": {
+          failRunVisible(
+            this.#ctx,
+            run.organizationId,
+            run.agentSessionId,
+            status.lastError ?? status.errorMessage ?? "Conductor session failed.",
+          );
+          this.clearBackoff(turn.messageId);
+          return;
+        }
+        case "working": {
+          this.scheduleBackoff(turn.messageId);
+          return;
+        }
+        case "idle": {
+          await this.handleIdle(run, turn);
+          return;
+        }
+        default: {
+          const _exhaustive: never = status.status;
+          throw new Error(`Unhandled session status: ${_exhaustive}`);
+        }
+      }
+    } catch (error) {
+      // Transient poll errors back off; durable failures are handled above.
+      console.error(
+        `[session-poller] poll error for ${turn.messageId}:`,
+        errorMessage(error),
+      );
+      this.scheduleBackoff(turn.messageId);
+    }
+  }
+
+  private async handleIdle(run: Run, turn: Turn): Promise<void> {
+    if (run.conductorSessionId === null || turn.baselineSessionIndex === null) {
+      return;
+    }
+
+    const messages = await this.#ctx.conductor.listSessionMessages(
+      run.conductorSessionId,
+    );
+
+    if (hasUnrecognizedAgentShape(messages, turn.baselineSessionIndex)) {
+      failRunVisible(
+        this.#ctx,
+        run.organizationId,
+        run.agentSessionId,
+        "Conductor transcript shape is unrecognized (agent content envelope drifted). Failing loud rather than hanging until timeout.",
+      );
+      this.clearBackoff(turn.messageId);
+      return;
+    }
+
+    const finalAnswer = latestFinalAgentResponse(messages, turn.baselineSessionIndex);
+    if (finalAnswer === null) {
+      // idle without final answer is not success — keep polling (SPEC §6.6).
+      this.scheduleBackoff(turn.messageId);
+      return;
+    }
+
+    const routingUrl = routingUrlForRun(this.#ctx, run);
+    const activityId = enqueueResponse(
+      this.#ctx,
+      run.organizationId,
+      run.agentSessionId,
+      terminalResponseBody(finalAnswer, routingUrl),
+    );
+
+    const now = this.#ctx.now();
+    this.#ctx.repos.turns.markResponded({
+      organizationId: run.organizationId,
+      agentSessionId: run.agentSessionId,
+      messageId: turn.messageId,
+      responseActivityId: activityId,
+      now,
+    });
+    this.#ctx.repos.runs.advanceRunPhase(
+      run.organizationId,
+      run.agentSessionId,
+      "complete",
+      now,
+    );
+    this.clearBackoff(turn.messageId);
+
+    // Dispatch any queued owner follow-up (SPEC §8.1).
+    void dispatchPendingTurn(this.#ctx, run.organizationId, run.agentSessionId).catch(
+      (error: unknown) => {
+        failRunVisible(
+          this.#ctx,
+          run.organizationId,
+          run.agentSessionId,
+          errorMessage(error),
+        );
+      },
+    );
+  }
+}

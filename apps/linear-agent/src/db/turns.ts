@@ -23,6 +23,13 @@ export type CreatePendingTurnInput = {
   messageId: string;
   body: string;
   now: number;
+  /**
+   * When true (default), replaces any existing unsent pending turn (queue depth 1).
+   * When false, leaves an existing pending turn intact and inserts alongside it
+   * only if none exists — used for the initial prompt so an early follow-up is
+   * not clobbered (and vice versa).
+   */
+  replaceExistingPending?: boolean;
 };
 
 export type MarkSentInput = {
@@ -52,22 +59,31 @@ export class TurnsRepository {
   constructor(private readonly db: Database) {}
 
   /**
-   * Queue-depth 1: a newer owner prompt replaces any unsent (`pending`) turn
-   * for the same run. Sent/responded turns are left intact.
+   * Queue-depth 1 by default: a newer owner prompt replaces any unsent
+   * (`pending`) turn for the same run. Sent/responded turns are left intact.
    */
   createPendingTurn(input: CreatePendingTurnInput): Turn {
+    const replaceExisting = input.replaceExistingPending !== false;
     this.db.exec("BEGIN IMMEDIATE");
     try {
-      this.db
-        .query(
-          `
-          DELETE FROM turns
-          WHERE organization_id = ?
-            AND agent_session_id = ?
-            AND status = 'pending'
-        `,
-        )
-        .run(input.organizationId, input.agentSessionId);
+      if (replaceExisting) {
+        this.db
+          .query(
+            `
+            DELETE FROM turns
+            WHERE organization_id = ?
+              AND agent_session_id = ?
+              AND status = 'pending'
+          `,
+          )
+          .run(input.organizationId, input.agentSessionId);
+      } else {
+        const existing = this.getPendingTurn(input.organizationId, input.agentSessionId);
+        if (existing !== null) {
+          this.db.exec("COMMIT");
+          return existing;
+        }
+      }
 
       this.db
         .query(

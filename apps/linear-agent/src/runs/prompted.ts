@@ -1,0 +1,188 @@
+import { randomUUID } from "node:crypto";
+import type { ParsedAgentSessionEvent } from "../webhooks/schemas.ts";
+import {
+  checkRunOwner,
+  isFollowupQueuePhase,
+  isStopCommand,
+  isTerminalPhase,
+} from "./owner.ts";
+import { dispatchPendingTurn, provisionRun } from "./provision.ts";
+import type { AppContext, EventResult } from "./types.ts";
+import {
+  enqueueOwnerRejection,
+  enqueueResponse,
+  errorMessage,
+  failRunVisible,
+} from "./writeback.ts";
+
+function runInBackground(operation: Promise<void>): void {
+  operation.catch((error: unknown) => {
+    console.error("[runs/prompted] background failure", error);
+  });
+}
+
+async function routeOwnerPrompt(
+  ctx: AppContext,
+  organizationId: string,
+  agentSessionId: string,
+): Promise<void> {
+  try {
+    await dispatchPendingTurn(ctx, organizationId, agentSessionId);
+  } catch (error) {
+    failRunVisible(ctx, organizationId, agentSessionId, errorMessage(error));
+  }
+}
+
+/**
+ * Handle AgentSessionEvent `prompted`: owner binding, stop commands, queue or
+ * dispatch follow-up turns (SPEC §6.5, §8.1).
+ */
+export function handlePrompted(
+  ctx: AppContext,
+  event: Extract<ParsedAgentSessionEvent, { kind: "prompted" }>,
+): EventResult {
+  const eventKey = `prompted:${event.agentActivityId}`;
+  const prior = ctx.repos.processedEvents.getOutcome(event.organizationId, eventKey);
+  if (prior !== null) {
+    return { outcome: `duplicate:${prior}`, status: 200 };
+  }
+
+  const run = ctx.repos.runs.getRun(event.organizationId, event.agentSessionId);
+  if (run === null) {
+    const outcome = "prompted-rejected-missing-run";
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    return { outcome, status: 200 };
+  }
+
+  const ownerCheck = checkRunOwner(run, event.agentActivityUserId);
+  if (ownerCheck.kind === "reject") {
+    const outcome =
+      ownerCheck.reason === "missing-user"
+        ? "prompted-rejected-missing-user"
+        : "prompted-rejected-different-user";
+    enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    return { outcome, status: 200 };
+  }
+
+  if (isTerminalPhase(run.phase)) {
+    const outcome = `prompted-rejected-run-${run.phase}`;
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    enqueueResponse(
+      ctx,
+      event.organizationId,
+      event.agentSessionId,
+      run.failureMessage !== null
+        ? `This Agent Session already ended (${run.phase}): ${run.failureMessage}`
+        : `This Agent Session already ended (${run.phase}) and cannot accept follow-ups. Start a new Agent Session.`,
+    );
+    return { outcome, status: 200 };
+  }
+
+  if (event.agentActivityBody === null || event.agentActivityBody.trim().length === 0) {
+    const outcome = "prompted-rejected-invalid-activity";
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    return { outcome, status: 200 };
+  }
+
+  if (isStopCommand(event.agentActivityBody)) {
+    const outcome = "prompted-stop-accepted";
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    const now = ctx.now();
+    const active = ctx.repos.turns.getActiveTurn(
+      event.organizationId,
+      event.agentSessionId,
+    );
+    if (active !== null) {
+      try {
+        ctx.repos.turns.markFailed({
+          organizationId: event.organizationId,
+          agentSessionId: event.agentSessionId,
+          messageId: active.messageId,
+          now,
+        });
+      } catch {
+        // already terminal
+      }
+    }
+    ctx.repos.runs.failRun(
+      event.organizationId,
+      event.agentSessionId,
+      "Stopped by owner.",
+      now,
+    );
+    enqueueResponse(
+      ctx,
+      event.organizationId,
+      event.agentSessionId,
+      "Stopped. This Agent Session will not send further work to Conductor.",
+    );
+    return { outcome, status: 200 };
+  }
+
+  // Queue-depth 1 pending turn (SPEC §8.1). Newer owner prompt replaces unsent.
+  ctx.repos.turns.createPendingTurn({
+    organizationId: event.organizationId,
+    agentSessionId: event.agentSessionId,
+    messageId: randomUUID(),
+    body: event.agentActivityBody,
+    now: ctx.now(),
+  });
+
+  if (isFollowupQueuePhase(run.phase) && run.phase !== "complete") {
+    // Not ready for immediate dispatch — persist and wait for active turn to finish.
+    // If still provisioning (no active turn yet), keep provisioning; pending fires later.
+    const outcome = "prompted-owner-queued";
+    ctx.repos.processedEvents.saveOutcome(
+      event.organizationId,
+      eventKey,
+      outcome,
+      ctx.now(),
+    );
+    if (run.phase !== "turn_active") {
+      runInBackground(
+        provisionRun(ctx, {
+          organizationId: event.organizationId,
+          agentSessionId: event.agentSessionId,
+        }),
+      );
+    }
+    return { outcome, status: 200 };
+  }
+
+  // phase === complete → dispatch follow-up immediately.
+  const outcome = "prompted-owner-accepted";
+  ctx.repos.processedEvents.saveOutcome(
+    event.organizationId,
+    eventKey,
+    outcome,
+    ctx.now(),
+  );
+  runInBackground(routeOwnerPrompt(ctx, event.organizationId, event.agentSessionId));
+  return { outcome, status: 200 };
+}

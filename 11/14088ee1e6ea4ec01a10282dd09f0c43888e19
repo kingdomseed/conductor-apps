@@ -1,0 +1,134 @@
+apps/linear-agent/test/scenarios/webhook-rejects.test.ts
+  s_f1ef91907e7f90::t_81eecc618c52c0 1-52
+  s_f1ef91907e7f90::t_6d15c3656f57b5 53-54
+apps/linear-agent/test/harness/env.ts
+  s_f1ef91907e7f90::t_6409717ae795b6 1-75
+apps/linear-agent/test/unit/http-webhook.test.ts
+  s_f1ef91907e7f90::t_154072d9d8c3f2 60-62
+apps/linear-agent/src/linear/oauth.ts
+  s_f1ef91907e7f90::t_be611435ff5181 127-128
+  s_f1ef91907e7f90::t_457da7c9b9bf04 35-36
+apps/linear-agent/test/scenarios/transcript-shape-drift.test.ts
+  s_f1ef91907e7f90::t_6ee2be39a8d51e 83
+  s_f1ef91907e7f90::t_a41eb80fa47e39 1-31,49-82,84-87
+  s_f1ef91907e7f90::t_04bd1e13e4579f 32-48
+apps/linear-agent/test/scenarios/queued-prompt.test.ts
+  s_f1ef91907e7f90::t_8807f0450be7d4 1-140
+packages/conductor-client/src/client.ts
+  s_1b3982fac51c81::t_a1c8af93a947b0 118-139
+apps/linear-agent/src/domain/phase.ts
+  s_f1ef91907e7f90::t_e22a1cb2bf697d 54-55
+packages/conductor-client/test/client.test.ts
+  s_1b3982fac51c81::t_04b204c1063d95 242-267
+  s_f1ef91907e7f90::t_856852c1730e65 237
+apps/linear-agent/test/unit/domain-phase.test.ts
+  s_f1ef91907e7f90::t_2669b2853a3a1c 29,37
+packages/conductor-client/src/schemas.ts
+  s_1b3982fac51c81::t_802601d5cebe3a 124
+  s_1b3982fac51c81::t_e0537c4e0ad0f9 30
+apps/linear-agent/test/scenarios/token-refresh.test.ts
+  s_f1ef91907e7f90::t_aed73e0af4f649 1-86,88-89
+  s_f1ef91907e7f90::t_ebd132fbbe443f 87
+apps/linear-agent/src/runs/provision.ts
+  s_1b3982fac51c81::t_d1d69061cdd035 254
+  s_f1ef91907e7f90::t_fd4ab74da5da2d 211,216-246
+  s_f1ef91907e7f90::t_d894eb5bfdeb22 176,181-194,196,198,200,253
+  s_f1ef91907e7f90::t_edf8516b0d00d0 10-16
+  s_f1ef91907e7f90::t_c12a7e7056687e 203-209,247-252
+  s_ebe4dbba1d6021::t_9e2e9ef1d3b244 201
+apps/linear-agent/src/db/runs.ts
+  s_f1ef91907e7f90::t_a77e6fc6afcdc5 194-222
+apps/linear-agent/src/linear/tokens.ts
+  s_f1ef91907e7f90::t_358b994461851f 24-27,39-40,47-48,53-56,90
+apps/linear-agent/test/scenarios/missing-env.test.ts
+  s_f1ef91907e7f90::t_405a6ed5e7e444 1-47
+apps/linear-agent/test/scenarios/owner-followup.test.ts
+  s_f1ef91907e7f90::t_1d6249c598ee72 1-105,107-108
+  s_f1ef91907e7f90::t_bbd95a30c069ec 106
+apps/linear-agent/test/scenarios/restart-recovery.test.ts
+  s_f1ef91907e7f90::t_3a72eeac0f7b03 1-112,114-115
+  s_f1ef91907e7f90::t_cd35123d89e6cb 113
+apps/linear-agent/src/config.ts
+  s_f1ef91907e7f90::t_e6ad813952d5c3 78-83,106-108
+  s_f1ef91907e7f90::t_9f8b11879c604e 167-169
+apps/linear-agent/test/scenarios/happy-path.test.ts
+  s_f1ef91907e7f90::t_38e1fbed348ec0 107
+  s_f1ef91907e7f90::t_b59907e3efa098 65
+  s_f1ef91907e7f90::t_3cf6080d09b240 1-64,66-77,79-82,86-106,108-115
+  s_f1ef91907e7f90::t_87802042b68458 78
+  s_f1ef91907e7f90::t_a623cfe0fed498 83-85
+apps/linear-agent/test/harness/types.ts
+  s_f1ef91907e7f90::t_bb324fbc17ec78 1-93
+apps/linear-agent/src/index.ts
+  s_f1ef91907e7f90::t_41d1c925a4de41 58-63,76-81
+apps/linear-agent/test/harness/fake-conductor.ts
+  s_f1ef91907e7f90::t_b0b1007736bc6c 204-205,209-210
+  s_f1ef91907e7f90::t_ed03035c6c68b2 1-203,206-208,211-248
+apps/linear-agent/test/harness/app.ts
+  s_f1ef91907e7f90::t_e5608b67720d1c 137-140
+  s_f1ef91907e7f90::t_72c6ec0a69600f 102
+  s_f1ef91907e7f90::t_ebd4512b117882 166-175
+  s_f1ef91907e7f90::t_9355e123e5e078 186-187
+  s_f1ef91907e7f90::t_d9aab7625fd51a 153-164
+  s_f1ef91907e7f90::t_f174e7ccb0bc07 1-24,27-101,103-136,141-152,165,176-185,188-211
+  s_f1ef91907e7f90::t_740d5cccda0a19 25-26
+  s_f1ef91907e7f90::t_0c4978f5fcdf57 212-214
+apps/linear-agent/test/harness/poll.ts
+  s_f1ef91907e7f90::t_46d1f4a3846e3d 33-45,63-78
+  s_f1ef91907e7f90::t_a85788ef1235a4 1-32,46-54,61-62,79-116
+  s_f1ef91907e7f90::t_9ed3017d1c89b2 55-60
+apps/linear-agent/test/scenarios/duplicate-created.test.ts
+  s_f1ef91907e7f90::t_961ec1facb8a9e 1-57,68-78,82-85,87,92,94
+  s_f1ef91907e7f90::t_ac9fd2faf3cc6b 58-67,79-81,86,88-91,93
+apps/linear-agent/test/harness/webhook.ts
+  s_f1ef91907e7f90::t_8f4f3983bd06fb 1-118
+apps/linear-agent/test/scenarios/cross-user-rejection.test.ts
+  s_f1ef91907e7f90::t_ed080048d135cb 68,73,92,119-120
+  s_f1ef91907e7f90::t_83f1ab4da2feea 1-67,69-72,74-91,93-100,102-118,121-127
+  s_f1ef91907e7f90::t_fb2d5558c5073e 101
+apps/linear-agent/test/scenarios/stop-command.test.ts
+  s_f1ef91907e7f90::t_e77d34bf96f4ba 1-91,93-94
+  s_f1ef91907e7f90::t_ba16ac8903937d 92
+apps/linear-agent/test/harness/fake-linear.ts
+  s_f1ef91907e7f90::t_bf693ff371e0f0 1-173,217-237
+  s_f1ef91907e7f90::t_ffd4b3b5bc9ccd 174-216
+apps/linear-agent/test/harness/index.ts
+  s_f1ef91907e7f90::t_fd8d2c24551430 1-25
+  s_f1ef91907e7f90::t_01cb1bfa986288 26-29
+apps/linear-agent/src/runs/provision-target.ts
+  s_f1ef91907e7f90::t_4311e9c9e63c97 1-154
+SPEC.md
+  s_1b3982fac51c81::t_110f891ee2f13e 21-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.11",
+  "base_commit_sha": "1114088ee1e6ea4ec01a10282dd09f0c43888e19",
+  "prompts": {},
+  "sessions": {
+    "s_1b3982fac51c81": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4e60a54a-dfb9-43c7-978a-6111c80ee2d1",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_ebe4dbba1d6021": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4cee-29b4-7ea1-8ef5-cb9756fa722f",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_f1ef91907e7f90": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "d0f8e67d-47bd-47b5-973c-56b884079d29",
+        "model": "grok-4.5-fast-xhigh"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

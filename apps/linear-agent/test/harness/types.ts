@@ -1,6 +1,10 @@
 /** Shared harness types for scenario tests. */
 
+import type { ControllableGate } from "./gate.ts";
+
 export type JsonRecord = Record<string, unknown>;
+
+export type { ControllableGate };
 
 export type ConductorRequest = {
   method: string;
@@ -79,8 +83,15 @@ export type ScenarioScript = {
   graphqlUnauthorizedRemaining?: number;
   /** Return drifted/unrecognized transcript content. */
   driftedTranscript?: boolean;
+  /** Park Linear AgentSession external-links reads until released. */
+  agentSessionLinksGate?: ControllableGate;
+  /** Park Conductor GET session messages until released. */
+  listSessionMessagesGate?: ControllableGate;
+  /** Park Conductor GET session status until released. */
+  getSessionStatusGate?: ControllableGate;
+  /** Park Conductor POST /v0/workspaces until released. */
+  createWorkspaceGate?: ControllableGate;
 };
-
 export type HarnessIdentity = {
   organizationId: string;
   ownerLinearUserId: string;

@@ -24,7 +24,7 @@ export class OutboxWorker {
   private readonly onError: (error: unknown, item: OutboxItem | null) => void;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
-  private tickInFlight = false;
+  private tickPromise: Promise<void> | null = null;
 
   constructor(options: OutboxWorkerOptions) {
     this.outbox = options.outbox;
@@ -54,6 +54,11 @@ export class OutboxWorker {
     }
   }
 
+  /** Await the in-flight tick (if any). Used by shutdown drain. */
+  drain(): Promise<void> {
+    return this.tickPromise ?? Promise.resolve();
+  }
+
   get isRunning(): boolean {
     return this.running;
   }
@@ -67,17 +72,19 @@ export class OutboxWorker {
   }
 
   private async safeTick(): Promise<void> {
-    if (this.tickInFlight) {
+    if (this.tickPromise !== null) {
       return;
     }
-    this.tickInFlight = true;
-    try {
-      await this.tick();
-    } catch (error) {
-      this.onError(error, null);
-    } finally {
-      this.tickInFlight = false;
-    }
+    this.tickPromise = (async () => {
+      try {
+        await this.tick();
+      } catch (error) {
+        this.onError(error, null);
+      }
+    })().finally(() => {
+      this.tickPromise = null;
+    });
+    await this.tickPromise;
   }
 
   private async processItem(item: OutboxItem): Promise<void> {

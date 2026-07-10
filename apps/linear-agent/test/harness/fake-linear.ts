@@ -79,7 +79,7 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
 
         const requestBody = asJsonRecord(await request.json());
         graphqlRequests.push(requestBody);
-        return handleGraphql(requestBody);
+        return await handleGraphql(requestBody);
       }
 
       return Response.json({ error: "not found" }, { status: 404 });
@@ -94,7 +94,7 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
 
   const base = `http://127.0.0.1:${port}`;
 
-  function handleGraphql(requestBody: JsonRecord): Response {
+  async function handleGraphql(requestBody: JsonRecord): Promise<Response> {
     const query = requestBody.query;
     const variables =
       requestBody.variables === undefined ? {} : asJsonRecord(requestBody.variables);
@@ -170,6 +170,10 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
     }
 
     if (query.includes("ConductorAppsAgentSessionLinks")) {
+      const gate = script.agentSessionLinksGate;
+      if (gate !== undefined) {
+        await gate.wait();
+      }
       const sessionId = String(variables.id ?? "");
       const fromScript = script.externalLinks ?? [];
       const recorded = externalLinks

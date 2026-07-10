@@ -143,4 +143,43 @@ describe("RunsRepository", () => {
     expect(runs.listRunsByPhase("claimed")).toHaveLength(1);
     expect(runs.listRunsByPhase("ready")).toHaveLength(0);
   });
+
+  test("tryReserveWorkspaceCreate refuses terminal phases", () => {
+    const runs = new RunsRepository(testDb());
+    runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      ownerLinearUserId: "lu",
+      ownerConductorUserId: "cu",
+      promptContext: null,
+      issueIdentifier: null,
+      now: 1,
+    });
+    runs.advanceRunPhase("org-1", "session-1", "acknowledged", 2);
+    runs.failRun("org-1", "session-1", "Stopped by owner.", 3);
+
+    const reservation = runs.tryReserveWorkspaceCreate("org-1", "session-1", 4);
+    expect(reservation.kind).toBe("terminal");
+    expect(runs.getRun("org-1", "session-1")?.createCalls).toBe(0);
+
+    const runs2 = new RunsRepository(testDb());
+    runs2.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-2",
+      ownerLinearUserId: "lu",
+      ownerConductorUserId: "cu",
+      promptContext: null,
+      issueIdentifier: null,
+      now: 1,
+    });
+    runs2.advanceRunPhase("org-1", "session-2", "acknowledged", 2);
+    const reserved = runs2.tryReserveWorkspaceCreate("org-1", "session-2", 3);
+    expect(reserved.kind).toBe("reserved");
+    if (reserved.kind !== "reserved") {
+      throw new Error("expected reserved");
+    }
+    expect(reserved.run.createCalls).toBe(1);
+    const lost = runs2.tryReserveWorkspaceCreate("org-1", "session-2", 4);
+    expect(lost.kind).toBe("lost-race");
+  });
 });

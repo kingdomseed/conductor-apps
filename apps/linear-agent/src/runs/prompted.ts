@@ -126,16 +126,19 @@ export function handlePrompted(
         ctx.now(),
       );
       const now = ctx.now();
-      const active = ctx.repos.turns.getActiveTurn(
-        event.organizationId,
-        event.agentSessionId,
-      );
-      if (active !== null) {
+      const openTurns = [
+        ...ctx.repos.turns.listPendingTurns(event.organizationId, event.agentSessionId),
+        ctx.repos.turns.getActiveTurn(event.organizationId, event.agentSessionId),
+      ];
+      for (const turn of openTurns) {
+        if (turn === null) {
+          continue;
+        }
         try {
           ctx.repos.turns.markFailed({
             organizationId: event.organizationId,
             agentSessionId: event.agentSessionId,
-            messageId: active.messageId,
+            messageId: turn.messageId,
             now,
           });
         } catch {

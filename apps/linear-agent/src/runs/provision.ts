@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { highestSessionIndex } from "@conductor-apps/conductor-client";
 import type { Run } from "../domain/types.ts";
 import { buildInitialPrompt } from "../prompt/normalize.ts";
+import { isTerminalPhase } from "./owner.ts";
 import {
   recoverTargetFromLinear,
   routingUrlForRun,
@@ -39,13 +40,18 @@ async function sendTurnPrompt(
   const baseline = highestSessionIndex(messages);
   const now = ctx.now();
 
-  ctx.repos.turns.markSent({
+  const marked = ctx.repos.turns.markSent({
     organizationId: run.organizationId,
     agentSessionId: run.agentSessionId,
     messageId,
     baselineSessionIndex: baseline,
     now,
   });
+  if (marked.kind === "aborted") {
+    // Owner stop (or other concurrent fail) won the race — do not createMessage
+    // and do not fail the run again.
+    return;
+  }
 
   const message = await ctx.conductor.createMessage({
     sessionId,
@@ -94,6 +100,17 @@ export function provisionRun(
   return task;
 }
 
+/** Settle every in-flight provision for this process/context (shutdown drain). */
+export function drainInflightProvisions(
+  ctx: AppContext,
+): Promise<PromiseSettledResult<void>[]> {
+  const inflight = inflightProvisions.get(ctx);
+  if (inflight === undefined || inflight.size === 0) {
+    return Promise.resolve([]);
+  }
+  return Promise.allSettled([...inflight.values()]);
+}
+
 async function provisionRunExclusive(
   ctx: AppContext,
   runKey: { organizationId: string; agentSessionId: string },
@@ -123,6 +140,11 @@ async function provisionRunExclusive(
       run = validated.run;
     }
 
+    run = reloadOrAbort(ctx, runKey);
+    if (run === null) {
+      return;
+    }
+
     if (run.phase === "claimed") {
       // Thought + phase advance are atomic so a crash cannot leave phase=claimed
       // after the session has already been acknowledged in Linear.
@@ -146,7 +168,10 @@ async function provisionRunExclusive(
       run = ctx.repos.runs.getRun(organizationId, agentSessionId) ?? run;
     }
 
-    run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId) ?? run;
+    run = reloadOrAbort(ctx, runKey);
+    if (run === null) {
+      return;
+    }
 
     if (run.workspaceId === null) {
       if (run.createCalls > 0) {
@@ -172,10 +197,17 @@ async function provisionRunExclusive(
       }
     }
 
-    run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId) ?? run;
+    run = reloadOrAbort(ctx, runKey);
+    if (run === null) {
+      return;
+    }
 
     if (run.workspaceId === null) {
       const recovered = await recoverTargetFromLinear(ctx, run);
+      run = reloadOrAbort(ctx, runKey);
+      if (run === null) {
+        return;
+      }
       if (recovered !== null) {
         run = bindProvisionedTarget(
           ctx,
@@ -190,52 +222,71 @@ async function provisionRunExclusive(
           run.agentSessionId,
           ctx.now(),
         );
-        if (reservation.kind === "lost-race") {
-          const bound = await waitForProvisionedTarget(
-            ctx,
-            run.organizationId,
-            run.agentSessionId,
-          );
-          if (bound === null) {
-            ctx.repos.runs.markAmbiguous(
-              run.organizationId,
-              run.agentSessionId,
-              ctx.now(),
-            );
-            enqueueError(
+        switch (reservation.kind) {
+          case "terminal":
+            // Owner stop / failure already produced user-visible feedback.
+            return;
+          case "lost-race": {
+            const bound = await waitForProvisionedTarget(
               ctx,
               run.organizationId,
               run.agentSessionId,
-              linearFailureBody(
-                "This Agent Session was interrupted while creating a Conductor workspace and cannot be safely retried. Start a new Agent Session.",
-              ),
             );
-            return;
+            if (bound === null) {
+              ctx.repos.runs.markAmbiguous(
+                run.organizationId,
+                run.agentSessionId,
+                ctx.now(),
+              );
+              enqueueError(
+                ctx,
+                run.organizationId,
+                run.agentSessionId,
+                linearFailureBody(
+                  "This Agent Session was interrupted while creating a Conductor workspace and cannot be safely retried. Start a new Agent Session.",
+                ),
+              );
+              return;
+            }
+            run = bound;
+            break;
           }
-          run = bound;
-        } else {
-          const createInput: { projectId: string; branch?: string } = {
-            projectId: ctx.config.conductorProjectId,
-          };
-          if (ctx.config.conductorBranch !== undefined) {
-            createInput.branch = ctx.config.conductorBranch;
+          case "reserved": {
+            const createInput: { projectId: string; branch?: string } = {
+              projectId: ctx.config.conductorProjectId,
+            };
+            if (ctx.config.conductorBranch !== undefined) {
+              createInput.branch = ctx.config.conductorBranch;
+            }
+            const created = await ctx.conductor.createWorkspace(createInput);
+            run = reloadOrAbort(ctx, runKey);
+            if (run === null) {
+              return;
+            }
+            run = bindProvisionedTarget(
+              ctx,
+              run,
+              created.workspaceId,
+              created.sessionId,
+              created.deepLink,
+            );
+            await applyLinearWorkspaceName(ctx, created.workspaceId);
+            break;
           }
-          const created = await ctx.conductor.createWorkspace(createInput);
-          run = bindProvisionedTarget(
-            ctx,
-            run,
-            created.workspaceId,
-            created.sessionId,
-            created.deepLink,
-          );
-          await applyLinearWorkspaceName(ctx, created.workspaceId);
+          default: {
+            const _exhaustive: never = reservation;
+            return _exhaustive;
+          }
         }
       }
     } else {
       requireBoundTarget(run);
     }
 
-    run = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId) ?? run;
+    run = reloadOrAbort(ctx, runKey);
+    if (run === null) {
+      return;
+    }
 
     if (run.phase === "acknowledged" && run.workspaceId !== null) {
       ctx.repos.runs.advanceRunPhase(
@@ -271,6 +322,10 @@ async function provisionRunExclusive(
       if (ready === "failed") {
         return;
       }
+      run = reloadOrAbort(ctx, runKey);
+      if (run === null) {
+        return;
+      }
       ctx.repos.runs.advanceRunPhase(
         run.organizationId,
         run.agentSessionId,
@@ -280,7 +335,10 @@ async function provisionRunExclusive(
       run = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId) ?? run;
     }
 
-    run = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId) ?? run;
+    run = reloadOrAbort(ctx, runKey);
+    if (run === null) {
+      return;
+    }
     if (run.phase === "ready") {
       await startInitialTurn(ctx, run);
     }
@@ -295,6 +353,21 @@ async function provisionRunExclusive(
       errorMessage(error),
     );
   }
+}
+
+/** Reload run after an await; abort quietly when terminal or shutting down. */
+function reloadOrAbort(
+  ctx: AppContext,
+  runKey: { organizationId: string; agentSessionId: string },
+): Run | null {
+  if (ctx.shuttingDown) {
+    return null;
+  }
+  const run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId);
+  if (run === null || isTerminalPhase(run.phase)) {
+    return null;
+  }
+  return run;
 }
 
 async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {

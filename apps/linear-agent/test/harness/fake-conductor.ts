@@ -64,6 +64,9 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       }
 
       if (request.method === "POST" && url.pathname === "/v0/workspaces") {
+        if (script.createWorkspaceGate !== undefined) {
+          await script.createWorkspaceGate.wait();
+        }
         if (script.createDelayMs !== undefined && script.createDelayMs > 0) {
           await Bun.sleep(script.createDelayMs);
         }
@@ -121,6 +124,9 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         request.method === "GET" &&
         url.pathname === `/v0/sessions/${identity.sessionId}/status`
       ) {
+        if (script.getSessionStatusGate !== undefined) {
+          await script.getSessionStatusGate.wait();
+        }
         if (sessionStatusQueue.length > 0) {
           const next = sessionStatusQueue.shift();
           if (next !== undefined) {
@@ -141,6 +147,9 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         request.method === "GET" &&
         url.pathname === `/v0/sessions/${identity.sessionId}/messages`
       ) {
+        if (script.listSessionMessagesGate !== undefined) {
+          await script.listSessionMessagesGate.wait();
+        }
         if (script.driftedTranscript === true) {
           return Response.json({
             data: [

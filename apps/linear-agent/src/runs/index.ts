@@ -15,7 +15,12 @@ export {
 } from "./owner.ts";
 export { SessionPoller } from "./poller.ts";
 export { handlePrompted } from "./prompted.ts";
-export { dispatchPendingTurn, provisionRun, routingUrlForRun } from "./provision.ts";
+export {
+  dispatchPendingTurn,
+  drainInflightProvisions,
+  provisionRun,
+  routingUrlForRun,
+} from "./provision.ts";
 export { recoverOnBoot } from "./recovery.ts";
 export type { AppContext, AppRepositories, EventResult } from "./types.ts";
 export {

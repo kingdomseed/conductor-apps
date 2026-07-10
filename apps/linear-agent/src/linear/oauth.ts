@@ -3,6 +3,8 @@ import { type LinearTokenBundle, linearTokenResponseSchema } from "./schemas.ts"
 
 const LINEAR_AUTHORIZE_URL = "https://linear.app/oauth/authorize";
 const LINEAR_TOKEN_URL = "https://api.linear.app/oauth/token";
+/** Match GraphQL client bound; tests inject a shorter `timeoutMs`. */
+const OAUTH_REQUEST_TIMEOUT_MS = 30_000;
 
 export class LinearOAuthError extends Error {
   readonly status: number | null;
@@ -28,6 +30,8 @@ export type ExchangeAuthorizationCodeInput = {
   redirectUri: string;
   /** Override token endpoint (tests / local doubles). */
   tokenUrl?: string;
+  /** Override request timeout in ms (tests). Defaults to OAUTH_REQUEST_TIMEOUT_MS. */
+  timeoutMs?: number;
 };
 
 export type RefreshAccessTokenInput = {
@@ -36,7 +40,16 @@ export type RefreshAccessTokenInput = {
   refreshToken: string;
   /** Override token endpoint (tests / local doubles). */
   tokenUrl?: string;
+  /** Override request timeout in ms (tests). Defaults to OAUTH_REQUEST_TIMEOUT_MS. */
+  timeoutMs?: number;
 };
+
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.name === "AbortError" || error.name === "TimeoutError";
+}
 
 function summarizeZodError(error: ZodError): string {
   return error.issues
@@ -73,6 +86,27 @@ function toTokenBundle(raw: {
   };
 }
 
+async function postTokenRequest(
+  operation: string,
+  tokenUrl: string,
+  body: URLSearchParams,
+  timeoutMs: number,
+): Promise<Response> {
+  try {
+    return await fetch(tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    if (isAbortOrTimeoutError(error)) {
+      throw new LinearOAuthError(`${operation} request timed out after ${timeoutMs}ms`);
+    }
+    throw error;
+  }
+}
+
 export function buildAuthorizeUrl(input: BuildAuthorizeUrlInput): string {
   const scope = typeof input.scopes === "string" ? input.scopes : input.scopes.join(",");
   const url = new URL(LINEAR_AUTHORIZE_URL);
@@ -92,17 +126,19 @@ export async function exchangeAuthorizationCode(
 ): Promise<LinearTokenBundle> {
   const operation = "Linear OAuth code exchange";
   const tokenUrl = input.tokenUrl ?? LINEAR_TOKEN_URL;
-  const response = await fetch(tokenUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
+  const timeoutMs = input.timeoutMs ?? OAUTH_REQUEST_TIMEOUT_MS;
+  const response = await postTokenRequest(
+    operation,
+    tokenUrl,
+    new URLSearchParams({
       code: input.code,
       redirect_uri: input.redirectUri,
       client_id: input.clientId,
       client_secret: input.clientSecret,
       grant_type: "authorization_code",
     }),
-  });
+    timeoutMs,
+  );
 
   if (!response.ok) {
     throw new LinearOAuthError(
@@ -128,16 +164,18 @@ export async function refreshAccessToken(
 ): Promise<LinearTokenBundle> {
   const operation = "Linear OAuth token refresh";
   const tokenUrl = input.tokenUrl ?? LINEAR_TOKEN_URL;
-  const response = await fetch(tokenUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
+  const timeoutMs = input.timeoutMs ?? OAUTH_REQUEST_TIMEOUT_MS;
+  const response = await postTokenRequest(
+    operation,
+    tokenUrl,
+    new URLSearchParams({
       refresh_token: input.refreshToken,
       client_id: input.clientId,
       client_secret: input.clientSecret,
       grant_type: "refresh_token",
     }),
-  });
+    timeoutMs,
+  );
 
   if (!response.ok) {
     throw new LinearOAuthError(

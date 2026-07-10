@@ -17,11 +17,14 @@ import { OutboxRepository, OutboxWorker } from "./outbox/index.ts";
 import {
   type AppContext,
   createOutboxDispatcher,
+  drainInflightProvisions,
   type SessionPoller,
   startRunWorkers,
 } from "./runs/index.ts";
 
 const VERSION = "0.1.0";
+/** Bound so a hung remote call cannot block process exit forever. */
+const SHUTDOWN_DRAIN_MS = 10_000;
 
 export type RunningApp = {
   ctx: AppContext;
@@ -121,6 +124,20 @@ export async function startApp(
     server.stop(true);
     poller.stop();
     outboxWorker.stop();
+
+    let drainTimedOut = false;
+    await Promise.race([
+      Promise.all([drainInflightProvisions(ctx), poller.drain(), outboxWorker.drain()]),
+      Bun.sleep(SHUTDOWN_DRAIN_MS).then(() => {
+        drainTimedOut = true;
+      }),
+    ]);
+    if (drainTimedOut) {
+      console.error(
+        `[shutdown] drain timed out after ${SHUTDOWN_DRAIN_MS}ms; proceeding to close`,
+      );
+    }
+
     // Final outbox flush attempt.
     try {
       await outboxWorker.tick();

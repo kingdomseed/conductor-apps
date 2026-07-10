@@ -34,6 +34,10 @@ export type AdvanceRunPhaseResult =
   | { kind: "rejected"; run: Run; reason: string }
   | { kind: "missing" };
 
+export type ReserveWorkspaceCreateResult =
+  | { kind: "reserved"; run: Run }
+  | { kind: "lost-race"; run: Run }
+  | { kind: "terminal"; run: Run };
 export class RunsRepository {
   constructor(private readonly db: Database) {}
 
@@ -192,14 +196,15 @@ export class RunsRepository {
   }
 
   /**
-   * Atomically claim the workspace-create slot (create_calls 0→1 while unbound).
-   * Concurrent provisioners lose the race and must await/reuse the winner's target.
+   * Atomically claim the workspace-create slot (create_calls 0→1 while unbound
+   * and non-terminal). Concurrent provisioners lose the race; owner-stop /
+   * failure during recovery yields `terminal` so createWorkspace is never called.
    */
   tryReserveWorkspaceCreate(
     organizationId: string,
     agentSessionId: string,
     now: number,
-  ): { kind: "reserved"; run: Run } | { kind: "lost-race"; run: Run } {
+  ): ReserveWorkspaceCreateResult {
     const result = this.db
       .query(
         `
@@ -209,6 +214,7 @@ export class RunsRepository {
           AND agent_session_id = ?
           AND workspace_id IS NULL
           AND create_calls = 0
+          AND phase NOT IN ('failed', 'ambiguous')
       `,
       )
       .run(now, organizationId, agentSessionId);
@@ -217,7 +223,13 @@ export class RunsRepository {
     if (run === null) {
       throw new Error("Run not found when reserving workspace create");
     }
-    return result.changes === 1 ? { kind: "reserved", run } : { kind: "lost-race", run };
+    if (result.changes === 1) {
+      return { kind: "reserved", run };
+    }
+    if (run.phase === "failed" || run.phase === "ambiguous") {
+      return { kind: "terminal", run };
+    }
+    return { kind: "lost-race", run };
   }
 
   failRun(

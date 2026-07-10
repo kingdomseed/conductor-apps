@@ -12,6 +12,10 @@ export {
 export { type FakeConductor, startFakeConductor } from "./fake-conductor.ts";
 export { type FakeLinear, startFakeLinear } from "./fake-linear.ts";
 export {
+  type ControllableGate,
+  createControllableGate,
+} from "./gate.ts";
+export {
   countActivities,
   finalAnswerTranscript,
   waitForActivity,

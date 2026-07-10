@@ -28,11 +28,10 @@ export class SessionPoller {
   readonly #pollIntervalMs: number;
   #timer: ReturnType<typeof setInterval> | null = null;
   #running = false;
-  #tickInFlight = false;
+  #tickPromise: Promise<void> | null = null;
   /** Per-turn backoff: messageId → next eligible poll time. */
   readonly #nextPollAt = new Map<string, number>();
   readonly #backoffMs = new Map<string, number>();
-
   constructor(options: SessionPollerOptions) {
     this.#ctx = options.ctx;
     this.#pollIntervalMs =
@@ -58,6 +57,11 @@ export class SessionPoller {
     }
   }
 
+  /** Await the in-flight tick (if any). Used by shutdown drain. */
+  drain(): Promise<void> {
+    return this.#tickPromise ?? Promise.resolve();
+  }
+
   get isRunning(): boolean {
     return this.#running;
   }
@@ -81,17 +85,19 @@ export class SessionPoller {
   }
 
   private async safeTick(): Promise<void> {
-    if (this.#tickInFlight) {
+    if (this.#tickPromise !== null) {
       return;
     }
-    this.#tickInFlight = true;
-    try {
-      await this.tick();
-    } catch (error) {
-      console.error("[session-poller]", error);
-    } finally {
-      this.#tickInFlight = false;
-    }
+    this.#tickPromise = (async () => {
+      try {
+        await this.tick();
+      } catch (error) {
+        console.error("[session-poller]", error);
+      }
+    })().finally(() => {
+      this.#tickPromise = null;
+    });
+    await this.#tickPromise;
   }
 
   private scheduleBackoff(messageId: string): void {

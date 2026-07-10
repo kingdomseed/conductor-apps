@@ -45,6 +45,10 @@ export type MarkSentInput = {
   now: number;
 };
 
+export type MarkSentResult =
+  | { kind: "sent"; turn: Turn }
+  | { kind: "aborted"; turn: Turn };
+
 export type MarkRespondedInput = {
   organizationId: string;
   agentSessionId: string;
@@ -141,14 +145,23 @@ export class TurnsRepository {
     }
   }
 
-  markSent(input: MarkSentInput): Turn {
+  /**
+   * pending → sent. If the turn was concurrently failed (owner stop) or is
+   * otherwise no longer pending, returns `aborted` so the caller skips
+   * createMessage without failing the run again.
+   */
+  markSent(input: MarkSentInput): MarkSentResult {
     const current = this.requireTurn(input.messageId);
+    if (current.status !== "pending") {
+      return { kind: "aborted", turn: current };
+    }
+
     const transition = advanceTurnStatus(current.status, "sent");
     if (transition.kind === "rejected") {
       throw new Error(transition.reason);
     }
 
-    this.db
+    const result = this.db
       .query(
         `
         UPDATE turns
@@ -161,7 +174,11 @@ export class TurnsRepository {
       )
       .run(input.baselineSessionIndex, input.now, input.now, input.messageId);
 
-    return this.requireTurn(input.messageId);
+    const turn = this.requireTurn(input.messageId);
+    if (result.changes === 0) {
+      return { kind: "aborted", turn };
+    }
+    return { kind: "sent", turn };
   }
 
   markResponded(input: MarkRespondedInput): Turn {
@@ -258,6 +275,24 @@ export class TurnsRepository {
       .get(organizationId, agentSessionId);
 
     return row === null ? null : mapTurn(row);
+  }
+
+  /**
+   * All pending turns for a run (initial and follow-up), oldest first.
+   * Used by owner stop to halt unsent work before it reaches Conductor.
+   */
+  listPendingTurns(organizationId: string, agentSessionId: string): Turn[] {
+    return this.db
+      .query<TurnRow, [string, string]>(
+        `
+        SELECT * FROM turns
+        WHERE organization_id = ? AND agent_session_id = ?
+          AND status = 'pending'
+        ORDER BY created_at ASC
+      `,
+      )
+      .all(organizationId, agentSessionId)
+      .map(mapTurn);
   }
 
   private getByMessageId(messageId: string): Turn | null {

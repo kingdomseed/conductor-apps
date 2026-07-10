@@ -181,8 +181,12 @@ describe("TurnsRepository", () => {
       baselineSessionIndex: 7,
       now: 3,
     });
-    expect(sent.status).toBe("sent");
-    expect(sent.baselineSessionIndex).toBe(7);
+    expect(sent.kind).toBe("sent");
+    if (sent.kind !== "sent") {
+      throw new Error("expected sent");
+    }
+    expect(sent.turn.status).toBe("sent");
+    expect(sent.turn.baselineSessionIndex).toBe(7);
 
     const responded = turns.markResponded({
       organizationId: "org-1",
@@ -202,6 +206,37 @@ describe("TurnsRepository", () => {
         now: 5,
       }),
     ).toThrow();
+  });
+
+  test("markSent aborts quietly when turn is no longer pending", () => {
+    const db = testDb();
+    seedRun(db);
+    const turns = new TurnsRepository(db);
+    turns.createPendingTurn({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      messageId: "msg-1",
+      body: "body",
+      now: 2,
+    });
+    turns.markFailed({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      messageId: "msg-1",
+      now: 3,
+    });
+    const aborted = turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      messageId: "msg-1",
+      baselineSessionIndex: 0,
+      now: 4,
+    });
+    expect(aborted.kind).toBe("aborted");
+    if (aborted.kind !== "aborted") {
+      throw new Error("expected aborted");
+    }
+    expect(aborted.turn.status).toBe("failed");
   });
 
   test("markFailed works from pending", () => {

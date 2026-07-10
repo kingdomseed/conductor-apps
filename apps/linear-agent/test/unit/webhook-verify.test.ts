@@ -69,6 +69,12 @@ describe("webhook verify", () => {
         receivedAt,
       }),
     ).toBe(false);
+    expect(
+      isWebhookTimestampFresh({
+        webhookTimestamp: receivedAt + 61_000,
+        receivedAt,
+      }),
+    ).toBe(false);
   });
 
   test("rejects oversized bodies", () => {

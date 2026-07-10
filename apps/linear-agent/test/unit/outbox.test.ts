@@ -69,7 +69,67 @@ describe("OutboxRepository", () => {
 
     outbox.deadLetter("act-err", 3_000);
     expect(outbox.listDeadLettered()).toHaveLength(1);
+    expect(outbox.countDeadLettered()).toBe(1);
     expect(outbox.listPending(10_000)).toHaveLength(0);
+  });
+
+  test("failed items are withheld until exponential backoff elapses", () => {
+    const outbox = new OutboxRepository(testDb());
+    const t0 = 10_000;
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session",
+      kind: "thought",
+      externalId: "act-backoff",
+      payloadJson: "{}",
+      now: t0,
+    });
+    expect(outbox.listPending(t0)).toHaveLength(1);
+
+    const afterFail = outbox.recordAttempt("act-backoff", t0);
+    expect(afterFail.attempts).toBe(1);
+    const nextAt = computeNextAttemptAt(1, t0);
+    expect(afterFail.nextAttemptAt).toBe(nextAt);
+
+    expect(outbox.listPending(t0 + 1)).toHaveLength(0);
+    expect(outbox.listPending(nextAt - 1)).toHaveLength(0);
+    expect(outbox.listPending(nextAt)).toHaveLength(1);
+    expect(outbox.listPending(nextAt)[0]?.externalId).toBe("act-backoff");
+  });
+
+  test("countDeadLettered matches list length without loading rows", () => {
+    const outbox = new OutboxRepository(testDb());
+    expect(outbox.countDeadLettered()).toBe(0);
+
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session",
+      kind: "error",
+      externalId: "dead-1",
+      payloadJson: "{}",
+      now: 0,
+    });
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session",
+      kind: "error",
+      externalId: "dead-2",
+      payloadJson: "{}",
+      now: 0,
+    });
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session",
+      kind: "thought",
+      externalId: "alive",
+      payloadJson: "{}",
+      now: 0,
+    });
+    outbox.deadLetter("dead-1", 1);
+    outbox.deadLetter("dead-2", 2);
+
+    expect(outbox.countDeadLettered()).toBe(2);
+    expect(outbox.listDeadLettered()).toHaveLength(2);
   });
 
   test("markReported removes item from pending", () => {

@@ -3,7 +3,21 @@ import type { Database } from "bun:sqlite";
 export class OauthStatesRepository {
   constructor(private readonly db: Database) {}
 
-  save(state: string, createdAt: number): void {
+  /**
+   * Persist a fresh OAuth state, opportunistically pruning consumed rows and
+   * rows older than maxAgeMs relative to createdAt.
+   */
+  save(state: string, createdAt: number, maxAgeMs: number): void {
+    this.db
+      .query(
+        `
+        DELETE FROM oauth_states
+        WHERE consumed_at IS NOT NULL
+           OR created_at < ?
+      `,
+      )
+      .run(createdAt - maxAgeMs);
+
     this.db
       .query("INSERT INTO oauth_states (state, created_at) VALUES (?, ?)")
       .run(state, createdAt);

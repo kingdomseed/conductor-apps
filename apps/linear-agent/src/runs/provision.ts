@@ -125,14 +125,7 @@ async function sendTurnPrompt(
     throw new Error("Conductor returned a different message id than preallocated.");
   }
 
-  if (run.phase === "complete") {
-    ctx.repos.runs.advanceRunPhase(
-      run.organizationId,
-      run.agentSessionId,
-      "turn_active",
-      now,
-    );
-  } else if (run.phase === "ready") {
+  if (run.phase === "complete" || run.phase === "ready") {
     ctx.repos.runs.advanceRunPhase(
       run.organizationId,
       run.agentSessionId,

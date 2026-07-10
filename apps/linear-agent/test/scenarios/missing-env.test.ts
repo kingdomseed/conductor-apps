@@ -43,5 +43,15 @@ describe("scenario: missing env at startup", () => {
       throw new Error("expected ConfigError");
     }
     expect(caught.issues.length).toBeGreaterThanOrEqual(10);
+
+    // Default PORT is 3131; ConfigError must leave no listener bound.
+    let connected = false;
+    try {
+      await fetch("http://127.0.0.1:3131/");
+      connected = true;
+    } catch {
+      // Expected: connection refused / failed to fetch.
+    }
+    expect(connected).toBe(false);
   });
 });

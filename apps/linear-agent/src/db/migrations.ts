@@ -11,10 +11,24 @@ type MigrationFile = {
   sql: string;
 };
 
+function migrationPrefix(filename: string): number {
+  const match = /^(\d+)_/.exec(filename);
+  if (match === null) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Number(match[1]);
+}
+
 function listMigrationFiles(): MigrationFile[] {
   const filenames = readdirSync(MIGRATIONS_DIR)
     .filter((name) => /^\d+_.*\.sql$/.test(name))
-    .sort();
+    .sort((a, b) => {
+      const byPrefix = migrationPrefix(a) - migrationPrefix(b);
+      if (byPrefix !== 0) {
+        return byPrefix;
+      }
+      return a.localeCompare(b);
+    });
 
   return filenames.map((filename) => {
     const id = filename.replace(/\.sql$/, "");
@@ -45,18 +59,20 @@ function isApplied(db: Database, id: string): boolean {
 
 /**
  * Apply numbered SQL migrations transactionally. Re-running is a no-op for
- * already-recorded migration ids.
+ * already-recorded migration ids. The applied check runs inside BEGIN IMMEDIATE
+ * so concurrent migrators cannot double-apply the same file.
  */
 export function applyMigrations(db: Database, now: number = Date.now()): void {
   ensureMigrationsTable(db);
 
   for (const migration of listMigrationFiles()) {
-    if (isApplied(db, migration.id)) {
-      continue;
-    }
-
     db.exec("BEGIN IMMEDIATE");
     try {
+      if (isApplied(db, migration.id)) {
+        db.exec("COMMIT");
+        continue;
+      }
+
       db.exec(migration.sql);
       db.query<void, [string, string, number]>(
         "INSERT INTO migrations (id, filename, applied_at) VALUES (?, ?, ?)",

@@ -10,7 +10,7 @@ function oauthRedirectUri(ctx: AppContext): string {
 
 export function handleOauthAuthorize(ctx: AppContext): Response {
   const state = randomBytes(32).toString("hex");
-  ctx.repos.oauthStates.save(state, ctx.now());
+  ctx.repos.oauthStates.save(state, ctx.now(), OAUTH_STATE_MAX_AGE_MS);
   const location = buildAuthorizeUrl({
     clientId: ctx.config.linearOauthClientId,
     redirectUri: oauthRedirectUri(ctx),

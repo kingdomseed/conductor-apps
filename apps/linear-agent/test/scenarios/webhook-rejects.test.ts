@@ -13,6 +13,7 @@ describe("scenario: webhook ingress rejects", () => {
   test("bad signature / stale timestamp / oversized body create no state", async () => {
     const harness = await startScenarioHarness();
     const agentSessionId = randomUUID();
+    const staleAgentSessionId = randomUUID();
 
     const valid = buildCreatedWebhook({
       organizationId: harness.identity.organizationId,
@@ -25,15 +26,17 @@ describe("scenario: webhook ingress rejects", () => {
       headers: { "linear-signature": "0".repeat(64) },
     });
     expect(badSig.status).toBe(401);
+    expect(harness.getRun(agentSessionId)).toBeNull();
 
     const stale = buildCreatedWebhook({
       organizationId: harness.identity.organizationId,
-      agentSessionId: randomUUID(),
+      agentSessionId: staleAgentSessionId,
       ownerId: harness.identity.ownerLinearUserId,
       webhookTimestamp: Date.now() - 120_000,
     });
     const staleResponse = await postWebhook(harness.baseUrl, stale);
     expect(staleResponse.status).toBe(401);
+    expect(harness.getRun(staleAgentSessionId)).toBeNull();
 
     const oversized = new Uint8Array(MAX_WEBHOOK_BODY_BYTES + 1);
     oversized.fill(0x61);
@@ -44,9 +47,9 @@ describe("scenario: webhook ingress rejects", () => {
       },
     });
     expect(oversizedResponse.status).toBe(413);
+    expect(harness.getRun(agentSessionId)).toBeNull();
+    expect(harness.getRun(staleAgentSessionId)).toBeNull();
 
-    expect(harness.app.ctx.repos.runs.listRunsByPhase("claimed")).toHaveLength(0);
-    expect(harness.app.ctx.repos.runs.listRunsByPhase("complete")).toHaveLength(0);
     expect(
       harness.conductor.requests.filter((request) => request.path !== "/me"),
     ).toHaveLength(0);

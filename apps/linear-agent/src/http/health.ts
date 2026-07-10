@@ -7,7 +7,7 @@ export function handleHealthz(ctx: AppContext): Response {
   try {
     ctx.db.query("SELECT 1").get();
     dbOk = true;
-    deadLettered = ctx.repos.outbox.listDeadLettered().length;
+    deadLettered = ctx.repos.outbox.countDeadLettered();
   } catch {
     dbOk = false;
     deadLettered = 0;

@@ -19,13 +19,25 @@ import {
 const DEFAULT_BASE_URL = "https://api.conductor.build";
 const MESSAGE_PAGE_LIMIT = 100;
 const PAGINATION_SAFETY_CAP = 1_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.name === "AbortError" || error.name === "TimeoutError";
+}
 
 export class ConductorApiError extends Error {
   readonly operation: string;
-  readonly status: number;
+  readonly status: number | null;
 
-  constructor(operation: string, status: number) {
-    super(`${operation} failed with HTTP ${status}.`);
+  constructor(operation: string, status: number | null, detail?: string) {
+    super(
+      detail !== undefined
+        ? `${operation}: ${detail}`
+        : `${operation} failed with HTTP ${status}.`,
+    );
     this.name = "ConductorApiError";
     this.operation = operation;
     this.status = status;
@@ -45,6 +57,8 @@ export class ConductorSchemaError extends Error {
 export type ConductorClientOptions = {
   apiKey: string;
   baseUrl?: string;
+  /** Override fetch timeout (ms). Defaults to 30_000. */
+  requestTimeoutMs?: number;
 };
 
 export type CreateWorkspaceInput = {
@@ -78,10 +92,12 @@ function parseWithSchema<T>(operation: string, schema: ZodType<T>, value: unknow
 export class ConductorClient {
   readonly #apiKey: string;
   readonly #baseUrl: string;
+  readonly #requestTimeoutMs: number;
 
   constructor(options: ConductorClientOptions) {
     this.#apiKey = options.apiKey;
     this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
+    this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   async getIdentity(): Promise<ConductorIdentity> {
@@ -218,10 +234,23 @@ export class ConductorClient {
       headers.set("Content-Type", "application/json");
     }
 
-    const response = await fetch(`${this.#baseUrl}${path}`, {
-      ...init,
-      headers,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${this.#baseUrl}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(this.#requestTimeoutMs),
+      });
+    } catch (error) {
+      if (isAbortOrTimeoutError(error)) {
+        throw new ConductorApiError(
+          operation,
+          null,
+          `request timed out after ${this.#requestTimeoutMs}ms`,
+        );
+      }
+      throw error;
+    }
 
     if (!response.ok) {
       throw new ConductorApiError(operation, response.status);

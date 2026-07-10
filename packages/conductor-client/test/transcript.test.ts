@@ -45,6 +45,17 @@ describe("transcript helpers", () => {
   });
 
   test("latestFinalAgentResponse finds the newest final answer after baseline", () => {
+    const earlierFinal = {
+      rawPayload: {
+        event: {
+          item: {
+            type: "agentMessage",
+            phase: "final_answer",
+            text: "  Earlier answer.  ",
+          },
+        },
+      },
+    };
     const messages = [
       message({ sessionIndex: 0, type: "user", content: { text: "go" } }),
       message({
@@ -58,11 +69,13 @@ describe("transcript helpers", () => {
           },
         },
       }),
-      message({ sessionIndex: 2, type: "agent", content: finalContent }),
+      message({ sessionIndex: 2, type: "agent", content: earlierFinal }),
+      message({ sessionIndex: 3, type: "agent", content: finalContent }),
     ];
 
     expect(latestFinalAgentResponse(messages, 0)).toBe("All done.");
-    expect(latestFinalAgentResponse(messages, 2)).toBeNull();
+    expect(latestFinalAgentResponse(messages, 1)).toBe("All done.");
+    expect(latestFinalAgentResponse(messages, 3)).toBeNull();
   });
 
   test("latestFinalAgentResponse returns null when no final answer yet", () => {

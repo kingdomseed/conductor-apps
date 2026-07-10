@@ -63,12 +63,42 @@ describe("WebhookDeliveriesRepository", () => {
 describe("OauthStatesRepository", () => {
   test("consume is single-use and age-bounded", () => {
     const repo = new OauthStatesRepository(testDb());
-    repo.save("state-1", 1_000);
+    repo.save("state-1", 1_000, 120_000);
     expect(repo.consume("state-1", 1_000 + 60_000, 120_000)).toBe(true);
     expect(repo.consume("state-1", 1_000 + 61_000, 120_000)).toBe(false);
 
-    repo.save("state-2", 1_000);
+    repo.save("state-2", 1_000, 120_000);
     expect(repo.consume("state-2", 1_000 + 200_000, 120_000)).toBe(false);
     expect(repo.consume("missing", 1_000, 120_000)).toBe(false);
+  });
+
+  test("save prunes expired and consumed states; fresh unconsumed survive", () => {
+    const db = testDb();
+    const repo = new OauthStatesRepository(db);
+    const maxAgeMs = 120_000;
+
+    repo.save("fresh", 1_000, maxAgeMs);
+    repo.save("expired", 1_000, maxAgeMs);
+    repo.save("consumed", 1_000, maxAgeMs);
+    expect(repo.consume("consumed", 1_000 + 1_000, maxAgeMs)).toBe(true);
+
+    const now = 300_000;
+    // cutoff = now - maxAgeMs = 180_000
+    db.query("UPDATE oauth_states SET created_at = ? WHERE state = ?").run(
+      1_000,
+      "expired",
+    );
+    db.query("UPDATE oauth_states SET created_at = ? WHERE state = ?").run(
+      200_000,
+      "fresh",
+    );
+
+    repo.save("newest", now, maxAgeMs);
+
+    const remaining = db
+      .query<{ state: string }, []>("SELECT state FROM oauth_states ORDER BY state")
+      .all()
+      .map((row) => row.state);
+    expect(remaining).toEqual(["fresh", "newest"]);
   });
 });

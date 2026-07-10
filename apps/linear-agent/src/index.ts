@@ -43,6 +43,8 @@ export async function startApp(
     mkdirSync(dirname(config.dbPath), { recursive: true });
   }
 
+  // Owner-only mode for DB files created during open (WAL/SHM sidecars).
+  process.umask(0o077);
   const db = openDatabase({ path: config.dbPath });
   const installations = new InstallationsRepository(db, config.tokenEncryptionKey);
   const repos = {

@@ -216,6 +216,38 @@ describe("ConductorClient", () => {
     }
   });
 
+  test("request timeout becomes ConductorApiError", async () => {
+    const double = startDouble({
+      "GET /me": async () => {
+        await Bun.sleep(5_000);
+        return json({
+          userId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          email: "owner@example.com",
+          organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          authMethod: "api-key",
+        });
+      },
+    });
+    doubles.push(double.stop);
+
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      requestTimeoutMs: 50,
+    });
+    try {
+      await client.getIdentity();
+      throw new Error("expected ConductorApiError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorApiError);
+      if (error instanceof ConductorApiError) {
+        expect(error.status).toBeNull();
+        expect(error.operation).toBe("Conductor identity read");
+        expect(error.message).toContain("timed out after 50ms");
+      }
+    }
+  });
+
   test("getWorkspace maps id to workspaceId", async () => {
     const double = startDouble({
       "GET /v0/workspaces/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": () =>

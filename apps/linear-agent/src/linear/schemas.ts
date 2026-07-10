@@ -89,10 +89,6 @@ export const linearAgentActivityCreateResultSchema = z.object({
   }),
 });
 
-export const linearAgentSessionUpdateResultSchema = z.object({
-  success: z.literal(true),
-});
-
 export const linearGraphqlErrorSchema = z.object({
   message: z.string(),
   path: z.array(z.union([z.string(), z.number()])).optional(),

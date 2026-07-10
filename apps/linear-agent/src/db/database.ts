@@ -14,9 +14,6 @@ export type OpenDatabaseOptions = {
  * file mode. Path is an explicit constructor argument — never read from env here.
  */
 export function openDatabase(options: OpenDatabaseOptions): Database {
-  // Constrain mode of the DB file and any WAL/SHM sidecars created on open.
-  process.umask(0o077);
-
   const db = new Database(options.path, { create: true });
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");

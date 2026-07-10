@@ -204,6 +204,15 @@ export class OutboxRepository {
       .map(mapOutbox);
   }
 
+  countDeadLettered(): number {
+    const row = this.db
+      .query<{ count: number }, []>(
+        "SELECT COUNT(*) AS count FROM outbox WHERE dead_lettered_at IS NOT NULL",
+      )
+      .get();
+    return row?.count ?? 0;
+  }
+
   getByExternalId(externalId: string): OutboxItem | null {
     const row = this.db
       .query<OutboxRow, [string]>("SELECT * FROM outbox WHERE external_id = ?")

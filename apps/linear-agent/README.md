@@ -202,7 +202,3 @@ In Linear, delegate any issue to **Conductor Agent** (or mention it). Watch the 
 1. In Linear Settings → API → Applications, revoke or delete the OAuth application.
 2. Stop the server process.
 3. Delete the SQLite file at `DB_PATH` (and its `-wal` / `-shm` sidecars if present).
-
-## Roadmap
-
-v1.1 will add per-user Conductor account linking using Linear's auth signal so each launcher can use their own Conductor identity. A later release will add the `live` streaming progress level; v1 ships the `completion` level only.

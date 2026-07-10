@@ -6,7 +6,6 @@ import {
   linearAgentActivityCreateResultSchema,
   linearAgentSessionLinksSchema,
   linearAgentSessionSchema,
-  linearAgentSessionUpdateResultSchema,
   linearGraphqlResponseSchema,
   linearViewerIdentitySchema,
 } from "./schemas.ts";
@@ -19,8 +18,11 @@ const agentSessionLinksDataSchema = z.object({
   agentSession: linearAgentSessionLinksSchema,
 });
 
+/** Accept boolean so success=false can throw a specific LinearApiError. */
 const agentSessionUpdateDataSchema = z.object({
-  agentSessionUpdate: linearAgentSessionUpdateResultSchema,
+  agentSessionUpdate: z.object({
+    success: z.boolean(),
+  }),
 });
 
 const agentActivityCreateDataSchema = z.object({
@@ -214,7 +216,10 @@ export class LinearClient {
       },
     });
 
-    parseWithSchema(operation, agentSessionUpdateDataSchema, data);
+    const wrapped = parseWithSchema(operation, agentSessionUpdateDataSchema, data);
+    if (!wrapped.agentSessionUpdate.success) {
+      throw new LinearApiError(operation, "agentSessionUpdate returned success=false");
+    }
   }
 
   async createThoughtActivity(input: CreateActivityInput): Promise<string> {

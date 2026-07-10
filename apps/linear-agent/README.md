@@ -10,7 +10,7 @@ Lifecycle:
 
 1. Linear sends an Agent Session webhook (`created` or a follow-up `prompted`).
 2. The app acknowledges quickly, then emits a `thought` activity so the session looks alive.
-3. It creates (or recovers) a Conductor cloud workspace in your configured project.
+3. It creates (or recovers) a Conductor cloud workspace in your configured project, then renames it from Conductor's default `Conductor/<city>` to `linear/<city>` (best-effort; rename failure never fails the run).
 4. It attaches one signed **Open in Conductor** external URL on the Agent Session.
 5. When the workspace is ready, it sends the normalized prompt to the Conductor session.
 6. On genuine completion it writes a `response` activity (or a single actionable `error` on failure).
@@ -28,22 +28,22 @@ Lifecycle:
 
 ```sh
 git clone <this-repo-url>
-cd <repo>/apps/linear-agent
+cd <repo>
 bun install
-cp .env.example .env
+cp apps/linear-agent/.env.example apps/linear-agent/.env
 ```
 
-Edit `.env` in later steps. From the monorepo root, `bun install` once is enough for all workspaces.
+Edit `apps/linear-agent/.env` in later steps. Run the server from `apps/linear-agent` (or set `DB_PATH` absolutely if you start it elsewhere).
 
 ### 2. Get a public HTTPS URL
 
-Linear must reach `/webhook` and `/oauth/callback` over HTTPS. Two common local recipes:
+Linear must reach `/webhook` and `/oauth/callback` over HTTPS. Two common local recipes (use the same port as `PORT`, default `3131`):
 
-**Tailscale Funnel** — expose port 3000 on your Tailnet:
+**Tailscale Funnel** — expose the listen port on your Tailnet:
 
 ```sh
 # Docs: https://tailscale.com/kb/1223/funnel
-tailscale funnel 3000
+tailscale funnel 3131
 ```
 
 Use the printed `https://…` hostname as `PUBLIC_BASE_URL`.
@@ -52,7 +52,7 @@ Use the printed `https://…` hostname as `PUBLIC_BASE_URL`.
 
 ```sh
 # Docs: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/
-cloudflared tunnel --url http://localhost:3000
+cloudflared tunnel --url http://localhost:3131
 ```
 
 Use the printed `https://….trycloudflare.com` URL as `PUBLIC_BASE_URL`.
@@ -79,7 +79,7 @@ After create, copy the **Client ID**, **Client Secret**, and **Webhook signing s
 
 ### 4. Set environment variables
 
-Copy `.env.example` and fill every required value. Generate the two app secrets with:
+Copy `apps/linear-agent/.env.example` to `apps/linear-agent/.env` (if you have not already) and fill every required value. Generate the two app secrets with:
 
 ```sh
 openssl rand -hex 32
@@ -97,13 +97,14 @@ openssl rand -hex 32
 | `ROUTING_MARKER_SIGNING_SECRET` | yes | ≥32 bytes; HMAC for **Open in Conductor** markers |
 | `TOKEN_ENCRYPTION_KEY` | yes | ≥32 bytes; encrypts Linear OAuth tokens at rest |
 | `PUBLIC_BASE_URL` | yes | Public `https://` origin (required outside loopback) |
-| `PORT` | no | Listen port (default `3000`) |
+| `PORT` | no | Listen port (default `3131`) |
 | `DB_PATH` | no | SQLite file path (default `./data/linear-agent.sqlite`) |
 | `CONDUCTOR_INITIAL_INSTRUCTION` | no | Standing instruction prepended to each prompt |
 | `CONDUCTOR_STATUS_POLL_MS` | no | Workspace status poll interval (default `2000`) |
 | `CONDUCTOR_STATUS_TIMEOUT_MS` | no | Workspace ready timeout (default `1800000`) |
 | `CONDUCTOR_SESSION_POLL_MS` | no | Session status poll interval (default `2000`) |
 | `CONDUCTOR_SESSION_TIMEOUT_MS` | no | Session completion timeout (default `1800000`) |
+| `OUTBOX_POLL_MS` | no | Linear writeback outbox poll interval (default `1000`) |
 | `CONDUCTOR_BRANCH` | no | Test override only; omit for the project's default branch |
 
 **Linear organization and user ids.** Query Linear GraphQL as yourself:
@@ -166,13 +167,14 @@ In Linear, delegate any issue to **Conductor Agent** (or mention it). Watch the 
 | `ROUTING_MARKER_SIGNING_SECRET` | — | Required; ≥32 bytes; keep stable across restarts |
 | `TOKEN_ENCRYPTION_KEY` | — | Required; ≥32 bytes; AES-256-GCM for Linear tokens |
 | `PUBLIC_BASE_URL` | — | Required; `https://` outside loopback; no trailing slash |
-| `PORT` | `3000` | HTTP listen port |
+| `PORT` | `3131` | HTTP listen port |
 | `DB_PATH` | `./data/linear-agent.sqlite` | Single SQLite file (WAL sidecars alongside it) |
 | `CONDUCTOR_INITIAL_INSTRUCTION` | work-the-task default | Prepended to the normalized Linear prompt |
 | `CONDUCTOR_STATUS_POLL_MS` | `2000` | Workspace status polling |
 | `CONDUCTOR_STATUS_TIMEOUT_MS` | `1800000` | 30 minutes |
 | `CONDUCTOR_SESSION_POLL_MS` | `2000` | Session status polling |
 | `CONDUCTOR_SESSION_TIMEOUT_MS` | `1800000` | 30 minutes |
+| `OUTBOX_POLL_MS` | `1000` | Linear writeback outbox polling |
 | `CONDUCTOR_BRANCH` | unset | Test-only branch override |
 
 ## Security model

@@ -48,6 +48,17 @@ export async function handleCreated(
       outcome,
       ctx.now(),
     );
+    const installation = await ctx.repos.installations.get(event.organizationId);
+    if (installation !== null) {
+      enqueueError(
+        ctx,
+        event.organizationId,
+        event.agentSessionId,
+        linearFailureBody(
+          "Linear's created event omitted the Agent Session creator. This deployment cannot claim the session without an owner.",
+        ),
+      );
+    }
     return { outcome, status: 200 };
   }
 

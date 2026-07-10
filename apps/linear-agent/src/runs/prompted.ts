@@ -56,6 +56,12 @@ export function handlePrompted(
       outcome,
       ctx.now(),
     );
+    enqueueResponse(
+      ctx,
+      event.organizationId,
+      event.agentSessionId,
+      "No Conductor run exists for this Agent Session yet. Delegate the issue to the agent (or mention it) to start a new session, then send follow-ups there.",
+    );
     return { outcome, status: 200 };
   }
 
@@ -101,6 +107,12 @@ export function handlePrompted(
       eventKey,
       outcome,
       ctx.now(),
+    );
+    enqueueResponse(
+      ctx,
+      event.organizationId,
+      event.agentSessionId,
+      "That follow-up was empty, so nothing was sent to Conductor. Send a non-empty message to continue.",
     );
     return { outcome, status: 200 };
   }

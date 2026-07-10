@@ -150,6 +150,9 @@ export async function provisionRun(
   ctx: AppContext,
   runKey: { organizationId: string; agentSessionId: string },
 ): Promise<void> {
+  if (ctx.shuttingDown) {
+    return;
+  }
   try {
     let run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId);
     if (run === null) {
@@ -308,6 +311,9 @@ export async function provisionRun(
       await startInitialTurn(ctx, run);
     }
   } catch (error) {
+    if (ctx.shuttingDown) {
+      return;
+    }
     failRunVisible(
       ctx,
       runKey.organizationId,

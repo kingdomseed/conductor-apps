@@ -97,6 +97,7 @@ export async function startApp(
     outboxWorker,
     version: VERSION,
     now: Date.now,
+    shuttingDown: false,
   };
 
   outboxWorker.start();
@@ -113,6 +114,7 @@ export async function startApp(
       return;
     }
     stopping = true;
+    ctx.shuttingDown = true;
     console.log("linear-agent shutting down…");
     server.stop(true);
     poller.stop();

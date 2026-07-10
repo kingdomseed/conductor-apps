@@ -15,7 +15,11 @@ import {
 import { handleLinearWebhook } from "../../src/http/webhooks.ts";
 import { LinearTokenProvider } from "../../src/linear/tokens.ts";
 import { OutboxRepository, OutboxWorker } from "../../src/outbox/index.ts";
-import { createOutboxDispatcher, handlePrompted } from "../../src/runs/index.ts";
+import {
+  createOutboxDispatcher,
+  handleCreated,
+  handlePrompted,
+} from "../../src/runs/index.ts";
 import type { AppContext } from "../../src/runs/types.ts";
 import { OWNER_BOUND_REJECTION_BODY } from "../../src/runs/types.ts";
 
@@ -94,6 +98,7 @@ function buildCtx(db: Database): AppContext {
     outboxWorker,
     version: "0.1.0",
     now: () => Date.now(),
+    shuttingDown: false,
   };
 }
 
@@ -295,5 +300,123 @@ describe("handlePrompted owner binding", () => {
       agentActivityBody: "hello",
     });
     expect(again.outcome).toBe("duplicate:prompted-rejected-different-user");
+  });
+
+  test("empty owner prompt enqueues a visible response", () => {
+    const db = testDb();
+    const ctx = buildCtx(db);
+    const now = Date.now();
+    ctx.repos.runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "sess-empty",
+      ownerLinearUserId: "user-owner",
+      ownerConductorUserId: "conductor-owner",
+      promptContext: "ctx",
+      issueIdentifier: null,
+      now,
+    });
+    for (const phase of [
+      "acknowledged",
+      "target_bound",
+      "linked",
+      "ready",
+      "turn_active",
+      "complete",
+    ] as const) {
+      ctx.repos.runs.advanceRunPhase("org-1", "sess-empty", phase, now);
+    }
+
+    const result = handlePrompted(ctx, {
+      kind: "prompted",
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-1",
+      webhookId: null,
+      webhookTimestamp: now,
+      agentSessionId: "sess-empty",
+      creatorId: "user-owner",
+      issueIdentifier: null,
+      promptContext: null,
+      agentActivityId: randomUUID(),
+      agentActivityUserId: "user-owner",
+      agentActivityBody: "   ",
+    });
+    expect(result.outcome).toBe("prompted-rejected-invalid-activity");
+
+    const responses = ctx.repos.outbox
+      .listPending(now + 1_000)
+      .filter((item) => item.kind === "response");
+    expect(responses.length).toBe(1);
+    expect(responses[0]?.payloadJson).toContain("empty");
+  });
+
+  test("prompted without a run enqueues a visible response", () => {
+    const ctx = buildCtx(testDb());
+    const now = Date.now();
+    const result = handlePrompted(ctx, {
+      kind: "prompted",
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-1",
+      webhookId: null,
+      webhookTimestamp: now,
+      agentSessionId: "sess-missing",
+      creatorId: "user-owner",
+      issueIdentifier: null,
+      promptContext: null,
+      agentActivityId: randomUUID(),
+      agentActivityUserId: "user-owner",
+      agentActivityBody: "follow up",
+    });
+    expect(result.outcome).toBe("prompted-rejected-missing-run");
+    const responses = ctx.repos.outbox
+      .listPending(now + 1_000)
+      .filter((item) => item.kind === "response");
+    expect(responses.length).toBe(1);
+    expect(responses[0]?.payloadJson).toContain("No Conductor run exists");
+  });
+});
+
+describe("handleCreated missing creator", () => {
+  test("enqueues a visible error when the install exists", async () => {
+    const db = testDb();
+    const ctx = buildCtx(db);
+    const now = Date.now();
+    await ctx.repos.installations.save(
+      {
+        organizationId: "org-1",
+        organizationName: "Org",
+        appUserId: "app-user",
+        appUserName: "App",
+      },
+      {
+        accessToken: "access",
+        refreshToken: "refresh",
+        tokenType: "Bearer",
+        scopes: "read,write",
+        expiresAt: now + 60_000,
+      },
+      now,
+    );
+
+    const result = await handleCreated(ctx, {
+      kind: "created",
+      action: "created",
+      type: "AgentSessionEvent",
+      organizationId: "org-1",
+      webhookId: null,
+      webhookTimestamp: now,
+      agentSessionId: "sess-no-creator",
+      creatorId: null,
+      issueIdentifier: "TOM-1",
+      promptContext: "ctx",
+    });
+    expect(result.outcome).toBe("created-rejected-missing-owner");
+
+    const errors = ctx.repos.outbox
+      .listPending(now + 1_000)
+      .filter((item) => item.kind === "error");
+    expect(errors.length).toBe(1);
+    expect(errors[0]?.payloadJson).toContain("omitted the Agent Session creator");
   });
 });

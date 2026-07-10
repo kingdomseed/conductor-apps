@@ -33,6 +33,8 @@ export type AppContext = {
   outboxWorker: OutboxWorker;
   version: string;
   now: () => number;
+  /** Set during graceful shutdown so background work exits without DB writes. */
+  shuttingDown: boolean;
 };
 
 export type EventResult = {

@@ -172,6 +172,9 @@ export function failRunVisible(
   agentSessionId: string,
   message: string,
 ): void {
+  if (ctx.shuttingDown) {
+    return;
+  }
   const now = ctx.now();
   ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
   const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);

@@ -1,0 +1,13 @@
+{
+  "name": "@conductor-apps/linear-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/main.ts"
+  },
+  "dependencies": {
+    "@conductor-apps/conductor-client": "workspace:*",
+    "zod": "^4.3.5"
+  }
+}

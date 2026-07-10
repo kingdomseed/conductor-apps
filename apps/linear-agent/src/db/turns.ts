@@ -64,7 +64,11 @@ export class TurnsRepository {
    */
   createPendingTurn(input: CreatePendingTurnInput): Turn {
     const replaceExisting = input.replaceExistingPending !== false;
-    this.db.exec("BEGIN IMMEDIATE");
+    // Join a caller-owned transaction when one is active; own one otherwise.
+    const ownsTransaction = !this.db.inTransaction;
+    if (ownsTransaction) {
+      this.db.exec("BEGIN IMMEDIATE");
+    }
     try {
       if (replaceExisting) {
         this.db
@@ -80,7 +84,9 @@ export class TurnsRepository {
       } else {
         const existing = this.getPendingTurn(input.organizationId, input.agentSessionId);
         if (existing !== null) {
-          this.db.exec("COMMIT");
+          if (ownsTransaction) {
+            this.db.exec("COMMIT");
+          }
           return existing;
         }
       }
@@ -107,10 +113,14 @@ export class TurnsRepository {
       if (turn === null) {
         throw new Error("Pending turn insert was not readable");
       }
-      this.db.exec("COMMIT");
+      if (ownsTransaction) {
+        this.db.exec("COMMIT");
+      }
       return turn;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      if (ownsTransaction) {
+        this.db.exec("ROLLBACK");
+      }
       throw error;
     }
   }

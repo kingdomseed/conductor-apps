@@ -25,6 +25,11 @@ export function createIdentity(
   };
 }
 
+/**
+ * Probe an ephemeral port for harness boot. Callers must retry on EADDRINUSE
+ * because another process can claim the port between stop and the next bind
+ * (TOCTOU). `startScenarioHarness` retries up to 5 times.
+ */
 export function reservePort(): number {
   const reservation = Bun.serve({
     port: 0,

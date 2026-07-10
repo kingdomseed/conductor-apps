@@ -19,6 +19,7 @@ export type PromptedWebhookInput = {
   userId: string;
   activityId: string;
   body: string;
+  signal?: string;
   webhookTimestamp?: number;
   webhookId?: string;
   deliveryId?: string;
@@ -65,6 +66,19 @@ export function buildCreatedWebhook(input: CreatedWebhookInput): SignedWebhook {
 }
 
 export function buildPromptedWebhook(input: PromptedWebhookInput): SignedWebhook {
+  const agentActivity: {
+    id: string;
+    userId: string;
+    content: { type: string; body: string };
+    signal?: string;
+  } = {
+    id: input.activityId,
+    userId: input.userId,
+    content: { type: "prompt", body: input.body },
+  };
+  if (input.signal !== undefined) {
+    agentActivity.signal = input.signal;
+  }
   const rawBody = JSON.stringify({
     action: "prompted",
     type: "AgentSessionEvent",
@@ -72,11 +86,7 @@ export function buildPromptedWebhook(input: PromptedWebhookInput): SignedWebhook
     webhookId: input.webhookId ?? randomUUID(),
     webhookTimestamp: input.webhookTimestamp ?? Date.now(),
     agentSession: { id: input.agentSessionId },
-    agentActivity: {
-      id: input.activityId,
-      userId: input.userId,
-      content: { type: "prompt", body: input.body },
-    },
+    agentActivity,
   });
   const signature = signWebhookBody(rawBody);
   const headers: Record<string, string> = {

@@ -5,6 +5,18 @@ const nullableString = z
   .nullish()
   .transform((value): string | null => value ?? null);
 
+/** Empty / whitespace-only refresh tokens are treated as absent. */
+const nullableRefreshToken = z
+  .string()
+  .nullish()
+  .transform((value): string | null => {
+    if (value == null) {
+      return null;
+    }
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? null : trimmed;
+  });
+
 /** Linear may return `scope` as a string or string array. */
 const scopeSchema = z.union([z.string(), z.array(z.string())]).transform((value) => {
   if (typeof value === "string") {
@@ -15,7 +27,7 @@ const scopeSchema = z.union([z.string(), z.array(z.string())]).transform((value)
 
 export const linearTokenResponseSchema = z.object({
   access_token: z.string().min(1),
-  refresh_token: nullableString,
+  refresh_token: nullableRefreshToken,
   token_type: z
     .string()
     .min(1)

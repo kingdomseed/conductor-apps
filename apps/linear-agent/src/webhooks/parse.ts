@@ -50,6 +50,7 @@ export function parseAgentSessionEvent(body: unknown): ParsedAgentSessionEvent |
         agentActivityId: event.agentActivity.id,
         agentActivityUserId: event.agentActivity.userId,
         agentActivityBody: event.agentActivity.body,
+        agentActivitySignal: event.agentActivity.signal,
       };
     }
     default:
@@ -60,6 +61,7 @@ export function parseAgentSessionEvent(body: unknown): ParsedAgentSessionEvent |
         agentActivityId: event.agentActivity?.id ?? null,
         agentActivityUserId: event.agentActivity?.userId ?? null,
         agentActivityBody: event.agentActivity?.body ?? null,
+        agentActivitySignal: event.agentActivity?.signal ?? null,
       };
   }
 }

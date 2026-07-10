@@ -56,19 +56,27 @@ packages/conductor-client/    # thin typed Conductor public-API client
   test/
 apps/linear-agent/
   src/
+    index.ts                  # entry: config → db → workers → HTTP
     config.ts                 # env parsing; fail fast on ALL required secrets
-    http/                     # Bun.serve router, /health
-    oauth/                    # Linear actor=app install flow + token refresh
+    crypto/                   # access/refresh token encryption at rest
+    http/                     # Bun.serve router
+      health.ts               # /healthz
+      oauth.ts                # Linear actor=app install flow + callback
+      open.ts                 # signed /open redirect
+      responses.ts
+      server.ts
+      webhooks.ts             # POST /webhooks/linear ingress
     webhooks/                 # HMAC verify, freshness, delivery audit, parse
-    routing/                  # signed /open marker build/verify/redirect
-    linear/                   # Linear GraphQL client (activities, links, session readback)
+    routing/                  # signed /open marker build/verify
+    linear/                   # GraphQL client, OAuth token exchange, schemas
     domain/                   # Run, Turn, Phase types + transitions (pure)
     db/                       # sqlite schema, versioned migrations, repositories
     outbox/                   # generic durable side-effect outbox + retry worker
     runs/                     # claim, owner policy, lifecycle orchestration
-    provisioning/             # create/recover workspace, attach link
-    monitors/                 # workspace-ready poll, session-completion poll
-    writeback/                # Linear thought/response/error emission
+      provision.ts            # create/recover workspace, attach link, wait ready
+      provision-target.ts     # target bind + workspace-ready wait helpers
+      poller.ts               # session-completion monitor
+      writeback.ts            # Linear thought/response/error via outbox
     prompt/                   # promptContext normalization → concise Markdown
   test/                       # one file per scenario + shared harness kit
   linear-oauth-manifest.template.json

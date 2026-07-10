@@ -31,6 +31,10 @@ export function openDatabase(options: OpenDatabaseOptions): Database {
   return db;
 }
 
+function isErrnoException(error: unknown): error is { code: string } {
+  return typeof error === "object" && error !== null && "code" in error;
+}
+
 function hardenDatabaseFiles(path: string): void {
   if (path === ":memory:" || path.startsWith("file:")) {
     return;
@@ -39,8 +43,13 @@ function hardenDatabaseFiles(path: string): void {
   for (const candidate of [path, `${path}-wal`, `${path}-shm`]) {
     try {
       chmodSync(candidate, 0o600);
-    } catch {
-      // Sidecars may not exist yet; some filesystems reject chmod.
+    } catch (error) {
+      const isPrimary = candidate === path;
+      if (!isPrimary && isErrnoException(error) && error.code === "ENOENT") {
+        // WAL/SHM sidecars may not exist yet.
+        continue;
+      }
+      throw error;
     }
   }
 }

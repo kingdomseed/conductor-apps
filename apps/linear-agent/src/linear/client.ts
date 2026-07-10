@@ -28,6 +28,14 @@ const agentActivityCreateDataSchema = z.object({
 });
 
 const DEFAULT_GRAPHQL_URL = "https://api.linear.app/graphql";
+const GRAPHQL_REQUEST_TIMEOUT_MS = 30_000;
+
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return error.name === "AbortError" || error.name === "TimeoutError";
+}
 
 export class LinearApiError extends Error {
   readonly operation: string;
@@ -264,14 +272,26 @@ export class LinearClient {
     operation: string,
     body: { query: string; variables?: Record<string, unknown> },
   ): Promise<unknown> {
-    const response = await fetch(this.#graphqlUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.#accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch(this.#graphqlUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.#accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(GRAPHQL_REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (isAbortOrTimeoutError(error)) {
+        throw new LinearApiError(
+          operation,
+          `request timed out after ${GRAPHQL_REQUEST_TIMEOUT_MS}ms`,
+        );
+      }
+      throw error;
+    }
 
     if (!response.ok) {
       throw new LinearApiError(operation, `HTTP ${response.status}`, response.status);

@@ -31,7 +31,8 @@ describe("ProcessedEventsRepository", () => {
 
 describe("WebhookDeliveriesRepository", () => {
   test("capture and finish", () => {
-    const repo = new WebhookDeliveriesRepository(testDb());
+    const db = testDb();
+    const repo = new WebhookDeliveriesRepository(db);
     const id = repo.capture({
       organizationId: "org",
       agentSessionId: "session",
@@ -48,6 +49,14 @@ describe("WebhookDeliveriesRepository", () => {
     });
     expect(id).toBeGreaterThan(0);
     repo.finish(id, "ok", 200);
+
+    const row = db
+      .query<{ outcome: string | null; response_status: number | null }, [number]>(
+        "SELECT outcome, response_status FROM webhook_deliveries WHERE id = ?",
+      )
+      .get(id);
+    expect(row?.outcome).toBe("ok");
+    expect(row?.response_status).toBe(200);
   });
 });
 

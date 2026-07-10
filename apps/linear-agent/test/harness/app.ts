@@ -40,6 +40,8 @@ type ActiveHarness = {
 
 const active: ActiveHarness[] = [];
 
+const PORT_BIND_ATTEMPTS = 5;
+
 afterEach(async () => {
   while (active.length > 0) {
     const entry = active.pop();
@@ -68,9 +70,22 @@ export type StartHarnessOptions = {
   refreshToken?: string | null;
 };
 
+function isAddressInUse(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "EADDRINUSE"
+  );
+}
+
 /**
  * Boot fakes + `startApp` with short poll intervals. Seeds a Linear installation
  * so webhook flows can exercise the full path.
+ *
+ * Port selection retries on EADDRINUSE (reserve → boot) because PORT=0 is
+ * rejected by config validation (1–65535) and a bare reserve-then-rebind has a
+ * TOCTOU window.
  */
 export async function startScenarioHarness(
   options: StartHarnessOptions = {},
@@ -90,20 +105,47 @@ export async function startScenarioHarness(
     databasePath = join(tempDir, "harness.sqlite");
   }
 
-  const port = reservePort();
-  const publicBaseUrl = `http://127.0.0.1:${port}`;
-  const env = buildTestEnv({
-    port,
-    publicBaseUrl,
-    dbPath: databasePath,
-    identity,
-    conductorBaseUrl: conductor.baseUrl,
-    linearGraphqlUrl: linear.graphqlUrl,
-    linearOauthTokenUrl: linear.tokenUrl,
-    ...(options.extras !== undefined ? { extras: options.extras } : {}),
-  });
+  let app: RunningApp | undefined;
+  let publicBaseUrl = "";
+  let env: Record<string, string | undefined> = {};
+  let lastBindError: unknown;
 
-  let app = await startApp(env);
+  for (let attempt = 0; attempt < PORT_BIND_ATTEMPTS; attempt += 1) {
+    const port = reservePort();
+    publicBaseUrl = `http://127.0.0.1:${port}`;
+    env = buildTestEnv({
+      port,
+      publicBaseUrl,
+      dbPath: databasePath,
+      identity,
+      conductorBaseUrl: conductor.baseUrl,
+      linearGraphqlUrl: linear.graphqlUrl,
+      linearOauthTokenUrl: linear.tokenUrl,
+      ...(options.extras !== undefined ? { extras: options.extras } : {}),
+    });
+    try {
+      app = await startApp(env);
+      break;
+    } catch (error) {
+      lastBindError = error;
+      if (!isAddressInUse(error)) {
+        conductor.stop();
+        linear.stop();
+        throw error;
+      }
+    }
+  }
+
+  if (app === undefined) {
+    conductor.stop();
+    linear.stop();
+    throw lastBindError instanceof Error
+      ? lastBindError
+      : new Error(`Failed to bind a test port after ${PORT_BIND_ATTEMPTS} attempts.`);
+  }
+
+  // Narrowed binding for the rest of the harness (restart reassigns).
+  let runningApp: RunningApp = app;
 
   const seedInstallation = async (target: RunningApp): Promise<void> => {
     if (options.skipInstallation === true) {
@@ -135,22 +177,22 @@ export async function startScenarioHarness(
     );
   };
 
-  await seedInstallation(app);
+  await seedInstallation(runningApp);
 
   // Deterministic scenarios: drive workers via pump/pumpUntil only.
-  app.ctx.outboxWorker.stop();
-  app.poller.stop();
+  runningApp.ctx.outboxWorker.stop();
+  runningApp.poller.stop();
 
   const harness: ScenarioHarness = {
     identity,
-    app,
+    app: runningApp,
     baseUrl: publicBaseUrl,
     databasePath,
     conductor,
     linear,
     pump: async () => {
-      await app.ctx.outboxWorker.tick();
-      await app.poller.tick();
+      await runningApp.ctx.outboxWorker.tick();
+      await runningApp.poller.tick();
     },
     pumpUntil: async (predicate, waitOptions) => {
       const waitArgs: { attempts: number; intervalMs: number; label?: string } = {
@@ -161,46 +203,48 @@ export async function startScenarioHarness(
         waitArgs.label = waitOptions.label;
       }
       await waitUntil(async () => {
-        await app.ctx.outboxWorker.tick();
-        await app.poller.tick();
+        await runningApp.ctx.outboxWorker.tick();
+        await runningApp.poller.tick();
         return await predicate();
       }, waitArgs);
     },
     flushOutbox: async () => {
       await waitUntil(
         async () => {
-          await app.ctx.outboxWorker.tick();
-          await app.poller.tick();
-          return app.ctx.repos.outbox.listPending(Date.now() + 60_000).length === 0;
+          await runningApp.ctx.outboxWorker.tick();
+          await runningApp.poller.tick();
+          return (
+            runningApp.ctx.repos.outbox.listPending(Date.now() + 60_000).length === 0
+          );
         },
         { attempts: 200, intervalMs: 5, label: "outbox did not drain" },
       );
     },
     stop: async () => {
-      await app.stop();
+      await runningApp.stop();
       conductor.stop();
       linear.stop();
     },
     restart: async (beforeStart) => {
-      await app.stop();
+      await runningApp.stop();
       beforeStart?.();
-      app = await startApp(env);
-      harness.app = app;
-      app.ctx.outboxWorker.stop();
-      app.poller.stop();
+      runningApp = await startApp(env);
+      harness.app = runningApp;
+      runningApp.ctx.outboxWorker.stop();
+      runningApp.poller.stop();
       // Installation already in DB for persistent path; re-seed for :memory: only.
       if (databasePath === ":memory:") {
-        await seedInstallation(app);
+        await seedInstallation(runningApp);
       }
     },
     getRun: (agentSessionId) =>
-      app.ctx.repos.runs.getRun(identity.organizationId, agentSessionId),
+      runningApp.ctx.repos.runs.getRun(identity.organizationId, agentSessionId),
   };
 
   active.push({
     stop: async () => {
       try {
-        await app.stop();
+        await runningApp.stop();
       } catch {
         // already stopped
       }

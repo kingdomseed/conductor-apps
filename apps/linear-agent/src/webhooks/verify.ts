@@ -63,11 +63,13 @@ export function verifyWebhookDelivery(input: {
   timestampFresh: boolean;
 } {
   const withinSizeLimit = isWebhookBodyWithinLimit(input.rawBody);
-  const signatureValid = verifyLinearSignature({
-    rawBody: input.rawBody,
-    signatureHeader: input.headers.get("linear-signature"),
-    secret: input.secret,
-  });
+  const signatureValid =
+    withinSizeLimit &&
+    verifyLinearSignature({
+      rawBody: input.rawBody,
+      signatureHeader: input.headers.get("linear-signature"),
+      secret: input.secret,
+    });
   const timestampFresh =
     input.webhookTimestamp !== null &&
     isWebhookTimestampFresh({

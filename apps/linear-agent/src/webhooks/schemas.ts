@@ -15,6 +15,7 @@ const agentActivityBodySchema = z
     body: z.string().optional(),
     id: z.string().min(1),
     userId: z.string().min(1),
+    signal: nullableString,
   })
   .transform((activity) => {
     const fromContent = activity.content?.body;
@@ -28,6 +29,7 @@ const agentActivityBodySchema = z
       id: activity.id,
       userId: activity.userId,
       body,
+      signal: activity.signal,
     };
   });
 
@@ -91,6 +93,7 @@ export type ParsedAgentSessionEvent =
       agentActivityId: string;
       agentActivityUserId: string;
       agentActivityBody: string | null;
+      agentActivitySignal: string | null;
     }
   | {
       kind: "other";
@@ -106,4 +109,5 @@ export type ParsedAgentSessionEvent =
       agentActivityId: string | null;
       agentActivityUserId: string | null;
       agentActivityBody: string | null;
+      agentActivitySignal: string | null;
     };

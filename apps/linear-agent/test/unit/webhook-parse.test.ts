@@ -67,6 +67,81 @@ describe("webhook parse", () => {
       agentActivityId: "act-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       agentActivityUserId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       agentActivityBody: "Please continue with the follow-up.",
+      agentActivitySignal: null,
+    });
+  });
+
+  test("parses a prompted stop signal with an empty body", () => {
+    const parsed = parseAgentSessionEvent({
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      webhookTimestamp: 1_720_000_000_200,
+      agentSession: {
+        id: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      },
+      agentActivity: {
+        id: "act-bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+        userId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        signal: "stop",
+        content: {
+          type: "prompt",
+          body: "",
+        },
+      },
+    });
+
+    expect(parsed).toEqual({
+      kind: "prompted",
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      webhookId: null,
+      webhookTimestamp: 1_720_000_000_200,
+      agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueIdentifier: null,
+      promptContext: null,
+      agentActivityId: "act-bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+      agentActivityUserId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      agentActivityBody: "",
+      agentActivitySignal: "stop",
+    });
+  });
+
+  test("parses a prompted stop signal without a body field", () => {
+    const parsed = parseAgentSessionEvent({
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      webhookTimestamp: 1_720_000_000_300,
+      agentSession: {
+        id: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      },
+      agentActivity: {
+        id: "act-cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
+        userId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        signal: "stop",
+      },
+    });
+
+    expect(parsed).toEqual({
+      kind: "prompted",
+      action: "prompted",
+      type: "AgentSessionEvent",
+      organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      webhookId: null,
+      webhookTimestamp: 1_720_000_000_300,
+      agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueIdentifier: null,
+      promptContext: null,
+      agentActivityId: "act-cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
+      agentActivityUserId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      agentActivityBody: null,
+      agentActivitySignal: "stop",
     });
   });
 

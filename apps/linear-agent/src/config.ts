@@ -25,6 +25,9 @@ const secretAtLeast32Bytes = nonEmptyString.superRefine((value, ctx) => {
 
 const positiveInt = z.coerce.number().int().positive();
 
+/** TCP/UDP port: 1–65535 (positiveInt alone allows values like 99999). */
+const portNumber = z.coerce.number().int().min(1).max(65535);
+
 const publicBaseUrlSchema = nonEmptyString.superRefine((value, ctx) => {
   let url: URL;
   try {
@@ -66,7 +69,7 @@ const envSchema = z.object({
   ROUTING_MARKER_SIGNING_SECRET: secretAtLeast32Bytes,
   TOKEN_ENCRYPTION_KEY: secretAtLeast32Bytes,
   PUBLIC_BASE_URL: publicBaseUrlSchema,
-  PORT: positiveInt.default(3131),
+  PORT: portNumber.default(3131),
   DB_PATH: nonEmptyString.default("./data/linear-agent.sqlite"),
   CONDUCTOR_INITIAL_INSTRUCTION: nonEmptyString.default(DEFAULT_INITIAL_INSTRUCTION),
   CONDUCTOR_STATUS_POLL_MS: positiveInt.default(2_000),

@@ -125,7 +125,7 @@ export async function handleLinearWebhook(
       ? bodyJson.type
       : null;
 
-  if (eventType !== null && eventType !== "AgentSessionEvent") {
+  if (eventType !== "AgentSessionEvent") {
     const outcome = "ignored-non-agent-session-event";
     ctx.repos.webhookDeliveries.finish(deliveryRecordId, outcome, 200);
     return json({ ok: true, outcome }, 200);

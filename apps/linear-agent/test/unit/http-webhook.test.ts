@@ -156,6 +156,21 @@ describe("handleLinearWebhook", () => {
     expect(json.outcome).toBe("ignored-non-agent-session-event");
   });
 
+  test("signed payload without type is ignored with 200", async () => {
+    const ctx = buildCtx(testDb());
+    const body = {
+      action: "created",
+      organizationId: "org-1",
+      webhookTimestamp: Date.now(),
+      agentSession: { id: "sess-1", creatorId: "user-owner" },
+      promptContext: "hello",
+    };
+    const response = await handleLinearWebhook(ctx, webhookRequest(body));
+    expect(response.status).toBe(200);
+    const json = (await response.json()) as { outcome: string };
+    expect(json.outcome).toBe("ignored-non-agent-session-event");
+  });
+
   test("duplicate prompted delivery is a no-op (same outcome)", async () => {
     const db = testDb();
     const ctx = buildCtx(db);
@@ -281,6 +296,7 @@ describe("handlePrompted owner binding", () => {
       agentActivityId: activityId,
       agentActivityUserId: "intruder",
       agentActivityBody: "hello",
+      agentActivitySignal: null,
     });
     expect(result.outcome).toBe("prompted-rejected-different-user");
 
@@ -298,6 +314,7 @@ describe("handlePrompted owner binding", () => {
       agentActivityId: activityId,
       agentActivityUserId: "intruder",
       agentActivityBody: "hello",
+      agentActivitySignal: null,
     });
     expect(again.outcome).toBe("duplicate:prompted-rejected-different-user");
   });
@@ -340,6 +357,7 @@ describe("handlePrompted owner binding", () => {
       agentActivityId: randomUUID(),
       agentActivityUserId: "user-owner",
       agentActivityBody: "   ",
+      agentActivitySignal: null,
     });
     expect(result.outcome).toBe("prompted-rejected-invalid-activity");
 
@@ -367,6 +385,7 @@ describe("handlePrompted owner binding", () => {
       agentActivityId: randomUUID(),
       agentActivityUserId: "user-owner",
       agentActivityBody: "follow up",
+      agentActivitySignal: null,
     });
     expect(result.outcome).toBe("prompted-rejected-missing-run");
     const responses = ctx.repos.outbox

@@ -146,7 +146,35 @@ async function sendTurnPrompt(
  * Provision (or recover) a Conductor target for a claimed run, attach the
  * signed Open-in-Conductor link, wait for ready, and start the initial turn.
  */
-export async function provisionRun(
+/**
+ * One provisioner per run per process: duplicate `created` deliveries and
+ * recovery re-enqueues join the in-flight provision instead of racing it
+ * (double readiness pollers, double initial prompt).
+ */
+const inflightProvisions = new WeakMap<AppContext, Map<string, Promise<void>>>();
+
+export function provisionRun(
+  ctx: AppContext,
+  runKey: { organizationId: string; agentSessionId: string },
+): Promise<void> {
+  let inflight = inflightProvisions.get(ctx);
+  if (inflight === undefined) {
+    inflight = new Map();
+    inflightProvisions.set(ctx, inflight);
+  }
+  const key = `${runKey.organizationId}\0${runKey.agentSessionId}`;
+  const existing = inflight.get(key);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const task = provisionRunExclusive(ctx, runKey).finally(() => {
+    inflight.delete(key);
+  });
+  inflight.set(key, task);
+  return task;
+}
+
+async function provisionRunExclusive(
   ctx: AppContext,
   runKey: { organizationId: string; agentSessionId: string },
 ): Promise<void> {

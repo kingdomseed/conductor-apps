@@ -84,4 +84,18 @@ describe("loadConfig", () => {
     const config = loadConfig(validEnv({ PUBLIC_BASE_URL: "http://localhost:3131" }));
     expect(config.publicBaseUrl).toBe("http://localhost:3131");
   });
+
+  test("rejects PORT outside 1–65535", () => {
+    let caught: unknown;
+    try {
+      loadConfig(validEnv({ PORT: "70000" }));
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(ConfigError);
+    if (!(caught instanceof ConfigError)) {
+      throw new Error("expected ConfigError");
+    }
+    expect(caught.issues.some((issue) => issue.includes("PORT"))).toBe(true);
+  });
 });

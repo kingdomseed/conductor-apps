@@ -15,7 +15,10 @@ import type { Run } from "../../src/domain/types.ts";
 import { LinearTokenProvider } from "../../src/linear/tokens.ts";
 import { OutboxRepository, OutboxWorker } from "../../src/outbox/index.ts";
 import { createOutboxDispatcher } from "../../src/runs/index.ts";
-import { waitForWorkspaceReady } from "../../src/runs/provision-target.ts";
+import {
+  waitForProvisionedTarget,
+  waitForWorkspaceReady,
+} from "../../src/runs/provision-target.ts";
 import type { AppContext } from "../../src/runs/types.ts";
 
 const TOKEN_KEY = "t".repeat(32);
@@ -196,5 +199,91 @@ describe("waitForWorkspaceReady", () => {
     expect(result).toBe("failed");
     const stored = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
     expect(stored?.phase).toBe("failed");
+  });
+
+  test("fails immediately with detail on permanent status-read errors", async () => {
+    let statusReads = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch(request): Response {
+        const url = new URL(request.url);
+        if (request.method === "GET" && url.pathname === "/v0/workspaces/ws-1/status") {
+          statusReads += 1;
+          return new Response("unauthorized", { status: 401 });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+    servers.push(server);
+    const port = server.port;
+    if (port === undefined) {
+      throw new Error("test server missing port");
+    }
+
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(
+      db,
+      stubConfig({ conductorStatusTimeoutMs: 30 }),
+      `http://127.0.0.1:${port}`,
+    );
+    const run = stubRun();
+    ctx.repos.runs.claimRun({
+      organizationId: run.organizationId,
+      agentSessionId: run.agentSessionId,
+      ownerLinearUserId: run.ownerLinearUserId,
+      ownerConductorUserId: run.ownerConductorUserId,
+      issueIdentifier: run.issueIdentifier,
+      promptContext: run.promptContext,
+      now: 1,
+    });
+
+    const result = await waitForWorkspaceReady(ctx, run, "ws-1");
+    const stored = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
+
+    expect(result).toBe("failed");
+    expect(statusReads).toBe(1);
+    expect(stored?.failureMessage).toContain("HTTP 401");
+  });
+});
+
+describe("waitForProvisionedTarget", () => {
+  test("waits for the configured provisioning timeout, not a two-second cap", async () => {
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(
+      db,
+      stubConfig({ conductorStatusTimeoutMs: 5_000 }),
+      "http://unused",
+    );
+    const realStart = Date.now();
+    ctx.now = () => realStart + (Date.now() - realStart) * 100;
+    ctx.repos.runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-wait",
+      ownerLinearUserId: "owner",
+      ownerConductorUserId: "conductor-owner",
+      issueIdentifier: null,
+      promptContext: "ctx",
+      now: realStart,
+    });
+
+    const binding = setTimeout(() => {
+      ctx.repos.runs.recordProvisionedTarget(
+        "org-1",
+        "session-wait",
+        "ws-late",
+        "cs-late",
+        "https://conductor.build/ws-late",
+        ctx.now(),
+      );
+    }, 30);
+
+    try {
+      const run = await waitForProvisionedTarget(ctx, "org-1", "session-wait");
+      expect(run?.workspaceId).toBe("ws-late");
+    } finally {
+      clearTimeout(binding);
+    }
   });
 });

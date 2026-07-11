@@ -38,6 +38,7 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
   let transcript: FakeTranscriptMessage[] = [];
   const sessionStatusQueue: FakeSessionStatus[] = [];
   let createdMessages = 0;
+  let createMessageIndex = 0;
 
   const server = Bun.serve({
     port: 0,
@@ -113,11 +114,22 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         request.method === "POST" &&
         url.pathname === `/v0/sessions/${identity.sessionId}/messages`
       ) {
+        if (script.createMessageGate !== undefined) {
+          await script.createMessageGate.wait();
+        }
+        const status =
+          script.createMessageStatuses?.[
+            Math.min(
+              createMessageIndex,
+              Math.max((script.createMessageStatuses?.length ?? 1) - 1, 0),
+            )
+          ] ?? 201;
+        createMessageIndex += 1;
+        if (status < 200 || status >= 300) {
+          return Response.json({ error: "scripted create-message failure" }, { status });
+        }
         createdMessages += 1;
-        return Response.json(
-          { messageId: body?.messageId, state: "sent" },
-          { status: 201 },
-        );
+        return Response.json({ messageId: body?.messageId, state: "sent" }, { status });
       }
 
       if (
@@ -169,6 +181,15 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
           });
         }
 
+        const pageSnapshots = script.transcriptPageSnapshots;
+        if (pageSnapshots !== undefined) {
+          const page = pageSnapshots[
+            Math.min(transcriptReadIndex, pageSnapshots.length - 1)
+          ] ?? { data: [], hasMore: false };
+          transcriptReadIndex += 1;
+          return Response.json(page);
+        }
+
         const snapshots = script.transcriptSnapshots;
         if (snapshots !== undefined) {
           const snapshot =
@@ -202,18 +223,27 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       workspaceStatusIndex = 0;
       sessionStatusIndex = 0;
       transcriptReadIndex = 0;
+      createMessageIndex = 0;
       if (next.transcript !== undefined) {
         transcript = [...next.transcript];
       }
     },
     setTranscript: (messages) => {
       transcript = [...messages];
-      const { transcriptSnapshots: _ignored, ...rest } = script;
+      const {
+        transcriptPageSnapshots: _ignoredPages,
+        transcriptSnapshots: _ignored,
+        ...rest
+      } = script;
       script = { ...rest, transcript: messages };
     },
     appendTranscript: (message) => {
       transcript = [...transcript, message];
-      const { transcriptSnapshots: _ignored, ...rest } = script;
+      const {
+        transcriptPageSnapshots: _ignoredPages,
+        transcriptSnapshots: _ignored,
+        ...rest
+      } = script;
       script = { ...rest, transcript };
     },
     pushSessionStatus: (status) => {

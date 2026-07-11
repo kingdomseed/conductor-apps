@@ -175,10 +175,11 @@ twins. One generic `ensureOutboxItem` / `markReported` pair; one
    persisted baseline is an agent message in its final-answer phase. Parse this
    through a tolerant zod schema; if Conductor's shape drifts, fail loud with a
    descriptive error activity, never hang silently until timeout.
-7. **Launch-validity gate.** Before claiming a `created` run, read the current
-   Agent Session with the app token; require matching `appUserId`, status
-   `pending`, and null `dismissedAt`/`archivedAt`/`endedAt`. Ignored outcomes are
-   durable.
+7. **Launch-validity gate.** Claim the `created` run and durably enqueue its
+   initial `thought`, then read the current Agent Session with the app token
+   before any Conductor workspace or message call. Require matching `appUserId`,
+   status `pending` or acknowledged `active`, and null
+   `dismissedAt`/`archivedAt`/`endedAt`. Ignored outcomes are durable.
 8. **Duplicate delivery is safe.** Webhook retries (same or different delivery id)
    re-enter idempotently: at most one workspace create, one thought, one link, one
    response per turn. A duplicate `created` for an existing incomplete run

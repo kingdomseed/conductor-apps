@@ -53,6 +53,23 @@ async function sendTurnPrompt(
     return;
   }
 
+  let currentRun = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
+  if (ctx.shuttingDown || currentRun === null || isTerminalPhase(currentRun.phase)) {
+    return;
+  }
+  if (currentRun.phase === "complete" || currentRun.phase === "ready") {
+    ctx.repos.runs.advanceRunPhase(
+      currentRun.organizationId,
+      currentRun.agentSessionId,
+      "turn_active",
+      now,
+    );
+    currentRun = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
+    if (ctx.shuttingDown || currentRun === null || isTerminalPhase(currentRun.phase)) {
+      return;
+    }
+  }
+
   const message = await ctx.conductor.createMessage({
     sessionId,
     messageId,
@@ -60,15 +77,6 @@ async function sendTurnPrompt(
   });
   if (message.messageId !== messageId) {
     throw new Error("Conductor returned a different message id than preallocated.");
-  }
-
-  if (run.phase === "complete" || run.phase === "ready") {
-    ctx.repos.runs.advanceRunPhase(
-      run.organizationId,
-      run.agentSessionId,
-      "turn_active",
-      now,
-    );
   }
 }
 
@@ -124,30 +132,19 @@ async function provisionRunExclusive(
       throw new Error("Claimed run disappeared before provisioning.");
     }
 
-    // Launch-validity before thought / Conductor create (F1/F2).
-    if (
-      run.phase === "claimed" ||
-      run.phase === "acknowledged" ||
-      (run.workspaceId === null &&
-        run.phase !== "failed" &&
-        run.phase !== "ambiguous" &&
-        run.phase !== "complete")
-    ) {
-      const validated = await validateLaunchSession(ctx, run);
-      if (validated.kind === "rejected") {
-        return;
-      }
-      run = validated.run;
-    }
-
-    run = reloadOrAbort(ctx, runKey);
-    if (run === null) {
+    if (run.promptContext === null) {
+      failRunVisible(
+        ctx,
+        run.organizationId,
+        run.agentSessionId,
+        "Linear's created event omitted promptContext.",
+      );
       return;
     }
 
     if (run.phase === "claimed") {
-      // Thought + phase advance are atomic so a crash cannot leave phase=claimed
-      // after the session has already been acknowledged in Linear.
+      // The initial activity must be durable before slow Linear validation so
+      // a delayed read cannot consume Linear's acknowledgement deadline.
       const organizationId = run.organizationId;
       const agentSessionId = run.agentSessionId;
       ctx.db.transaction(() => {
@@ -166,6 +163,22 @@ async function provisionRunExclusive(
         );
       })();
       run = ctx.repos.runs.getRun(organizationId, agentSessionId) ?? run;
+    }
+
+    // Launch-validity before any Conductor create (F1/F2).
+    if (
+      run.phase === "claimed" ||
+      run.phase === "acknowledged" ||
+      (run.workspaceId === null &&
+        run.phase !== "failed" &&
+        run.phase !== "ambiguous" &&
+        run.phase !== "complete")
+    ) {
+      const validated = await validateLaunchSession(ctx, run);
+      if (validated.kind === "rejected") {
+        return;
+      }
+      run = validated.run;
     }
 
     run = reloadOrAbort(ctx, runKey);
@@ -259,7 +272,9 @@ async function provisionRunExclusive(
               createInput.branch = ctx.config.conductorBranch;
             }
             const created = await ctx.conductor.createWorkspace(createInput);
-            run = reloadOrAbort(ctx, runKey);
+            // Once Conductor returns a target, persist it even during shutdown.
+            // Otherwise create_calls=1 with no target becomes ambiguous on boot.
+            run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId);
             if (run === null) {
               return;
             }
@@ -270,6 +285,9 @@ async function provisionRunExclusive(
               created.sessionId,
               created.deepLink,
             );
+            if (ctx.shuttingDown) {
+              return;
+            }
             await applyLinearWorkspaceName(ctx, created.workspaceId);
             break;
           }
@@ -383,6 +401,14 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
   }
 
   if (ctx.repos.turns.getActiveTurn(run.organizationId, run.agentSessionId) !== null) {
+    if (run.phase === "ready") {
+      ctx.repos.runs.advanceRunPhase(
+        run.organizationId,
+        run.agentSessionId,
+        "turn_active",
+        ctx.now(),
+      );
+    }
     return;
   }
 
@@ -409,7 +435,7 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
   });
 
   // Insert initial without deleting any early owner follow-up (F9).
-  ctx.repos.turns.createPendingTurn({
+  const initial = ctx.repos.turns.createPendingTurn({
     organizationId: run.organizationId,
     agentSessionId: run.agentSessionId,
     messageId,
@@ -419,7 +445,7 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
     replaceExistingPending: false,
   });
 
-  await sendTurnPrompt(ctx, run, target.sessionId, messageId, body);
+  await sendTurnPrompt(ctx, run, target.sessionId, initial.messageId, initial.body);
 }
 
 /** Dispatch a queued owner follow-up once the prior turn has completed. */
@@ -433,6 +459,9 @@ export async function dispatchPendingTurn(
     return;
   }
   if (run.phase !== "complete" && run.phase !== "ready") {
+    return;
+  }
+  if (ctx.repos.turns.getActiveTurn(organizationId, agentSessionId) !== null) {
     return;
   }
   const target = requireBoundTarget(run);

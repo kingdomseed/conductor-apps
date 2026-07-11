@@ -11,19 +11,24 @@ export function highestSessionIndex(messages: ConductorTranscriptMessage[]): num
   );
 }
 
+export type TranscriptCompletion =
+  | { kind: "final-answer"; text: string; sessionIndex: number }
+  | { kind: "unrecognized-agent-shape"; sessionIndex: number }
+  | { kind: "pending" };
+
 /**
- * Highest-index agent transcript item after `baselineSessionIndex` whose content
- * is a final-answer agentMessage. Returns trimmed text, or null when none yet.
+ * Resolve completion evidence after the turn baseline. A final answer tolerates
+ * earlier unfamiliar intermediate events, but never a higher-index unfamiliar
+ * agent event that may have superseded it.
  */
-export function latestFinalAgentResponse(
+export function analyzeTranscriptCompletion(
   messages: ConductorTranscriptMessage[],
   baselineSessionIndex: number,
-): string | null {
-  const descending = [...messages].sort(
-    (left, right) => right.sessionIndex - left.sessionIndex,
-  );
+): TranscriptCompletion {
+  let finalAnswer: Extract<TranscriptCompletion, { kind: "final-answer" }> | null = null;
+  let highestUnrecognizedIndex: number | null = null;
 
-  for (const message of descending) {
+  for (const message of messages) {
     if (message.type !== "agent") {
       continue;
     }
@@ -32,35 +37,16 @@ export function latestFinalAgentResponse(
     }
 
     const parsed = conductorFinalAnswerContentSchema.safeParse(message.content);
-    if (!parsed.success) {
-      continue;
+    if (parsed.success) {
+      const text = parsed.data.rawPayload.event.item.text.trim();
+      if (
+        text.length > 0 &&
+        (finalAnswer === null || message.sessionIndex > finalAnswer.sessionIndex)
+      ) {
+        finalAnswer = { kind: "final-answer", text, sessionIndex: message.sessionIndex };
+      }
     }
 
-    const text = parsed.data.rawPayload.event.item.text.trim();
-    if (text.length > 0) {
-      return text;
-    }
-  }
-
-  return null;
-}
-
-/**
- * True when an agent transcript item after the baseline looks structured but no
- * longer matches Conductor's known agent envelope — callers should fail loud
- * rather than hang until timeout (SPEC §6.6).
- */
-export function hasUnrecognizedAgentShape(
-  messages: ConductorTranscriptMessage[],
-  baselineSessionIndex: number,
-): boolean {
-  for (const message of messages) {
-    if (message.type !== "agent") {
-      continue;
-    }
-    if (message.sessionIndex <= baselineSessionIndex) {
-      continue;
-    }
     if (
       typeof message.content !== "object" ||
       message.content === null ||
@@ -68,12 +54,24 @@ export function hasUnrecognizedAgentShape(
     ) {
       continue;
     }
-
     const envelope = conductorAgentContentEnvelopeSchema.safeParse(message.content);
-    if (!envelope.success) {
-      return true;
+    if (
+      !envelope.success &&
+      (highestUnrecognizedIndex === null ||
+        message.sessionIndex > highestUnrecognizedIndex)
+    ) {
+      highestUnrecognizedIndex = message.sessionIndex;
     }
   }
 
-  return false;
+  if (
+    highestUnrecognizedIndex !== null &&
+    (finalAnswer === null || highestUnrecognizedIndex >= finalAnswer.sessionIndex)
+  ) {
+    return {
+      kind: "unrecognized-agent-shape",
+      sessionIndex: highestUnrecognizedIndex,
+    };
+  }
+  return finalAnswer ?? { kind: "pending" };
 }

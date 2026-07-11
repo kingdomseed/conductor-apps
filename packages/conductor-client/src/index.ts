@@ -32,7 +32,7 @@ export {
   conductorWorkspaceStatusValueSchema,
 } from "./schemas.ts";
 export {
-  hasUnrecognizedAgentShape,
+  analyzeTranscriptCompletion,
   highestSessionIndex,
-  latestFinalAgentResponse,
+  type TranscriptCompletion,
 } from "./transcript.ts";

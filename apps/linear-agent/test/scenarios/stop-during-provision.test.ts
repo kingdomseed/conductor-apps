@@ -14,7 +14,7 @@ function workspaceCreateCount(requests: Array<{ method: string; path: string }>)
     .length;
 }
 
-describe("scenario: stop during stale provision (finding 1)", () => {
+describe("scenario: stop during stale provision", () => {
   test("owner stop during recoverTargetFromLinear must not create a workspace", async () => {
     const linksGate = createControllableGate();
     const harness = await startScenarioHarness({

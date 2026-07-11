@@ -2,8 +2,43 @@ import { createHash } from "node:crypto";
 import { processAgentSessionEvent } from "../runs/index.ts";
 import type { AppContext } from "../runs/types.ts";
 import { parseAgentSessionEvent } from "../webhooks/parse.ts";
-import { isWebhookBodyWithinLimit, verifyWebhookDelivery } from "../webhooks/verify.ts";
+import { MAX_WEBHOOK_BODY_BYTES, verifyWebhookDelivery } from "../webhooks/verify.ts";
 import { json } from "./responses.ts";
+
+type RequestBodyResult = { kind: "ok"; rawBody: Uint8Array } | { kind: "too-large" };
+
+async function readRequestBodyWithinLimit(
+  request: Request,
+  maxBytes: number = MAX_WEBHOOK_BODY_BYTES,
+): Promise<RequestBodyResult> {
+  if (request.body === null) {
+    return { kind: "ok", rawBody: new Uint8Array() };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const next = await reader.read();
+    if (next.done) {
+      break;
+    }
+    totalBytes += next.value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel();
+      return { kind: "too-large" };
+    }
+    chunks.push(next.value);
+  }
+
+  const rawBody = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    rawBody.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { kind: "ok", rawBody };
+}
 
 function headerGet(headers: Headers): { get(name: string): string | null } {
   return {
@@ -21,11 +56,11 @@ export async function handleLinearWebhook(
   request: Request,
 ): Promise<Response> {
   const receivedAt = ctx.now();
-  const rawBody = new Uint8Array(await request.arrayBuffer());
-
-  if (!isWebhookBodyWithinLimit(rawBody)) {
+  const body = await readRequestBodyWithinLimit(request);
+  if (body.kind === "too-large") {
     return json({ ok: false, error: "Webhook body too large." }, 413);
   }
+  const rawBody = body.rawBody;
 
   let bodyJson: unknown = null;
   try {

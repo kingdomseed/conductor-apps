@@ -13,7 +13,11 @@ import {
 } from "../../src/db/index.ts";
 import { LinearTokenProvider } from "../../src/linear/tokens.ts";
 import { OutboxRepository, OutboxWorker } from "../../src/outbox/index.ts";
-import { createOutboxDispatcher, recoverOnBoot } from "../../src/runs/index.ts";
+import {
+  createOutboxDispatcher,
+  provisionRun,
+  recoverOnBoot,
+} from "../../src/runs/index.ts";
 import type { AppContext } from "../../src/runs/types.ts";
 
 const TOKEN_KEY = "t".repeat(32);
@@ -203,5 +207,36 @@ describe("recoverOnBoot", () => {
     expect(ctx.repos.runs.getRun("org-1", "sess-complete-sent")?.phase).toBe(
       "turn_active",
     );
+  });
+});
+
+describe("provisionRun race recovery", () => {
+  test("advances a ready run with an already-sent initial turn", async () => {
+    const ctx = buildCtx(testDb());
+    const now = Date.now();
+    seedReadyRun(ctx, "sess-live-sent", now);
+    ctx.repos.turns.createPendingTurn({
+      organizationId: "org-1",
+      agentSessionId: "sess-live-sent",
+      messageId: "msg-live",
+      body: "initial",
+      kind: "initial",
+      now,
+      replaceExistingPending: false,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-live-sent",
+      messageId: "msg-live",
+      baselineSessionIndex: 0,
+      now,
+    });
+
+    await provisionRun(ctx, {
+      organizationId: "org-1",
+      agentSessionId: "sess-live-sent",
+    });
+
+    expect(ctx.repos.runs.getRun("org-1", "sess-live-sent")?.phase).toBe("turn_active");
   });
 });

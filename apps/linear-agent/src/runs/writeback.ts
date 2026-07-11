@@ -230,7 +230,15 @@ export function failRunVisible(
   }
   const now = ctx.now();
   ctx.db.transaction(() => {
-    ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
+    const transition = ctx.repos.runs.failRun(
+      organizationId,
+      agentSessionId,
+      message,
+      now,
+    );
+    if (transition.kind !== "advanced") {
+      return;
+    }
     const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
     if (active !== null) {
       try {

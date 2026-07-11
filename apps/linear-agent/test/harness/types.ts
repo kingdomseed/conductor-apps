@@ -71,6 +71,8 @@ export type ScenarioScript = {
   transcript?: FakeTranscriptMessage[];
   /** When set, each list-messages call advances through these snapshots. */
   transcriptSnapshots?: FakeTranscriptMessage[][];
+  /** Full response-page snapshots for exercising pagination and schema handling. */
+  transcriptPageSnapshots?: unknown[];
   /** Delay workspace create (ms). */
   createDelayMs?: number;
   /** Delay before workspace becomes ready (status reads before ready). */
@@ -81,12 +83,18 @@ export type ScenarioScript = {
   externalLinks?: Array<{ label: string; url: string }>;
   /** Force GraphQL to reject the first N requests with HTTP 401. */
   graphqlUnauthorizedRemaining?: number;
+  /** HTTP statuses returned by successive Conductor create-message calls. */
+  createMessageStatuses?: number[];
   /** Return drifted/unrecognized transcript content. */
   driftedTranscript?: boolean;
   /** Park Linear AgentSession external-links reads until released. */
   agentSessionLinksGate?: ControllableGate;
+  /** Park Linear AgentSession launch-validation reads until released. */
+  agentSessionReadGate?: ControllableGate;
   /** Park Conductor GET session messages until released. */
   listSessionMessagesGate?: ControllableGate;
+  /** Park Conductor POST session message until released. */
+  createMessageGate?: ControllableGate;
   /** Park Conductor GET session status until released. */
   getSessionStatusGate?: ControllableGate;
   /** Park Conductor POST /v0/workspaces until released. */

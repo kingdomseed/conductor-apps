@@ -6,7 +6,7 @@ export type CreatedWebhookInput = {
   organizationId: string;
   agentSessionId: string;
   ownerId: string;
-  promptContext?: string;
+  promptContext?: string | null;
   issueIdentifier?: string;
   webhookTimestamp?: number;
   webhookId?: string;
@@ -46,8 +46,9 @@ export function buildCreatedWebhook(input: CreatedWebhookInput): SignedWebhook {
     webhookId: input.webhookId ?? randomUUID(),
     webhookTimestamp: input.webhookTimestamp ?? Date.now(),
     promptContext:
-      input.promptContext ??
-      '<issue identifier="TOM-65"><title>Safe smoke</title></issue>',
+      input.promptContext === undefined
+        ? '<issue identifier="TOM-65"><title>Safe smoke</title></issue>'
+        : input.promptContext,
     agentSession: {
       id: input.agentSessionId,
       creatorId: input.ownerId,

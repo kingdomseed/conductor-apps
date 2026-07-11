@@ -8,7 +8,46 @@ import {
   waitUntil,
 } from "../harness/index.ts";
 
-describe("scenario: shutdown drains in-flight work (finding 3)", () => {
+describe("scenario: shutdown drains in-flight work", () => {
+  test("persists a workspace returned while shutdown is draining", async () => {
+    const createGate = createControllableGate();
+    const harness = await startScenarioHarness({
+      persistentDb: true,
+      script: { createWorkspaceGate: createGate },
+    });
+    const agentSessionId = randomUUID();
+
+    try {
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildCreatedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              ownerId: harness.identity.ownerLinearUserId,
+            }),
+          )
+        ).status,
+      ).toBe(200);
+
+      await waitUntil(() => createGate.waiterCount() === 1, {
+        label: "workspace create did not enter the controlled in-flight window",
+      });
+
+      const stopPromise = harness.app.stop();
+      createGate.release();
+      await stopPromise;
+    } finally {
+      createGate.release();
+    }
+
+    await harness.restart();
+    const recovered = harness.getRun(agentSessionId);
+    expect(recovered?.workspaceId).toBe(harness.identity.workspaceId);
+    expect(recovered?.phase).not.toBe("ambiguous");
+  });
+
   test("stop() must wait for in-flight provision before closing SQLite", async () => {
     const linksGate = createControllableGate();
     const harness = await startScenarioHarness({

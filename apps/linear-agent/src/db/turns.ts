@@ -35,6 +35,11 @@ export type CreatePendingTurnInput = {
    * initial prompt so an early follow-up stays durable).
    */
   replaceExistingPending?: boolean;
+  /**
+   * Pending follow-up already captured by an immediate dispatcher. Queue-depth
+   * replacement must leave this row intact while replacing any later queued row.
+   */
+  preservePendingMessageId?: string;
 };
 
 export type MarkSentInput = {
@@ -97,6 +102,7 @@ export class TurnsRepository {
           return existingInitial;
         }
       } else if (replaceExisting) {
+        const preservedMessageId = input.preservePendingMessageId ?? null;
         this.db
           .query(
             `
@@ -105,9 +111,15 @@ export class TurnsRepository {
               AND agent_session_id = ?
               AND status = 'pending'
               AND kind = 'followup'
+              AND (? IS NULL OR message_id <> ?)
           `,
           )
-          .run(input.organizationId, input.agentSessionId);
+          .run(
+            input.organizationId,
+            input.agentSessionId,
+            preservedMessageId,
+            preservedMessageId,
+          );
       }
 
       this.db

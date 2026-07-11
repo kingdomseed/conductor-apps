@@ -9,6 +9,8 @@ import {
 import { dispatchPendingTurn, provisionRun } from "./provision.ts";
 import type { AppContext, EventResult } from "./types.ts";
 import {
+  deterministicUuid,
+  enqueueError,
   enqueueOwnerRejection,
   enqueueResponse,
   errorMessage,
@@ -53,6 +55,29 @@ export function handlePrompted(
   const eventKey = `prompted:${event.agentActivityId}`;
   const prior = ctx.repos.processedEvents.getOutcome(event.organizationId, eventKey);
   if (prior !== null) {
+    const run = ctx.repos.runs.getRun(event.organizationId, event.agentSessionId);
+    if (run !== null && prior === "prompted-owner-accepted") {
+      runInBackground(routeOwnerPrompt(ctx, event.organizationId, event.agentSessionId));
+    } else if (run !== null && prior === "prompted-owner-queued") {
+      const activeTurn = ctx.repos.turns.getActiveTurn(
+        event.organizationId,
+        event.agentSessionId,
+      );
+      if (activeTurn === null) {
+        if (run.phase === "complete") {
+          runInBackground(
+            routeOwnerPrompt(ctx, event.organizationId, event.agentSessionId),
+          );
+        } else if (!isTerminalPhase(run.phase) && run.phase !== "turn_active") {
+          runInBackground(
+            provisionRun(ctx, {
+              organizationId: event.organizationId,
+              agentSessionId: event.agentSessionId,
+            }),
+          );
+        }
+      }
+    }
     return { outcome: `duplicate:${prior}`, status: 200 };
   }
 
@@ -103,13 +128,14 @@ export function handlePrompted(
         outcome,
         ctx.now(),
       );
-      enqueueResponse(
+      enqueueError(
         ctx,
         event.organizationId,
         event.agentSessionId,
         run.failureMessage !== null
           ? `This Agent Session already ended (${run.phase}): ${run.failureMessage}`
           : `This Agent Session already ended (${run.phase}) and cannot accept follow-ups. Start a new Agent Session.`,
+        deterministicUuid(`terminal-prompt-error\0${event.organizationId}\0${eventKey}`),
       );
     })();
     return { outcome, status: 200 };
@@ -181,9 +207,15 @@ export function handlePrompted(
   }
 
   const followUpBody = event.agentActivityBody;
+  // A sent turn is active even if createMessage has not returned yet and the
+  // run's complete → turn_active phase update is still pending.
+  const activeTurn = ctx.repos.turns.getActiveTurn(
+    event.organizationId,
+    event.agentSessionId,
+  );
 
   // Queue-depth 1 pending turn (SPEC §8.1). Newer owner prompt replaces unsent.
-  if (isFollowupQueuePhase(run.phase) && run.phase !== "complete") {
+  if (isFollowupQueuePhase(run.phase) || activeTurn !== null) {
     // Not ready for immediate dispatch — persist and wait for active turn to finish.
     // If still provisioning (no active turn yet), keep provisioning; pending fires later.
     const outcome = "prompted-owner-queued";
@@ -202,7 +234,7 @@ export function handlePrompted(
         ctx.now(),
       );
     })();
-    if (run.phase !== "turn_active") {
+    if (activeTurn === null && run.phase !== "turn_active") {
       runInBackground(
         provisionRun(ctx, {
           organizationId: event.organizationId,
@@ -216,12 +248,19 @@ export function handlePrompted(
   // phase === complete → dispatch follow-up immediately.
   const outcome = "prompted-owner-accepted";
   ctx.db.transaction(() => {
+    const pendingTurnToPreserve = ctx.repos.turns.getPendingTurn(
+      event.organizationId,
+      event.agentSessionId,
+    );
     ctx.repos.turns.createPendingTurn({
       organizationId: event.organizationId,
       agentSessionId: event.agentSessionId,
       messageId: randomUUID(),
       body: followUpBody,
       now: ctx.now(),
+      ...(pendingTurnToPreserve === null
+        ? {}
+        : { preservePendingMessageId: pendingTurnToPreserve.messageId }),
     });
     ctx.repos.processedEvents.saveOutcome(
       event.organizationId,

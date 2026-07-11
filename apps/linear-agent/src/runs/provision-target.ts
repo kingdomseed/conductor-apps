@@ -1,4 +1,5 @@
 import type { Run } from "../domain/types.ts";
+import { isRetryableConductorReadError } from "./conductor-errors.ts";
 import type { AppContext } from "./types.ts";
 import { failRunVisible } from "./writeback.ts";
 
@@ -45,9 +46,11 @@ export async function waitForWorkspaceReady(
     try {
       status = await ctx.conductor.getWorkspaceStatus(workspaceId);
     } catch (error) {
-      // Transient status-read failures (502, reset, timeout) must not kill the run;
-      // keep polling until the existing deadline, matching SessionPoller.
       const detail = error instanceof Error ? error.message : String(error);
+      if (!isRetryableConductorReadError(error)) {
+        failRunVisible(ctx, run.organizationId, run.agentSessionId, detail);
+        return "failed";
+      }
       console.error(
         `[runs/provision] workspace status read failed for ${workspaceId}: ${detail}`,
       );
@@ -124,13 +127,13 @@ export function requireBoundTarget(run: Run): {
   };
 }
 
-/** Brief wait for a concurrent provisioner to persist the Conductor target. */
+/** Wait for a concurrent provisioner to persist the Conductor target. */
 export async function waitForProvisionedTarget(
   ctx: AppContext,
   organizationId: string,
   agentSessionId: string,
 ): Promise<Run | null> {
-  const deadline = ctx.now() + Math.min(ctx.config.conductorStatusTimeoutMs, 2_000);
+  const deadline = ctx.now() + ctx.config.conductorStatusTimeoutMs;
   while (ctx.now() < deadline) {
     const current = ctx.repos.runs.getRun(organizationId, agentSessionId);
     if (current !== null && current.workspaceId !== null) {

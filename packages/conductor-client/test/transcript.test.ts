@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  analyzeTranscriptCompletion,
   type ConductorTranscriptMessage,
-  hasUnrecognizedAgentShape,
   highestSessionIndex,
-  latestFinalAgentResponse,
 } from "../src/index.ts";
 
 function message(
@@ -44,7 +43,7 @@ describe("transcript helpers", () => {
     ).toBe(4);
   });
 
-  test("latestFinalAgentResponse finds the newest final answer after baseline", () => {
+  test("finds the newest final answer after baseline", () => {
     const earlierFinal = {
       rawPayload: {
         event: {
@@ -73,12 +72,20 @@ describe("transcript helpers", () => {
       message({ sessionIndex: 3, type: "agent", content: finalContent }),
     ];
 
-    expect(latestFinalAgentResponse(messages, 0)).toBe("All done.");
-    expect(latestFinalAgentResponse(messages, 1)).toBe("All done.");
-    expect(latestFinalAgentResponse(messages, 3)).toBeNull();
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({
+      kind: "final-answer",
+      text: "All done.",
+      sessionIndex: 3,
+    });
+    expect(analyzeTranscriptCompletion(messages, 1)).toEqual({
+      kind: "final-answer",
+      text: "All done.",
+      sessionIndex: 3,
+    });
+    expect(analyzeTranscriptCompletion(messages, 3)).toEqual({ kind: "pending" });
   });
 
-  test("latestFinalAgentResponse returns null when no final answer yet", () => {
+  test("returns pending when no final answer exists", () => {
     const messages = [
       message({
         sessionIndex: 1,
@@ -92,11 +99,10 @@ describe("transcript helpers", () => {
         },
       }),
     ];
-    expect(latestFinalAgentResponse(messages, 0)).toBeNull();
-    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(false);
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({ kind: "pending" });
   });
 
-  test("hasUnrecognizedAgentShape detects drifted agent content", () => {
+  test("detects drifted agent content", () => {
     const messages = [
       message({
         sessionIndex: 3,
@@ -108,8 +114,10 @@ describe("transcript helpers", () => {
         },
       }),
     ];
-    expect(latestFinalAgentResponse(messages, 0)).toBeNull();
-    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(true);
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({
+      kind: "unrecognized-agent-shape",
+      sessionIndex: 3,
+    });
   });
 
   test("accepts current lifecycle events and finds the completed final answer", () => {
@@ -141,8 +149,11 @@ describe("transcript helpers", () => {
       }),
     ];
 
-    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(false);
-    expect(latestFinalAgentResponse(messages, 0)).toBe("Live answer.");
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({
+      kind: "final-answer",
+      text: "Live answer.",
+      sessionIndex: 2,
+    });
   });
 
   test.each([
@@ -161,7 +172,39 @@ describe("transcript helpers", () => {
       }),
     ];
 
-    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(false);
-    expect(latestFinalAgentResponse(messages, 0)).toBeNull();
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({ kind: "pending" });
+  });
+
+  test("a later final answer supersedes earlier unrecognized intermediate content", () => {
+    const messages = [
+      message({
+        sessionIndex: 1,
+        type: "agent",
+        content: { unexpectedShape: true },
+      }),
+      message({ sessionIndex: 2, type: "agent", content: finalContent }),
+    ];
+
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({
+      kind: "final-answer",
+      text: "All done.",
+      sessionIndex: 2,
+    });
+  });
+
+  test("later unrecognized content invalidates an earlier final answer", () => {
+    const messages = [
+      message({ sessionIndex: 1, type: "agent", content: finalContent }),
+      message({
+        sessionIndex: 2,
+        type: "agent",
+        content: { unexpectedShape: true },
+      }),
+    ];
+
+    expect(analyzeTranscriptCompletion(messages, 0)).toEqual({
+      kind: "unrecognized-agent-shape",
+      sessionIndex: 2,
+    });
   });
 });

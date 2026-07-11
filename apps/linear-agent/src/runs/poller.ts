@@ -1,8 +1,6 @@
-import {
-  hasUnrecognizedAgentShape,
-  latestFinalAgentResponse,
-} from "@conductor-apps/conductor-client";
+import { analyzeTranscriptCompletion } from "@conductor-apps/conductor-client";
 import type { Run, Turn } from "../domain/types.ts";
+import { isRetryableConductorReadError } from "./conductor-errors.ts";
 import { dispatchPendingTurn, routingUrlForRun } from "./provision.ts";
 import type { AppContext } from "./types.ts";
 import {
@@ -181,7 +179,16 @@ export class SessionPoller {
         }
       }
     } catch (error) {
-      // Transient poll errors back off; durable failures are handled above.
+      if (!isRetryableConductorReadError(error)) {
+        failRunVisible(
+          this.#ctx,
+          run.organizationId,
+          run.agentSessionId,
+          errorMessage(error),
+        );
+        this.clearBackoff(turn.messageId);
+        return;
+      }
       console.error(
         `[session-poller] poll error for ${turn.messageId}:`,
         errorMessage(error),
@@ -199,7 +206,8 @@ export class SessionPoller {
       run.conductorSessionId,
     );
 
-    if (hasUnrecognizedAgentShape(messages, turn.baselineSessionIndex)) {
+    const completion = analyzeTranscriptCompletion(messages, turn.baselineSessionIndex);
+    if (completion.kind === "unrecognized-agent-shape") {
       failRunVisible(
         this.#ctx,
         run.organizationId,
@@ -210,15 +218,14 @@ export class SessionPoller {
       return;
     }
 
-    const finalAnswer = latestFinalAgentResponse(messages, turn.baselineSessionIndex);
-    if (finalAnswer === null) {
+    if (completion.kind === "pending") {
       // idle without final answer is not success — keep polling (SPEC §6.6).
       this.scheduleBackoff(turn.messageId);
       return;
     }
 
     const routingUrl = routingUrlForRun(this.#ctx, run);
-    const body = terminalResponseBody(finalAnswer, routingUrl);
+    const body = terminalResponseBody(completion.text, routingUrl);
     const activityId = responseActivityId(turn.messageId);
     const now = this.#ctx.now();
 

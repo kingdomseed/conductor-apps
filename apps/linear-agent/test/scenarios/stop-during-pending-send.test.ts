@@ -17,7 +17,7 @@ function sessionMessageCreateCount(
   return requests.filter((r) => r.method === "POST" && r.path === path).length;
 }
 
-describe("scenario: stop during pending initial send (finding 2)", () => {
+describe("scenario: stop during pending initial send", () => {
   test("owner stop while listSessionMessages is parked must not POST the turn", async () => {
     const messagesGate = createControllableGate();
     const harness = await startScenarioHarness({

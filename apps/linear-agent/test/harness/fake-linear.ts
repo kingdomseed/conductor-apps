@@ -194,6 +194,10 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
       (query.includes("ConductorAppsAgentSession") &&
         !query.includes("ConductorAppsAgentSessionLink"))
     ) {
+      const gate = script.agentSessionReadGate;
+      if (gate !== undefined) {
+        await gate.wait();
+      }
       const sessionId = String(variables.id ?? "");
       const current =
         script.currentAgentSession === undefined

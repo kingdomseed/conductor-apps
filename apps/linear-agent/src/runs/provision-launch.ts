@@ -7,7 +7,7 @@ import {
 import { bindProvisionedTarget } from "./provision-target.ts";
 import type { AppContext } from "./types.ts";
 import { OPEN_IN_CONDUCTOR_LABEL } from "./types.ts";
-import { failRunQuiet } from "./writeback.ts";
+import { failRunQuiet, thoughtActivityId } from "./writeback.ts";
 
 function routingPayloadForRun(run: Run): RoutingPayload {
   if (run.workspaceId === null || run.conductorSessionId === null) {
@@ -154,8 +154,13 @@ export async function validateLaunchSession(
     return { kind: "ok", run };
   }
   if (currentSession.status === "active") {
-    // Already past the launch gate (or target bound) — resume normally.
-    if (run.workspaceId !== null || run.phase !== "claimed") {
+    if (run.workspaceId !== null) {
+      return { kind: "ok", run };
+    }
+    const thought = ctx.repos.outbox.getByExternalId(
+      thoughtActivityId(run.organizationId, run.agentSessionId),
+    );
+    if (thought !== null && thought.reportedAt !== null) {
       return { kind: "ok", run };
     }
     // Fresh-DB redelivery after a prior process posted a thought: accept

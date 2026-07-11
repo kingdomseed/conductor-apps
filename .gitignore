@@ -9,5 +9,6 @@ dist/
 .DS_Store
 *.tsbuildinfo
 
-# Local agent tooling artifacts
+# Local Conductor and agent tooling artifacts
+.context/
 .agents/

@@ -91,16 +91,42 @@ export const conductorSessionMessagesPageSchema = z.object({
   hasMore: z.boolean(),
 });
 
-/** Tolerant envelope for agent transcript items (intermediate or final). */
+/** Tolerant envelope for agent transcript events (lifecycle, tool, or message). */
 export const conductorAgentContentEnvelopeSchema = z.object({
   rawPayload: z.object({
-    event: z.object({
-      item: z.object({
-        type: z.string(),
-        phase: z.string(),
-        text: z.unknown().optional(),
+    event: z
+      .object({
+        type: z.string().min(1).optional(),
+        item: z
+          .object({
+            type: z.string().min(1),
+            phase: z.string().optional(),
+            text: z.unknown().optional(),
+          })
+          .passthrough()
+          .optional(),
+      })
+      .passthrough()
+      .superRefine((event, ctx) => {
+        if (event.type === undefined && event.item === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            message: "agent events must include an event type or item envelope",
+          });
+        }
+        if (event.type?.startsWith("item.") && event.item === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            message: "item events must include an item envelope",
+          });
+        }
+        if (event.item?.type === "agentMessage" && event.item.phase === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            message: "agentMessage items must include a phase",
+          });
+        }
       }),
-    }),
   }),
 });
 

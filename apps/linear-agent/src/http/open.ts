@@ -9,8 +9,12 @@ import { json, redirect } from "./responses.ts";
 export function handleOpen(ctx: AppContext, url: URL): Response {
   let payload: RoutingPayload;
   try {
+    // Reverse proxies commonly forward their internal request origin. Rebuild the
+    // inbound URL against the configured public origin before verifying the
+    // signature that was generated for the public link.
+    const publicUrl = new URL(`${url.pathname}${url.search}`, ctx.config.publicBaseUrl);
     payload = verifyRoutingUrl({
-      value: url,
+      value: publicUrl,
       publicBaseUrl: ctx.config.publicBaseUrl,
       signingSecret: ctx.config.routingMarkerSigningSecret,
     });

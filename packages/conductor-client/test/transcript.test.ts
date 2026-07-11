@@ -111,4 +111,57 @@ describe("transcript helpers", () => {
     expect(latestFinalAgentResponse(messages, 0)).toBeNull();
     expect(hasUnrecognizedAgentShape(messages, 0)).toBe(true);
   });
+
+  test("accepts current lifecycle events and finds the completed final answer", () => {
+    const messages = [
+      message({
+        sessionIndex: 1,
+        type: "agent",
+        content: {
+          rawPayload: {
+            event: { type: "thread.started", thread_id: "thread-1" },
+          },
+        },
+      }),
+      message({
+        sessionIndex: 2,
+        type: "agent",
+        content: {
+          rawPayload: {
+            event: {
+              type: "item.completed",
+              item: {
+                type: "agentMessage",
+                phase: "final_answer",
+                text: "  Live answer.  ",
+              },
+            },
+          },
+        },
+      }),
+    ];
+
+    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(false);
+    expect(latestFinalAgentResponse(messages, 0)).toBe("Live answer.");
+  });
+
+  test.each([
+    { type: "turn.started" },
+    {
+      type: "item.completed",
+      item: { type: "reasoning", summary: [], content: [] },
+    },
+    { type: "turn.completed", usage: { output_tokens: 12 } },
+  ])("accepts recognized non-final event $type", (event) => {
+    const messages = [
+      message({
+        sessionIndex: 1,
+        type: "agent",
+        content: { rawPayload: { event } },
+      }),
+    ];
+
+    expect(hasUnrecognizedAgentShape(messages, 0)).toBe(false);
+    expect(latestFinalAgentResponse(messages, 0)).toBeNull();
+  });
 });

@@ -11,7 +11,9 @@ import {
 
 describe("scenario: happy path", () => {
   test("created → thought → workspace → link → prompt → response → complete", async () => {
+    const publicBaseUrl = "https://agent.example.com";
     const harness = await startScenarioHarness({
+      extras: { PUBLIC_BASE_URL: publicBaseUrl },
       script: {
         createDelayMs: 5,
         workspaceStatuses: [
@@ -82,7 +84,7 @@ describe("scenario: happy path", () => {
     expect(harness.linear.externalLinks.length).toBe(1);
     const link = harness.linear.externalLinks[0];
     expect(link?.label).toBe("Open in Conductor");
-    expect(link?.url).toStartWith(`${harness.baseUrl}/open?`);
+    expect(link?.url).toStartWith(`${publicBaseUrl}/open?`);
 
     const create = harness.conductor.requests.find(
       (request) => request.method === "POST" && request.path === "/v0/workspaces",
@@ -108,7 +110,8 @@ describe("scenario: happy path", () => {
     expect(responseActivity.body).toContain(String(link?.url));
     expect(responseActivity.body).not.toContain(harness.identity.deepLink);
 
-    const open = await fetch(String(link?.url), { redirect: "manual" });
+    const proxiedOpenUrl = String(link?.url).replace(publicBaseUrl, harness.baseUrl);
+    const open = await fetch(proxiedOpenUrl, { redirect: "manual" });
     expect(open.status).toBe(307);
     expect(open.headers.get("location")).toBe(harness.identity.deepLink);
   });

@@ -1,204 +1,246 @@
 # Conductor Linear Agent
 
-Self-host a private Linear Agent that hands work to Conductor cloud workspaces and writes the answer back into the Linear Agent Session.
+Run this self-hosted Linear agent to send issues to Conductor cloud workspaces. It posts each result back to the Linear Agent Session, and follow-ups continue the same Conductor conversation. One configured Linear user owns the deployment and may start or steer sessions.
 
-## What this is
+## How it works
 
-Delegate a Linear issue to the agent (or mention it). The app creates a Conductor cloud workspace, lets the agent work there, and posts the final answer into the same Linear Agent Session, including an **Open in Conductor** link. Follow-ups in that session continue the same Conductor conversation. Only the configured Linear owner can launch or steer sessions.
-
-Lifecycle:
-
-1. Linear sends an Agent Session webhook (`created` or a follow-up `prompted`).
-2. The app acknowledges quickly, then emits a `thought` activity so the session looks alive.
-3. It creates (or recovers) a Conductor cloud workspace in your configured project, then renames it from Conductor's default `Conductor/<city>` to `linear/<city>` (best-effort; rename failure never fails the run).
-4. It attaches one signed **Open in Conductor** external URL on the Agent Session.
-5. When the workspace is ready, it sends the normalized prompt to the Conductor session.
-6. On genuine completion it writes a `response` activity (or a single actionable `error` on failure).
+1. Linear sends a webhook when the configured owner delegates an issue or sends a follow-up.
+2. The agent acknowledges the event and posts a `thought` activity.
+3. It creates or recovers a Conductor cloud workspace in the configured project.
+4. It adds a signed **Open in Conductor** link to the Linear Agent Session.
+5. It sends the Linear issue or follow-up to Conductor.
+6. It posts Conductor's final answer back to Linear.
 
 ## Prerequisites
 
-- A Conductor account, API key, and the Conductor project id that should receive new workspaces
-- Linear workspace admin rights (to create a private OAuth application and approve the install)
-- A public HTTPS URL that can reach this process (for OAuth callbacks and webhooks)
-- Bun ≥ 1.3
+- A Conductor project and API key
+- Linear workspace admin access
+- Tailscale Funnel
+- Bun 1.3 or newer
 
-## Install in about 15 minutes
+## Tested setup
 
-### 1. Clone and install
+This setup was verified on macOS with Bun 1.3.12 and Tailscale Funnel. The verification covered:
+
+- Linear OAuth application creation and installation
+- Public health checks, OAuth callbacks, and Agent Session webhooks
+- Delegating an issue into one Conductor cloud workspace
+- Posting the initial answer and a follow-up into the same Linear Agent Session
+- Opening the signed **Open in Conductor** link in the Conductor desktop app
+
+Cloudflare Tunnel, Linux, Windows, and unattended operation after reboot have not been tested with this agent.
+
+## Set up the agent
+
+### 1. Install the repository
 
 ```sh
-git clone <this-repo-url>
-cd <repo>
+git clone https://github.com/kingdomseed/conductor-apps.git
+cd conductor-apps
 bun install
 cp apps/linear-agent/.env.example apps/linear-agent/.env
+chmod 600 apps/linear-agent/.env
+cd apps/linear-agent
 ```
 
-Edit `apps/linear-agent/.env` in later steps. Run the server from `apps/linear-agent` (or set `DB_PATH` absolutely if you start it elsewhere).
+Run the agent from this directory. Bun reads `.env` automatically; do not source it in your shell.
 
-### 2. Get a public HTTPS URL
+### 2. Create a public HTTPS endpoint
 
-Linear must reach `/webhook` and `/oauth/callback` over HTTPS. Two common local recipes (use the same port as `PORT`, default `3131`):
+The agent serves HTTP on its local port. The public endpoint must forward every path on one stable HTTPS hostname to that port.
 
-**Tailscale Funnel** — expose the listen port on your Tailnet:
+#### Tailscale Funnel
+
+Start [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) in a separate terminal and leave it running:
 
 ```sh
-# Docs: https://tailscale.com/kb/1223/funnel
 tailscale funnel 3131
 ```
 
-Use the printed `https://…` hostname as `PUBLIC_BASE_URL`.
+#### Other options
 
-**Cloudflare Tunnel** — temporary public URL to localhost:
+We tested Tailscale Funnel. Any reverse proxy should work if it provides a stable HTTPS origin and forwards every path to `http://localhost:3131`.
 
-```sh
-# Docs: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/
-cloudflared tunnel --url http://localhost:3131
-```
+For Cloudflare, use a [remotely managed tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) with a published application route. [Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) use random URLs, so they do not provide the stable origin this agent requires.
 
-Use the printed `https://….trycloudflare.com` URL as `PUBLIC_BASE_URL`.
+Save the public HTTPS origin without a trailing slash. The examples below call it `PUBLIC_ORIGIN`. Replace that entire value, including the name, with the real origin. For example, replace `PUBLIC_ORIGIN/oauth/callback` with `https://agent.example.com/oauth/callback`. Set `PUBLIC_BASE_URL` in `.env` to the same origin. The tunnel port must match `PORT`, which defaults to `3131`.
 
-Any stable public HTTPS reverse proxy works the same way: point it at the local port and set `PUBLIC_BASE_URL` to that origin (no trailing slash).
+### 3. Create a Linear OAuth application
 
-### 3. Create the Linear OAuth application
-
-In Linear: **Settings → API → Applications → New application**. Use [`linear-oauth-manifest.template.json`](./linear-oauth-manifest.template.json) as the field reference (replace `https://agent.example.com` with your `PUBLIC_BASE_URL`).
+In Linear, open **Settings → API → OAuth applications → New OAuth application**. Use [`linear-oauth-manifest.template.json`](./linear-oauth-manifest.template.json) as a field reference.
 
 | Field | Value |
 | --- | --- |
 | Application name | `Conductor Agent` |
 | Developer name | Your name or company |
-| Developer URL | `https://YOUR_DOMAIN` |
-| Redirect URI | `https://YOUR_DOMAIN/oauth/callback` |
-| Public | Off |
+| Developer URL | `PUBLIC_ORIGIN` |
+| Redirect URI | `PUBLIC_ORIGIN/oauth/callback` |
+| Public application | Off |
+| Client credentials | Off |
 | Webhooks | On |
-| Webhook URL | `https://YOUR_DOMAIN/webhook` |
-| Webhook category | **Agent session events** only |
-| Scopes | `read,write,app:assignable,app:mentionable` |
+| Webhook URL | `PUBLIC_ORIGIN/webhook` |
+| Webhook events | **Agent Session events** only |
 
-After create, copy the **Client ID**, **Client Secret**, and **Webhook signing secret** into `.env`. Leave client-credentials off; install uses the authorization-code flow with `actor=app`.
+Create the application. Copy its client ID, client secret, and webhook signing secret into `.env`.
 
-### 4. Set environment variables
+Linear's application form does not have a scopes field. The agent requests `read`, `write`, `app:assignable`, and `app:mentionable` when you install it in step 6.
 
-Copy `apps/linear-agent/.env.example` to `apps/linear-agent/.env` (if you have not already) and fill every required value. Generate the two app secrets with:
+### 4. Complete `.env`
+
+Fill every required value in `.env`.
+
+Generate two different app secrets. Run this command once for each value:
 
 ```sh
 openssl rand -hex 32
 ```
 
-| Variable | Required | Meaning |
-| --- | --- | --- |
-| `LINEAR_OAUTH_CLIENT_ID` | yes | OAuth Client ID from the Linear application |
-| `LINEAR_OAUTH_CLIENT_SECRET` | yes | OAuth Client Secret |
-| `LINEAR_WEBHOOK_SIGNING_SECRET` | yes | Webhook signing secret from the same application |
-| `LINEAR_ORGANIZATION_ID` | yes | Linear organization UUID this install is bound to |
-| `LINEAR_OWNER_USER_ID` | yes | Linear user UUID allowed to launch and steer sessions |
-| `CONDUCTOR_API_KEY` | yes | Conductor API key (validated at startup via `GET /me`) |
-| `CONDUCTOR_PROJECT_ID` | yes | Conductor project that receives new workspaces |
-| `ROUTING_MARKER_SIGNING_SECRET` | yes | ≥32 bytes; HMAC for **Open in Conductor** markers |
-| `TOKEN_ENCRYPTION_KEY` | yes | ≥32 bytes; encrypts Linear OAuth tokens at rest |
-| `PUBLIC_BASE_URL` | yes | Public `https://` origin (required outside loopback) |
-| `PORT` | no | Listen port (default `3131`) |
-| `DB_PATH` | no | SQLite file path (default `./data/linear-agent.sqlite`) |
-| `CONDUCTOR_INITIAL_INSTRUCTION` | no | Standing instruction prepended to each prompt |
-| `CONDUCTOR_STATUS_POLL_MS` | no | Workspace status poll interval (default `2000`) |
-| `CONDUCTOR_STATUS_TIMEOUT_MS` | no | Workspace ready timeout (default `1800000`) |
-| `CONDUCTOR_SESSION_POLL_MS` | no | Session status poll interval (default `2000`) |
-| `CONDUCTOR_SESSION_TIMEOUT_MS` | no | Session completion timeout (default `1800000`) |
-| `OUTBOX_POLL_MS` | no | Linear writeback outbox poll interval (default `1000`) |
-| `CONDUCTOR_BRANCH` | no | Test override only; omit for the project's default branch |
+Use one result for `ROUTING_MARKER_SIGNING_SECRET` and the other for `TOKEN_ENCRYPTION_KEY`.
 
-**Linear organization and user ids.** Query Linear GraphQL as yourself:
+| Variable | Value |
+| --- | --- |
+| `LINEAR_OAUTH_CLIENT_ID` | Client ID from the Linear OAuth application |
+| `LINEAR_OAUTH_CLIENT_SECRET` | Client secret from the Linear OAuth application |
+| `LINEAR_WEBHOOK_SIGNING_SECRET` | Webhook signing secret from the same application |
+| `LINEAR_ORGANIZATION_ID` | Linear organization UUID from the query below |
+| `LINEAR_OWNER_USER_ID` | Linear user UUID from the query below |
+| `CONDUCTOR_API_KEY` | Conductor API key |
+| `CONDUCTOR_PROJECT_ID` | Conductor project UUID |
+| `ROUTING_MARKER_SIGNING_SECRET` | First generated secret |
+| `TOKEN_ENCRYPTION_KEY` | Second generated secret |
+| `PUBLIC_BASE_URL` | HTTPS origin from step 2 |
 
-```graphql
-query {
-  viewer {
-    id
-    organization {
-      id
-      name
-    }
-  }
-}
+#### Set the Linear workspace and owner
+
+The agent needs to know which Linear workspace and user may start sessions. These IDs stay in `.env` for the life of the deployment.
+
+The OAuth application cannot identify its owner before it is installed. Use a Linear personal API key for the following setup query. Create one under **Settings → Security & access** if needed. The running agent uses the OAuth installation from step 6.
+
+Replace `YOUR_PERSONAL_API_KEY` in this command:
+
+```sh
+curl -sS https://api.linear.app/graphql \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: YOUR_PERSONAL_API_KEY' \
+  --data '{"query":"query { viewer { id organization { id name } } }"}'
 ```
 
 Set `LINEAR_OWNER_USER_ID` to `viewer.id` and `LINEAR_ORGANIZATION_ID` to `viewer.organization.id`.
 
+#### Find the Conductor project ID
+
+Replace `YOUR_CONDUCTOR_API_KEY` in this command:
+
+```sh
+curl -sS https://api.conductor.build/v0/projects \
+  -H 'Authorization: Bearer YOUR_CONDUCTOR_API_KEY'
+```
+
+Choose the project that should receive Linear workspaces and copy its `id` to `CONDUCTOR_PROJECT_ID`.
+
+The remaining variables are optional:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3131` | Local HTTP port |
+| `DB_PATH` | `./data/linear-agent.sqlite` | SQLite database path |
+| `CONDUCTOR_INITIAL_INSTRUCTION` | Built-in task instruction | Text prepended to each Linear prompt |
+| `CONDUCTOR_STATUS_POLL_MS` | `2000` | Workspace polling interval |
+| `CONDUCTOR_STATUS_TIMEOUT_MS` | `1800000` | Workspace startup timeout |
+| `CONDUCTOR_SESSION_POLL_MS` | `2000` | Session polling interval |
+| `CONDUCTOR_SESSION_TIMEOUT_MS` | `1800000` | Session completion timeout |
+| `OUTBOX_POLL_MS` | `1000` | Linear writeback polling interval |
+
 ### 5. Start the server
 
-From `apps/linear-agent`:
+Return to the terminal in `conductor-apps/apps/linear-agent`:
 
 ```sh
 bun run start
 ```
 
-Confirm health:
+Leave the server running. Startup stops with an error if a required value is missing or the Conductor API key is invalid.
+
+The agent provides a `/health` endpoint. Check it locally first:
 
 ```sh
-curl -sS "$PUBLIC_BASE_URL/health"
+curl -sS http://localhost:3131/health
 ```
 
-Startup fails fast if any required secret is missing, and it validates `CONDUCTOR_API_KEY` with Conductor `GET /me` before accepting traffic.
+Then check the same endpoint through the public origin:
 
-### 6. Install into Linear
+```sh
+curl -sS PUBLIC_ORIGIN/health
+```
 
-As a Linear workspace admin, open:
+A healthy response starts with `{"ok":true`.
+
+### 6. Install the agent in Linear
+
+Open this URL in a browser after replacing `PUBLIC_ORIGIN`:
 
 ```text
-https://YOUR_DOMAIN/oauth/authorize
+PUBLIC_ORIGIN/oauth/authorize
 ```
 
-Approve the install. The flow uses `actor=app` so Linear creates the assignable/mentionable app user and returns the workspace token bundle the agent needs.
+Approve the installation as a Linear workspace admin. Linear creates the assignable app user and returns the OAuth tokens the agent needs.
 
-### 7. First success
+### 7. Use the agent
 
-In Linear, delegate any issue to **Conductor Agent** (or mention it). Watch the Agent Session: a `thought` appears first, then a `response` with the answer and an **Open in Conductor** link once the Conductor session finishes.
+In Linear, delegate an issue to **Conductor Agent**. The Agent Session should show a `thought`, followed by Conductor's answer and an **Open in Conductor** link.
 
-## Configuration reference
+Send follow-ups in the same Agent Session to continue in the same Conductor workspace.
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `LINEAR_OAUTH_CLIENT_ID` | — | Required |
-| `LINEAR_OAUTH_CLIENT_SECRET` | — | Required |
-| `LINEAR_WEBHOOK_SIGNING_SECRET` | — | Required; must match the Linear application |
-| `LINEAR_ORGANIZATION_ID` | — | Required; install is rejected for other orgs |
-| `LINEAR_OWNER_USER_ID` | — | Required; non-owners get a polite rejection activity |
-| `CONDUCTOR_API_KEY` | — | Required; process memory only, never written to SQLite |
-| `CONDUCTOR_PROJECT_ID` | — | Required; no default project |
-| `ROUTING_MARKER_SIGNING_SECRET` | — | Required; ≥32 bytes; keep stable across restarts |
-| `TOKEN_ENCRYPTION_KEY` | — | Required; ≥32 bytes; AES-256-GCM for Linear tokens |
-| `PUBLIC_BASE_URL` | — | Required; `https://` outside loopback; no trailing slash |
-| `PORT` | `3131` | HTTP listen port |
-| `DB_PATH` | `./data/linear-agent.sqlite` | Single SQLite file (WAL sidecars alongside it) |
-| `CONDUCTOR_INITIAL_INSTRUCTION` | work-the-task default | Prepended to the normalized Linear prompt |
-| `CONDUCTOR_STATUS_POLL_MS` | `2000` | Workspace status polling |
-| `CONDUCTOR_STATUS_TIMEOUT_MS` | `1800000` | 30 minutes |
-| `CONDUCTOR_SESSION_POLL_MS` | `2000` | Session status polling |
-| `CONDUCTOR_SESSION_TIMEOUT_MS` | `1800000` | 30 minutes |
-| `OUTBOX_POLL_MS` | `1000` | Linear writeback outbox polling |
-| `CONDUCTOR_BRANCH` | unset | Test-only branch override |
+## Keep it running
 
-## Security model
+The agent and Tailscale Funnel must remain running to receive Linear webhooks. How you keep them running depends on the machine that hosts them. After a restart, repeat the local and public health checks.
 
-**Stored in SQLite** (`DB_PATH`): encrypted Linear OAuth access/refresh tokens, run and turn state, outbox rows, webhook delivery audit rows, and single-use OAuth CSRF states. The database file is created with owner-only permissions where the filesystem allows it.
+Keep the same `PUBLIC_BASE_URL`. If it changes, update the redirect URI and webhook URL in the Linear OAuth application before restarting the agent. Existing **Open in Conductor** links that use the old origin will stop working.
 
-**Never stored:** your Conductor API key. It is read from the environment, held in process memory, and validated once at startup with `GET /me` (`authMethod: "api-key"`). Only the returned Conductor user id is bound onto runs as the Conductor owner.
+Keep `.env` and the SQLite database on persistent storage. Keep `TOKEN_ENCRYPTION_KEY` unchanged so the agent can read its stored OAuth tokens. Keep `ROUTING_MARKER_SIGNING_SECRET` unchanged so existing **Open in Conductor** links remain valid.
 
-**Owner binding:** only `LINEAR_OWNER_USER_ID` inside `LINEAR_ORGANIZATION_ID` can create or continue sessions. Other Linear users who prompt the agent receive a visible explanation that this deployment is owner-bound; no Conductor call is made for them.
+Back up `.env` using storage that protects secrets. Create a consistent SQLite backup while the agent is running with:
 
-**Open in Conductor:** the external URL on the Agent Session is an app-owned HTTPS link to `/open` carrying an HMAC-signed routing marker (organization, agent session, workspace, session, Linear owner, Conductor owner). Clicks go through `/open` so the app can verify the signature and durable run bindings before redirecting to the stored `conductor://` deep link. The raw deep link is not published as the Linear external URL.
+```sh
+sqlite3 data/linear-agent.sqlite ".backup 'linear-agent-backup.sqlite'"
+```
+
+## Stored data and access
+
+The SQLite database stores encrypted Linear OAuth tokens, run state, pending Linear writes, webhook delivery records, and single-use OAuth state values. The database file uses owner-only permissions where the filesystem supports them.
+
+The app reads the Conductor API key from `.env` and never copies it to SQLite.
+
+Only `LINEAR_OWNER_USER_ID` inside `LINEAR_ORGANIZATION_ID` can start or continue a session. Other users receive a rejection in Linear, and the agent makes no Conductor request for them.
+
+The **Open in Conductor** URL contains a signed routing marker. The app verifies the signature and stored owner, workspace, and session IDs before redirecting to Conductor.
 
 ## Troubleshooting
 
-| Symptom | What to check |
-| --- | --- |
-| Webhook returns 401 | `LINEAR_WEBHOOK_SIGNING_SECRET` does not match the Linear application, or Linear's signed timestamp is stale (clock skew / replay). Re-copy the signing secret and confirm the server clock is accurate. |
-| Session marked unresponsive | Linear cannot reach your webhook URL. Confirm the tunnel or reverse proxy is up, `PUBLIC_BASE_URL` matches it, and `/health` is reachable from outside. |
-| Conductor workspace setup-script failure | The Linear `error` activity includes the setup log line. Fix the project's setup script in Conductor, then start a **new** Agent Session (do not expect the failed run to retry into a second workspace). |
-| Token refresh failures | The stored refresh token is invalid or revoked. Re-run `https://YOUR_DOMAIN/oauth/authorize` as an admin to install a fresh token bundle. |
-| Where is the database? | Path from `DB_PATH` (default `./data/linear-agent.sqlite` relative to the process working directory), plus `-wal` / `-shm` sidecars when WAL is active. |
+### The public URL cannot reach the agent
+
+Run `curl -sS http://localhost:3131/health`. If it fails, the agent is not running on port `3131`.
+
+If the local check works, run `curl -sS PUBLIC_ORIGIN/health`. If the public check fails, the tunnel or reverse proxy is not forwarding that origin to the agent's port. Confirm that the proxy uses the same port as `PORT` and that `PUBLIC_BASE_URL` matches the public origin exactly.
+
+### Webhooks return 401
+
+Copy the webhook signing secret from the Linear OAuth application into `LINEAR_WEBHOOK_SIGNING_SECRET`. Also confirm that the server clock is correct; Linear rejects stale signed timestamps.
+
+### A Conductor workspace fails during setup
+
+Fix the Conductor project's setup script. Then remove **Conductor Agent** from the Linear issue, archive the failed Agent Session, and assign **Conductor Agent** again. A failed session does not retry in a second workspace.
+
+### Linear token refresh fails
+
+Open `PUBLIC_ORIGIN/oauth/authorize` and approve the installation again to replace the stored token bundle.
+
+### Find the database
+
+The database is at `DB_PATH`. Its default location is `apps/linear-agent/data/linear-agent.sqlite` when the server starts from `apps/linear-agent`. SQLite may create `-wal` and `-shm` files beside it.
 
 ## Uninstall
 
-1. In Linear Settings → API → Applications, revoke or delete the OAuth application.
-2. Stop the server process.
-3. Delete the SQLite file at `DB_PATH` (and its `-wal` / `-shm` sidecars if present).
+1. In Linear, open **Settings → API → OAuth applications** and revoke or delete the application.
+2. Stop the server and tunnel.
+3. Remove the SQLite database and any `-wal` or `-shm` files beside it.

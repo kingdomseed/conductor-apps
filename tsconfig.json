@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "packages/conductor-client" }, { "path": "apps/linear-agent" }]
+}

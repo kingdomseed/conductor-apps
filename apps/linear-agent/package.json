@@ -1,0 +1,14 @@
+{
+  "name": "@conductor-apps/linear-agent",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts"
+  },
+  "dependencies": {
+    "@conductor-apps/conductor-client": "workspace:*",
+    "zod": "^4.3.5"
+  }
+}

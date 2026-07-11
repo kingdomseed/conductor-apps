@@ -6,7 +6,7 @@ Run this self-hosted Linear agent to send issues to Conductor cloud workspaces. 
 
 1. Linear sends a webhook when the configured owner delegates an issue or sends a follow-up.
 2. The agent acknowledges the event and posts a `thought` activity.
-3. It creates or recovers a Conductor cloud workspace in the configured project.
+3. It creates or recovers a Conductor cloud workspace and stores `linear/<city>` as its workspace name to record that it came from Linear. Conductor names the Git branch separately.
 4. It adds a signed **Open in Conductor** link to the Linear Agent Session.
 5. It sends the Linear issue or follow-up to Conductor.
 6. It posts Conductor's final answer back to Linear.

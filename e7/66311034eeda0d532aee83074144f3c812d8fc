@@ -1,0 +1,80 @@
+apps/linear-agent/test/harness/webhook.ts
+  s_842f9ba2def074::t_9cbf3a856c0944 9,49-51
+apps/linear-agent/src/db/turns.ts
+  s_842f9ba2def074::t_1a93b300ebf8fc 38-42,105,114,117-122
+apps/linear-agent/src/http/webhooks.ts
+  s_842f9ba2def074::t_91a51324b41e80 8
+  s_842f9ba2def074::t_1a93b300ebf8fc 5,9-42,59-60,63
+apps/linear-agent/src/runs/conductor-errors.ts
+  s_842f9ba2def074::t_dc1c12b25e7ce7 12
+  s_842f9ba2def074::t_2ff0756accdf25 1-11,13-16
+apps/linear-agent/test/unit/http-webhook.test.ts
+  s_842f9ba2def074::t_11de4cabc1f3ba 20,478,501,503,522,524
+  s_842f9ba2def074::t_3cd3cad5a479df 26,128-159
+  s_842f9ba2def074::t_58315162cc632d 521
+apps/linear-agent/test/scenarios/rapid-followups.test.ts
+  s_842f9ba2def074::t_652703bddce8cd 10,14-16
+  s_842f9ba2def074::t_3cd3cad5a479df 1-8,11-13,66-69,72-123,180-181
+  s_842f9ba2def074::t_886825c236937d 9,17-65,70-71,124-179
+apps/linear-agent/src/runs/provision-target.ts
+  s_842f9ba2def074::t_2ff0756accdf25 2,50-53
+apps/linear-agent/test/scenarios/terminal-followup.test.ts
+  s_842f9ba2def074::t_d0f87620e72db5 3,33,40,54-58
+  s_842f9ba2def074::t_3cd3cad5a479df 1-2,4-32,34-39,41-53,59-60
+apps/linear-agent/src/runs/prompted.ts
+  s_842f9ba2def074::t_1a93b300ebf8fc 13,229-231,239
+  s_842f9ba2def074::t_8b04825d323b08 12,115
+  s_842f9ba2def074::t_8de1d6db5f0ae0 187-192,195,214,228,238,240
+  s_842f9ba2def074::t_de9ea68be9dbad 108
+apps/linear-agent/test/scenarios/created-fast-path.test.ts
+  s_842f9ba2def074::t_9cbf3a856c0944 13,17,19-21,23-45,79-80
+  s_842f9ba2def074::t_a0cb4d2655b532 7,46-78
+  s_842f9ba2def074::t_75da623606b733 16,18
+apps/linear-agent/test/scenarios/shutdown-drain.test.ts
+  s_842f9ba2def074::t_9f0d890cfda394 12-50
+apps/linear-agent/src/runs/provision.ts
+  s_842f9ba2def074::t_3ab033cd7ded27 267-268,280-282
+  s_842f9ba2def074::t_a5fd3863125b53 174-175
+  s_842f9ba2def074::t_92c1ea04b98961 138-139,160-173
+  s_842f9ba2def074::t_8586a5160a4e77 127-133
+  s_842f9ba2def074::t_75da623606b733 269
+SPEC.md
+  s_842f9ba2def074::t_f706d702cf09f4 178-182
+apps/linear-agent/test/unit/provision-target.test.ts
+  s_842f9ba2def074::t_f445bdd8658d69 200-244
+apps/linear-agent/test/unit/writeback-failure.test.ts
+  s_842f9ba2def074::t_f445bdd8658d69 1-33
+apps/linear-agent/test/harness/fake-conductor.ts
+  s_842f9ba2def074::t_886825c236937d 116-118
+  s_842f9ba2def074::t_ae394ce16a650b 175-183,223-227,232-236
+apps/linear-agent/src/runs/poller.ts
+  s_842f9ba2def074::t_2ff0756accdf25 6,185-194
+apps/linear-agent/src/runs/writeback.ts
+  s_842f9ba2def074::t_656153bfbf4d65 233-241
+apps/linear-agent/test/harness/types.ts
+  s_842f9ba2def074::t_a0cb4d2655b532 90-91
+  s_842f9ba2def074::t_886825c236937d 94-95
+  s_842f9ba2def074::t_ae394ce16a650b 74-75
+apps/linear-agent/test/scenarios/transcript-shape-drift.test.ts
+  s_842f9ba2def074::t_ae394ce16a650b 110-113,134-139
+  s_842f9ba2def074::t_78974b6e765429 143
+  s_842f9ba2def074::t_f445bdd8658d69 8,88-109,114-133,140-142
+apps/linear-agent/test/harness/fake-linear.ts
+  s_842f9ba2def074::t_a0cb4d2655b532 197-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "e766311034eeda0d532aee83074144f3c812d8fc",
+  "prompts": {},
+  "sessions": {
+    "s_842f9ba2def074": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f52cc-ccb3-7280-87c9-95de55365c09",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}

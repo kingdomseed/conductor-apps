@@ -1,0 +1,21 @@
+.gitignore
+  s_bd2e3053ad50f9::t_e3117c252971eb 12-13
+biome.json
+  s_bd2e3053ad50f9::t_96080b8d43ff49 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "d020fe6a629abe1420d7e0f864e077ab097b950e",
+  "prompts": {},
+  "sessions": {
+    "s_bd2e3053ad50f9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f48d0-08de-7112-93e0-009726cef28e",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

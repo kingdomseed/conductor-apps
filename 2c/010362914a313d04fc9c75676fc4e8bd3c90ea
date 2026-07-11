@@ -1,0 +1,19 @@
+apps/linear-agent/README.md
+  s_842f9ba2def074::t_b10b021a25decc 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "2c010362914a313d04fc9c75676fc4e8bd3c90ea",
+  "prompts": {},
+  "sessions": {
+    "s_842f9ba2def074": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f52cc-ccb3-7280-87c9-95de55365c09",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

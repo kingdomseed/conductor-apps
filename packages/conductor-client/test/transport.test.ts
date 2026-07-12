@@ -84,7 +84,7 @@ describe("Conductor transport", () => {
     expect(sleeps).toEqual([30_000]);
   });
 
-  test("honors structured retryability overrides for safe reads", async () => {
+  test("allows structured retryability to suppress but not expand safe retries", async () => {
     let suppressedAttempts = 0;
     const suppressed = new ConductorClient({
       apiKey: API_KEY,
@@ -99,19 +99,24 @@ describe("Conductor transport", () => {
     await expect(suppressed.identity.get()).rejects.toMatchObject({ retryable: false });
     expect(suppressedAttempts).toBe(1);
 
-    let enabledAttempts = 0;
-    const enabled = new ConductorClient({
+    let nonWhitelistedAttempts = 0;
+    const nonWhitelisted = new ConductorClient({
       apiKey: API_KEY,
       fetch: async () => {
-        enabledAttempts += 1;
-        return enabledAttempts === 1
-          ? json({ userMessage: "Retry this failure", retryable: true }, { status: 500 })
-          : json(identity);
+        nonWhitelistedAttempts += 1;
+        return json(
+          { userMessage: "Do not expand the whitelist", retryable: true },
+          { status: 500 },
+        );
       },
-      sleep: async () => undefined,
+      sleep: async () => {
+        throw new Error("non-whitelisted status should not retry");
+      },
     });
-    await enabled.identity.get();
-    expect(enabledAttempts).toBe(2);
+    await expect(nonWhitelisted.identity.get()).rejects.toMatchObject({
+      retryable: true,
+    });
+    expect(nonWhitelistedAttempts).toBe(1);
   });
 
   test("propagates caller cancellation through an in-flight fetch", async () => {

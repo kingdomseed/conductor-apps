@@ -1,0 +1,22 @@
+packages/conductor-client/src/transport.ts
+  s_10227804c48f8c::t_e72c695d1ea43e 318
+packages/conductor-client/test/transport.test.ts
+  s_10227804c48f8c::t_e72c695d1ea43e 87,102-103,106-113,116-117
+  s_10227804c48f8c::t_ab9bad7983c316 118-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "483af842718c66514f2acc1b9db59c5e2464deb0",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

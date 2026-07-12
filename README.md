@@ -2,7 +2,7 @@
 
 Open-source apps that connect external tools to Conductor cloud workspaces through the public Conductor API. Each app is independent and shares a thin typed client library. The Linear Agent ships first; Slack and Conductor-to-Conductor orchestration are planned as separate apps.
 
-## Demo
+## Linear Demo
 
 ![A Linear issue delegated to a Conductor cloud workspace and completed back in Linear](docs/assets/linear-to-conductor-demo.gif)
 

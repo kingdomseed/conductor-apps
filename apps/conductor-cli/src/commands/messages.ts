@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import type { Command } from "@commander-js/extra-typings";
 import { interruptedError, usageError, withRecoveryDetails } from "../errors.ts";
-import { parseDuration, readExclusiveText } from "../input.ts";
+import { parseDuration, readExclusiveText, resolveMessageId } from "../input.ts";
 import { listData, stableJson } from "../output.ts";
 import { listWithAll, parsePage } from "../pagination.ts";
 import { transcriptBaseline, waitForFinalAnswer } from "../polling.ts";
@@ -137,7 +136,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
         const message = await readExclusiveText(options, runtime.io, "text");
         const input = {
           sessionId: options.session,
-          messageId: options.messageId ?? randomUUID(),
+          messageId: resolveMessageId(options.messageId, options.dryRun === true),
           message,
         };
         const client = runtime.client();

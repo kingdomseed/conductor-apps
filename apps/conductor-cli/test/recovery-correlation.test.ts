@@ -18,7 +18,7 @@ const now = "2026-07-12T10:00:00Z";
 function transcriptMessage(
   id: string,
   sessionIndex: number,
-  type: "user" | "agent",
+  type: "user" | "userMessage" | "agent",
   content: unknown,
 ): Record<string, unknown> {
   return {
@@ -31,7 +31,134 @@ function transcriptMessage(
   };
 }
 
+function hostedUserMessage(
+  eventId: string,
+  userMessageId: string,
+  sessionIndex: number,
+): Record<string, unknown> {
+  return transcriptMessage(eventId, sessionIndex, "userMessage", {
+    id: userMessageId,
+    text: "redacted user turn",
+  });
+}
+
 describe("correlated send-and-wait", () => {
+  test("correlates the hosted userMessage shape by nested content id", async () => {
+    let lists = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => {
+        lists += 1;
+        return lists === 1
+          ? page([])
+          : page([
+              hostedUserMessage("event_hosted_1", "message_ours", 1),
+              transcriptMessage("event_agent_1", 2, "agent", {
+                ...finalContent,
+                userMessageId: "message_ours",
+              }),
+            ]);
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "redacted task",
+        "--wait",
+      ],
+      { client },
+    );
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      data: { finalAnswer: { sessionIndex: 2, text: "Finished safely." } },
+      ok: true,
+    });
+  });
+
+  test("does not confuse the hosted event id with the outbound message id", async () => {
+    let lists = 0;
+    let clock = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => {
+        lists += 1;
+        return lists === 1
+          ? page([])
+          : page([
+              hostedUserMessage("message_ours", "message_other", 1),
+              transcriptMessage("event_agent_1", 2, "agent", finalContent),
+            ]);
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "redacted task",
+        "--wait",
+        "--timeout",
+        "10ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        client,
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(8);
+  });
+
+  test("fails loud when a hosted userMessage turn intervenes", async () => {
+    let lists = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => {
+        lists += 1;
+        return lists === 1
+          ? page([])
+          : page([
+              hostedUserMessage("event_hosted_1", "message_ours", 1),
+              hostedUserMessage("event_hosted_2", "message_other", 2),
+              transcriptMessage("event_agent_1", 3, "agent", finalContent),
+            ]);
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "redacted task",
+        "--wait",
+      ],
+      { client },
+    );
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: { code: "ambiguous_message_correlation" },
+      ok: false,
+    });
+  });
+
   test("does not accept a final answer that arrives without the sent message", async () => {
     let lists = 0;
     let clock = 0;

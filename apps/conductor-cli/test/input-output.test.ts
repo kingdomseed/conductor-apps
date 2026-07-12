@@ -4,6 +4,7 @@ import {
   parseNonNegativeInteger,
   parsePositiveInteger,
   redactRequest,
+  resolveMessageId,
 } from "../src/input.ts";
 import { renderList, stableJson } from "../src/output.ts";
 
@@ -22,6 +23,18 @@ describe("input boundaries", () => {
     expect(() => parseDuration("1d", "Timeout")).toThrow("positive duration");
     expect(() => parsePositiveInteger("0", "Limit")).toThrow("positive integer");
     expect(() => parseNonNegativeInteger("-1", "Offset")).toThrow("non-negative");
+  });
+
+  test("uses a stable preview message ID without weakening execution IDs", () => {
+    expect(resolveMessageId(undefined, true)).toBe(resolveMessageId(undefined, true));
+    expect(resolveMessageId("caller-id", true)).toBe("caller-id");
+    expect(resolveMessageId("caller-id", false)).toBe("caller-id");
+    const firstExecutionId = resolveMessageId(undefined, false);
+    const secondExecutionId = resolveMessageId(undefined, false);
+    expect(firstExecutionId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(secondExecutionId).not.toBe(firstExecutionId);
   });
 
   test("redacts prompts, transcript SQL, and environment values", () => {

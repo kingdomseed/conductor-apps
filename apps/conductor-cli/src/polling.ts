@@ -114,8 +114,8 @@ export async function waitForFinalAnswer(
     if (
       parsedMessages.some(
         (message) =>
-          message.type === "user" &&
-          message.id !== messageId &&
+          isUserTurn(message) &&
+          userTurnMessageId(message) !== messageId &&
           message.sessionIndex > sentIndex &&
           message.sessionIndex <= correlationCeiling,
       )
@@ -155,14 +155,29 @@ function correlatedMessageIndex(
   messages: readonly ConductorTranscriptMessage[],
   messageId: string,
 ): number | undefined {
-  const matches = messages.filter((message) => message.id === messageId);
+  const matches = messages.filter((message) => userTurnMessageId(message) === messageId);
   if (matches.length === 0) {
     return undefined;
   }
-  if (matches.length !== 1 || matches[0]?.type !== "user") {
+  if (matches.length !== 1) {
     throw ambiguousCorrelation("the sent message ID was not a unique user turn");
   }
-  return matches[0].sessionIndex;
+  return matches.at(0)?.sessionIndex;
+}
+
+function isUserTurn(message: ConductorTranscriptMessage): boolean {
+  return message.type === "user" || message.type === "userMessage";
+}
+
+function userTurnMessageId(message: ConductorTranscriptMessage): string | undefined {
+  if (message.type === "user") {
+    return message.id;
+  }
+  if (message.type !== "userMessage" || !isRecord(message.content)) {
+    return undefined;
+  }
+  const nestedId = message.content.id;
+  return typeof nestedId === "string" && nestedId.length > 0 ? nestedId : undefined;
 }
 
 function ambiguousCorrelation(debugMessage: string): CliError {

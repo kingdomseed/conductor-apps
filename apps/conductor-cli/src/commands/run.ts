@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { Command } from "@commander-js/extra-typings";
 import type { CreateWorkspaceInput } from "../cloud.ts";
 import { timeoutError, withRecoveryDetails } from "../errors.ts";
@@ -7,6 +6,7 @@ import {
   readEnvironmentFile,
   readExclusiveText,
   redactRequest,
+  resolveMessageId,
 } from "../input.ts";
 import { renderFields } from "../output.ts";
 import { transcriptBaseline, waitForFinalAnswer, waitForWorkspace } from "../polling.ts";
@@ -58,7 +58,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
           ...(options.channel === undefined ? {} : { channel: options.channel }),
           env,
         });
-        const messageId = options.messageId ?? randomUUID();
+        const messageId = resolveMessageId(options.messageId, options.dryRun === true);
         const client = runtime.client();
         if (options.dryRun === true) {
           return workflowDryRun(

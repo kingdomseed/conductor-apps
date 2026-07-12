@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { CliError, usageError } from "./errors.ts";
 import { isRecord } from "./output.ts";
@@ -6,6 +6,14 @@ import type { CliIo, UnknownRecord } from "./types.ts";
 
 const DURATION_PATTERN = /^(\d+)(ms|s|m|h)?$/;
 const DURATION_FACTORS = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000 };
+const DRY_RUN_MESSAGE_ID = "00000000-0000-4000-8000-000000000000";
+
+export function resolveMessageId(
+  suppliedMessageId: string | undefined,
+  dryRun: boolean,
+): string {
+  return suppliedMessageId ?? (dryRun ? DRY_RUN_MESSAGE_ID : randomUUID());
+}
 
 export function parsePositiveInteger(value: string, label: string): number {
   const parsed = Number(value);

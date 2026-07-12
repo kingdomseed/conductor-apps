@@ -151,7 +151,64 @@ function renderFrameworkRequest(
     );
     return true;
   }
+  const implicitHelpTarget = commandGroupFromExactInvocation(program, argv);
+  if (implicitHelpTarget !== undefined) {
+    const help = registeredHelp(implicitHelpTarget.command, implicitHelpTarget.path);
+    writeSuccess(
+      io,
+      {
+        command: implicitHelpTarget.path || "help",
+        data: {
+          help,
+          target: implicitHelpTarget.path || CLI_NAME,
+        },
+        human: help,
+      },
+      options.json,
+    );
+    return true;
+  }
   return false;
+}
+
+function commandGroupFromExactInvocation(
+  program: CommandUnknownOpts,
+  argv: readonly string[],
+): { command: CommandUnknownOpts; path: string } | undefined {
+  const commandNames = invocationCommandNames(argv);
+  if (commandNames === undefined) {
+    return undefined;
+  }
+  const target = exactCommandPath(program, commandNames);
+  return target !== undefined && target.command.commands.length > 0 ? target : undefined;
+}
+
+function invocationCommandNames(argv: readonly string[]): readonly string[] | undefined {
+  const names: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token === "--json" || token === "--debug") {
+      continue;
+    }
+    if (token === "--api-url" || token === "--request-timeout") {
+      if (argv[index + 1] === undefined) {
+        return undefined;
+      }
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("--api-url=") || token.startsWith("--request-timeout=")) {
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return undefined;
+    }
+    names.push(token);
+  }
+  return names;
 }
 
 function exactCommandPath(

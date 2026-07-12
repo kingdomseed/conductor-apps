@@ -134,6 +134,36 @@ async function verifyVersionAndHelp(
   if (first.stdout !== second.stdout || first.stderr !== second.stderr) {
     throw new Error("Root help is not deterministic.");
   }
+  for (const path of [
+    [],
+    ["projects"],
+    ["workspaces"],
+    ["sessions"],
+    ["messages"],
+    ["transcripts"],
+  ]) {
+    const label = path.length === 0 ? "root" : path.join(" ");
+    const human = await invoke(binary, path, env);
+    const repeatedHuman = await invoke(binary, path, env);
+    expectSuccess(human, `implicit help ${label}`, true);
+    expectSuccess(repeatedHuman, `repeat implicit help ${label}`, true);
+    if (!human.stdout.includes("Commands:") || human.stdout.includes("outputHelp")) {
+      throw new Error(`Implicit help for ${label} is not actionable.`);
+    }
+    if (human.stdout !== repeatedHuman.stdout || human.stderr !== repeatedHuman.stderr) {
+      throw new Error(`Implicit help for ${label} is not deterministic.`);
+    }
+    const json = await invoke(binary, ["--json", ...path], env);
+    const repeatedJson = await invoke(binary, ["--json", ...path], env);
+    expectSuccess(json, `JSON implicit help ${label}`);
+    expectSuccess(repeatedJson, `repeat JSON implicit help ${label}`);
+    if (json.stdout.includes("outputHelp")) {
+      throw new Error(`JSON implicit help for ${label} exposed Commander internals.`);
+    }
+    if (json.stdout !== repeatedJson.stdout || json.stderr !== repeatedJson.stderr) {
+      throw new Error(`JSON implicit help for ${label} is not deterministic.`);
+    }
+  }
   for (const contract of commandContracts) {
     const result = await invoke(binary, [...contract.path.split(" "), "--help"], env);
     await expectSuccess(result, `help ${contract.path}`, true);
@@ -183,6 +213,11 @@ async function verifyDryRuns(
     );
     const result = await invoke(binary, ["--json", ...args], env);
     await expectSuccess(result, `dry-run ${args.slice(0, 2).join(" ")}`);
+    const repeat = await invoke(binary, ["--json", ...args], env);
+    await expectSuccess(repeat, `repeat dry-run ${args.slice(0, 2).join(" ")}`);
+    if (repeat.stdout !== result.stdout || repeat.stderr !== result.stderr) {
+      throw new Error("Dry-run output changed across identical invocations.");
+    }
     if (
       result.stdout.includes("secret-prompt") ||
       result.stdout.includes("super-secret-value") ||

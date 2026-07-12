@@ -156,7 +156,9 @@ async function route(request: Request, state: MutableState): Promise<Response> {
     if (request.method === "GET" && suffix === "/messages") {
       const after = url.searchParams.get("after");
       const index = after
-        ? state.messages.findIndex((candidate) => candidate.id === after)
+        ? state.messages.findIndex(
+            (candidate) => transcriptMessageId(candidate) === after,
+          )
         : -1;
       return json(page(state.messages.slice(index + 1)));
     }
@@ -165,10 +167,14 @@ async function route(request: Request, state: MutableState): Promise<Response> {
       const messageId = stringField(body, "messageId") ?? "message_created";
       const nextIndex = state.messages.length;
       state.messages.push(
-        message(messageId, sessionId, nextIndex, "user", stringField(body, "message")),
+        message(`event_${nextIndex}`, sessionId, nextIndex, "userMessage", {
+          id: messageId,
+          text: stringField(body, "message"),
+        }),
       );
       state.messages.push(
         message(`answer_${nextIndex}`, sessionId, nextIndex + 1, "agent", {
+          userMessageId: messageId,
           rawPayload: {
             event: {
               item: {
@@ -187,7 +193,9 @@ async function route(request: Request, state: MutableState): Promise<Response> {
   const messageMatch = url.pathname.match(/^\/v0\/messages\/([^/]+)$/);
   if (request.method === "GET" && messageMatch) {
     const messageId = messageMatch[1] ?? "message_0";
-    const found = state.messages.find((candidate) => candidate.id === messageId);
+    const found = state.messages.find(
+      (candidate) => transcriptMessageId(candidate) === messageId,
+    );
     return found ? json(found) : apiError(404, "NOT_FOUND", "Message not found.");
   }
   if (request.method === "POST" && url.pathname === "/v0/sql") {
@@ -207,6 +215,17 @@ async function route(request: Request, state: MutableState): Promise<Response> {
     });
   }
   return apiError(404, "NOT_FOUND", "Route not found.");
+}
+
+function transcriptMessageId(message: Record<string, unknown>): string | undefined {
+  if (message.type === "userMessage" && isRecord(message.content)) {
+    return stringField(message.content, "id");
+  }
+  return stringField(message, "id");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isBoundedTranscriptQuery(query: string): boolean {

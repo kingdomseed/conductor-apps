@@ -44,6 +44,42 @@ const httpErrorCases: [number, number, string][] = [
 const transportErrorKinds: ("network" | "timeout")[] = ["network", "timeout"];
 
 describe("framework and help contract", () => {
+  test.each([
+    { argv: [], target: "conductor-cloud" },
+    { argv: ["projects"], target: "projects" },
+    { argv: ["workspaces"], target: "workspaces" },
+    { argv: ["sessions"], target: "sessions" },
+    { argv: ["messages"], target: "messages" },
+    { argv: ["transcripts"], target: "transcripts" },
+  ])("renders layered implicit help for $target", async ({ argv, target }) => {
+    const human = await runForTest(argv);
+    expect(human.exitCode).toBe(0);
+    expect(human.stderr).toBe("");
+    expect(human.stdout).toContain(
+      `Usage: conductor-cloud${target === "conductor-cloud" ? "" : ` ${target}`}`,
+    );
+    expect(human.stdout).toContain("Commands:");
+    expect(human.stdout).not.toContain("outputHelp");
+
+    const json = await runForTest(["--json", ...argv]);
+    expect(json.exitCode).toBe(0);
+    expect(json.stderr).toBe("");
+    expect(parseEnvelope(json.stdout)).toMatchObject({
+      data: { target },
+      ok: true,
+    });
+    expect(json.stdout).not.toContain("outputHelp");
+  });
+
+  test("does not turn an unknown command into implicit root help", async () => {
+    const run = await runForTest(["--json", "unknown-command"]);
+    expect(run.exitCode).toBe(2);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: { kind: "usage" },
+      ok: false,
+    });
+  });
+
   test("source executable disables Bun dotenv and bunfig autoload", async () => {
     const source = await Bun.file(join(import.meta.dir, "../src/bin.ts")).text();
     expect(source.split("\n")[0]).toBe(
@@ -248,6 +284,51 @@ describe("pagination and mutation safeguards", () => {
     expect(run.stdout).not.toContain("do not reveal me");
     expect(run.stdout).toContain("sha256");
     expect(run.stdout).not.toContain("message_test");
+  });
+
+  test("renders omitted and explicit dry-run message IDs deterministically", async () => {
+    for (const arguments_ of [
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_test",
+        "--text",
+        "do not reveal me",
+        "--dry-run",
+      ],
+      [
+        "--json",
+        "run",
+        "--project",
+        "project_test",
+        "--text",
+        "do not reveal me",
+        "--dry-run",
+      ],
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_test",
+        "--message-id",
+        "caller-sensitive-id",
+        "--text",
+        "do not reveal me",
+        "--dry-run",
+      ],
+    ]) {
+      const first = await runForTest(arguments_);
+      const second = await runForTest(arguments_);
+      expect(first.exitCode).toBe(0);
+      expect(second.exitCode).toBe(0);
+      expect(second.stdout).toBe(first.stdout);
+      expect(first.stdout).not.toContain("do not reveal me");
+      expect(first.stdout).not.toContain("caller-sensitive-id");
+      expect(first.stdout).toContain("sha256");
+    }
   });
 
   test("maps invalid dry-run fields to usage without leaking the value", async () => {

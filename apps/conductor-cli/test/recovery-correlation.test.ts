@@ -250,6 +250,114 @@ describe("correlated send-and-wait", () => {
       ok: false,
     });
   });
+
+  test("drains later transcript pages before accepting a final answer", async () => {
+    const requests: Array<{ after?: string; offset?: number }> = [];
+    const client = fakeCloudClient({
+      messagesList: async (input) => {
+        requests.push({
+          ...(input.after === undefined ? {} : { after: input.after }),
+          ...(input.offset === undefined ? {} : { offset: input.offset }),
+        });
+        if (requests.length === 1) {
+          return page([]);
+        }
+        if (requests.length === 2) {
+          return page(
+            [
+              transcriptMessage("message_ours", 1, "user", { text: "ours" }),
+              transcriptMessage("answer_first", 2, "agent", finalContent),
+            ],
+            0,
+            true,
+          );
+        }
+        return page([
+          transcriptMessage("unknown_later", 3, "agent", {
+            unexpectedShape: true,
+          }),
+        ]);
+      },
+    });
+
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "redacted task",
+        "--wait",
+      ],
+      { client },
+    );
+
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: { code: "schema_drift", kind: "api" },
+      ok: false,
+    });
+    expect(requests).toEqual([{ offset: 0 }, {}, { after: "answer_first" }]);
+  });
+
+  test("accepts a final answer after all transcript pages are inspected", async () => {
+    const requests: Array<{ after?: string; offset?: number }> = [];
+    const client = fakeCloudClient({
+      messagesList: async (input) => {
+        requests.push({
+          ...(input.after === undefined ? {} : { after: input.after }),
+          ...(input.offset === undefined ? {} : { offset: input.offset }),
+        });
+        if (requests.length === 1) {
+          return page([]);
+        }
+        if (requests.length === 2) {
+          return page(
+            [
+              transcriptMessage("message_ours", 1, "user", { text: "ours" }),
+              transcriptMessage("answer_first", 2, "agent", finalContent),
+            ],
+            0,
+            true,
+          );
+        }
+        return page([
+          transcriptMessage("turn_completed", 3, "agent", {
+            rawPayload: {
+              event: { type: "turn.completed", usage: { output_tokens: 12 } },
+            },
+          }),
+        ]);
+      },
+    });
+
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "redacted task",
+        "--wait",
+      ],
+      { client },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      data: { finalAnswer: { sessionIndex: 2, text: "Finished safely." } },
+      ok: true,
+    });
+    expect(requests).toEqual([{ offset: 0 }, {}, { after: "answer_first" }]);
+  });
 });
 
 describe("post-mutation recovery details", () => {

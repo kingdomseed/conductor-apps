@@ -5,7 +5,11 @@ import {
   highestSessionIndex,
 } from "@conductor-apps/conductor-client";
 import type { CloudClient } from "./cloud.ts";
-import { DEFAULT_POLL_INTERVAL_MS, DEFAULT_WAIT_TIMEOUT_MS } from "./constants.ts";
+import {
+  DEFAULT_POLL_INTERVAL_MS,
+  DEFAULT_WAIT_TIMEOUT_MS,
+  MAX_ALL_ITEMS,
+} from "./constants.ts";
 import { CliError, interruptedError, timeoutError } from "./errors.ts";
 import { isRecord } from "./output.ts";
 import { listWithAll, parsePage } from "./pagination.ts";
@@ -90,18 +94,14 @@ export async function waitForFinalAnswer(
   let after = baseline.after;
   const messages: unknown[] = [];
   return pollUntil(io, options, async (remainingMs) => {
-    const response = await pollClient(client, options, remainingMs()).messages.list({
+    after = await drainTranscriptPages({
+      client,
       sessionId,
-      limit: 100,
-      ...(after === undefined ? {} : { after }),
+      after,
+      messages,
+      options,
+      remainingMs,
     });
-    const page = parsePage(response);
-    messages.push(...page.data);
-    const last = page.data.at(-1);
-    const lastId = fieldString(last, "id");
-    if (lastId !== undefined) {
-      after = lastId;
-    }
     const parsedMessages = parseTranscriptMessages(messages);
     const sentIndex = correlatedMessageIndex(parsedMessages, messageId);
     if (sentIndex === undefined) {
@@ -157,6 +157,70 @@ export async function waitForFinalAnswer(
       throw remoteTerminalError("Session", "error", session);
     }
     return { done: false };
+  });
+}
+
+async function drainTranscriptPages(input: {
+  client: CloudClient;
+  sessionId: string;
+  after: string | undefined;
+  messages: unknown[];
+  options: PollOptions;
+  remainingMs: () => number;
+}): Promise<string | undefined> {
+  let cursor = input.after;
+  while (input.messages.length < MAX_ALL_ITEMS) {
+    const remainingCapacity = MAX_ALL_ITEMS - input.messages.length;
+    const limit = Math.min(100, remainingCapacity);
+    const response = await pollClient(
+      input.client,
+      input.options,
+      input.remainingMs(),
+    ).messages.list({
+      sessionId: input.sessionId,
+      limit,
+      ...(cursor === undefined ? {} : { after: cursor }),
+    });
+    const page = parsePage(response);
+    if (page.data.length > remainingCapacity) {
+      throw transcriptPaginationLimitExceeded();
+    }
+    input.messages.push(...page.data);
+    const lastId = fieldString(page.data.at(-1), "id");
+    if (lastId !== undefined) {
+      cursor = lastId;
+    }
+    if (!page.hasMore) {
+      return cursor;
+    }
+    if (page.data.length === 0 || lastId === undefined) {
+      throw invalidTranscriptPage(
+        page.data.length === 0
+          ? "received an empty page with hasMore=true"
+          : "the last item on a non-terminal page had no message ID",
+      );
+    }
+  }
+  throw transcriptPaginationLimitExceeded();
+}
+
+function transcriptPaginationLimitExceeded(): CliError {
+  return new CliError(
+    `Transcript polling exceeded the safety bound of ${MAX_ALL_ITEMS} items.`,
+    {
+      kind: "api",
+      code: "pagination_limit_exceeded",
+      exitCode: 5,
+    },
+  );
+}
+
+function invalidTranscriptPage(debugMessage: string): CliError {
+  return new CliError("The Conductor API returned an invalid pagination response.", {
+    kind: "api",
+    code: "schema_drift",
+    exitCode: 5,
+    debugMessage,
   });
 }
 

@@ -1,14 +1,35 @@
 import { createHash } from "node:crypto";
 import { CliError, interruptedError } from "./errors.ts";
 import { isRecord } from "./output.ts";
-import { compareOperationCoverage } from "./registry.ts";
+import {
+  type ApiOperationShape,
+  compareOperationCoverage,
+  type OperationContractMismatch,
+} from "./registry.ts";
+
+const HTTP_METHODS = new Set([
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+  "TRACE",
+]);
 
 export type OpenApiSummary = {
   title: string;
   version: string;
   sha256: string;
   operationIds: string[];
-  coverage: { missing: string[]; extra: string[]; duplicates: string[] };
+  operations: ApiOperationShape[];
+  coverage: {
+    missing: string[];
+    extra: string[];
+    duplicates: string[];
+    mismatches: OperationContractMismatch[];
+  };
 };
 
 export async function fetchOpenApi(
@@ -59,35 +80,48 @@ export async function fetchOpenApi(
       cause: error,
     });
   }
-  const operationIds = extractOperationIds(parsed);
+  const operations = extractOperations(parsed);
   return {
     raw,
     summary: {
       title: nestedString(parsed, "info", "title") ?? "Unknown",
       version: nestedString(parsed, "info", "version") ?? "Unknown",
       sha256: createHash("sha256").update(raw).digest("hex"),
-      operationIds,
-      coverage: compareOperationCoverage(operationIds),
+      operationIds: operations.map((operation) => operation.operationId),
+      operations,
+      coverage: compareOperationCoverage(operations),
     },
   };
 }
 
-function extractOperationIds(document: unknown): string[] {
+function extractOperations(document: unknown): ApiOperationShape[] {
   if (!isRecord(document) || !isRecord(document.paths)) {
     throw invalidOpenApi("missing paths object");
   }
-  const ids: string[] = [];
-  for (const pathItem of Object.values(document.paths)) {
+  const operations: ApiOperationShape[] = [];
+  for (const [path, pathItem] of Object.entries(document.paths)) {
     if (!isRecord(pathItem)) {
       continue;
     }
-    for (const operation of Object.values(pathItem)) {
-      if (isRecord(operation) && typeof operation.operationId === "string") {
-        ids.push(operation.operationId);
+    for (const [methodName, operation] of Object.entries(pathItem)) {
+      const method = methodName.toUpperCase();
+      if (
+        HTTP_METHODS.has(method) &&
+        isRecord(operation) &&
+        typeof operation.operationId === "string"
+      ) {
+        operations.push({ operationId: operation.operationId, method, path });
       }
     }
   }
-  return ids.sort();
+  return operations.sort((left, right) => {
+    const byId = left.operationId.localeCompare(right.operationId);
+    if (byId !== 0) {
+      return byId;
+    }
+    const byPath = left.path.localeCompare(right.path);
+    return byPath === 0 ? left.method.localeCompare(right.method) : byPath;
+  });
 }
 
 function nestedString(value: unknown, parent: string, child: string): string | undefined {

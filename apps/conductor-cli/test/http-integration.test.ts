@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { conductorOperations } from "@conductor-apps/conductor-client";
 import { parseEnvelope, runForTest } from "./test-utils.ts";
 
 let server: ReturnType<typeof Bun.serve> | undefined;
@@ -9,6 +10,75 @@ afterEach(() => {
 });
 
 describe("real remote-client adapter against a fake HTTP server", () => {
+  test("doctor accepts an exact live OpenAPI operation contract", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        new URL(request.url).pathname === "/me"
+          ? Response.json({ userId: "user_test", authMethod: "api-key" })
+          : Response.json(openApiDocument()),
+    });
+
+    const run = await runForTest(["--json", "doctor"], {
+      remote: true,
+      env: remoteEnvironment(server.port),
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: true,
+      data: {
+        healthy: true,
+        checks: {
+          openapi: {
+            coverage: { duplicates: [], extra: [], missing: [], mismatches: [] },
+          },
+        },
+      },
+    });
+  });
+
+  test("doctor rejects method and path drift with unchanged operation IDs", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        new URL(request.url).pathname === "/me"
+          ? Response.json({ userId: "user_test", authMethod: "api-key" })
+          : Response.json(
+              openApiDocument({
+                operationId: "projects.list",
+                method: "POST",
+                path: "/v0/renamed-projects",
+              }),
+            ),
+    });
+
+    const run = await runForTest(["--json", "doctor"], {
+      remote: true,
+      env: remoteEnvironment(server.port),
+    });
+
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: {
+        code: "openapi_coverage_mismatch",
+        details: {
+          duplicates: [],
+          extra: [],
+          missing: [],
+          mismatches: [
+            {
+              operationId: "projects.list",
+              expected: "GET /v0/projects",
+              actual: "POST /v0/renamed-projects",
+            },
+          ],
+        },
+      },
+    });
+  });
+
   test("forwards env-only credentials and preserves unknown success fields", async () => {
     let requestHeaders: Headers | undefined;
     server = Bun.serve({
@@ -270,5 +340,28 @@ function remoteEnvironment(port: number | undefined): Record<string, string> {
     CONDUCTOR_API_KEY: "http_test_key",
     CONDUCTOR_API_URL: `http://127.0.0.1:${port}`,
     CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+  };
+}
+
+function openApiDocument(replacement?: {
+  operationId: string;
+  method: string;
+  path: string;
+}): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const operation of Object.values(conductorOperations)) {
+    const operationShape =
+      replacement?.operationId === operation.operationId ? replacement : operation;
+    const path = "path" in operationShape ? operationShape.path : operation.pathTemplate;
+    const pathItem = paths[path] ?? {};
+    pathItem[operationShape.method.toLowerCase()] = {
+      operationId: operation.operationId,
+    };
+    paths[path] = pathItem;
+  }
+  return {
+    openapi: "3.1.0",
+    info: { title: "Fake Conductor Cloud", version: "0.0.0-test" },
+    paths,
   };
 }

@@ -51,7 +51,8 @@ function registerDoctor(program: Command, runtime: CliRuntime): void {
         if (
           coverage.missing.length > 0 ||
           coverage.extra.length > 0 ||
-          coverage.duplicates.length > 0
+          coverage.duplicates.length > 0 ||
+          coverage.mismatches.length > 0
         ) {
           throw new CliError("The CLI operation registry does not match the live API.", {
             kind: "api",

@@ -1,5 +1,8 @@
 import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
-import type { ConductorOperationId } from "@conductor-apps/conductor-client";
+import {
+  type ConductorOperationId,
+  conductorOperations,
+} from "@conductor-apps/conductor-client";
 
 export type CommandEffect = "read" | "write" | "destructive" | "workflow";
 
@@ -470,20 +473,58 @@ export function referencedOperationIds(): string[] {
   ].sort();
 }
 
-export function compareOperationCoverage(liveOperationIds: readonly string[]): {
+export type ApiOperationShape = {
+  operationId: string;
+  method: string;
+  path: string;
+};
+
+export type OperationContractMismatch = {
+  operationId: string;
+  expected: string;
+  actual: string;
+};
+
+export function compareOperationCoverage(liveOperations: readonly ApiOperationShape[]): {
   missing: string[];
   extra: string[];
   duplicates: string[];
+  mismatches: OperationContractMismatch[];
 } {
   const registered = apiOperationIds();
-  const live = new Set(liveOperationIds);
+  const liveIds = liveOperations.map((operation) => operation.operationId);
+  const live = new Set(liveIds);
   const registeredSet = new Set(registered);
+  const duplicateIds = [registered, liveIds].flatMap((ids) =>
+    ids.filter((id, index) => ids.indexOf(id) !== index),
+  );
+  const canonicalById: ReadonlyMap<
+    string,
+    (typeof conductorOperations)[ConductorOperationId]
+  > = new Map(
+    Object.values(conductorOperations).map((operation) => [
+      operation.operationId,
+      operation,
+    ]),
+  );
+  const mismatches = liveOperations.flatMap((operation) => {
+    const expectedOperation = canonicalById.get(operation.operationId);
+    if (expectedOperation === undefined) {
+      return [];
+    }
+    const expected = `${expectedOperation.method} ${expectedOperation.pathTemplate}`;
+    const actual = `${operation.method} ${operation.path}`;
+    return expected === actual
+      ? []
+      : [{ operationId: operation.operationId, expected, actual }];
+  });
   return {
     missing: [...live].filter((id) => !registeredSet.has(id)).sort(),
     extra: [...registeredSet].filter((id) => !live.has(id)).sort(),
-    duplicates: [...registeredSet]
-      .filter((id) => registered.filter((candidate) => candidate === id).length > 1)
-      .sort(),
+    duplicates: [...new Set(duplicateIds)].sort(),
+    mismatches: mismatches.sort((left, right) =>
+      left.operationId.localeCompare(right.operationId),
+    ),
   };
 }
 

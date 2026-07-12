@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { conductorOperationIds } from "@conductor-apps/conductor-client";
+import {
+  conductorOperationIds,
+  conductorOperations,
+} from "@conductor-apps/conductor-client";
 import {
   apiOperationIds,
   commandContracts,
@@ -34,17 +37,55 @@ describe("command registry", () => {
     expect(apiOperationIds().sort()).toEqual([...conductorOperationIds].sort());
     expect(new Set(apiOperationIds()).size).toBe(conductorOperationIds.length);
     expect(referencedOperationIds()).toEqual([...conductorOperationIds].sort());
-    expect(compareOperationCoverage(conductorOperationIds)).toEqual({
+    expect(compareOperationCoverage(canonicalOperations())).toEqual({
       duplicates: [],
       extra: [],
       missing: [],
+      mismatches: [],
     });
   });
 
   test("reports missing, extra, and duplicate operations", () => {
-    const coverage = compareOperationCoverage(["projects.list", "future.operation"]);
+    const coverage = compareOperationCoverage([
+      canonicalOperation("projects.list"),
+      { operationId: "future.operation", method: "GET", path: "/v0/future" },
+    ]);
     expect(coverage.missing).toEqual(["future.operation"]);
     expect(coverage.extra).toContain("me.get");
     expect(coverage.duplicates).toEqual([]);
   });
+
+  test("reports method and path drift even when operation IDs match", () => {
+    const operations = canonicalOperations().map((operation) =>
+      operation.operationId === "projects.list"
+        ? { ...operation, method: "POST", path: "/v0/renamed-projects" }
+        : operation,
+    );
+
+    expect(compareOperationCoverage(operations)).toEqual({
+      duplicates: [],
+      extra: [],
+      missing: [],
+      mismatches: [
+        {
+          operationId: "projects.list",
+          expected: "GET /v0/projects",
+          actual: "POST /v0/renamed-projects",
+        },
+      ],
+    });
+  });
 });
+
+function canonicalOperations() {
+  return conductorOperationIds.map(canonicalOperation);
+}
+
+function canonicalOperation(operationId: (typeof conductorOperationIds)[number]) {
+  const operation = conductorOperations[operationId];
+  return {
+    operationId,
+    method: operation.method,
+    path: operation.pathTemplate,
+  };
+}

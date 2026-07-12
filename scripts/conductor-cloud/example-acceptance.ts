@@ -2,6 +2,26 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commandContracts } from "../../apps/conductor-cli/src/registry.ts";
 
+type FollowChild = {
+  readonly stdout: ReadableStream<Uint8Array>;
+  readonly exited: Promise<number>;
+  kill(signal?: number | NodeJS.Signals): void;
+};
+
+export type FollowCaptureTimeouts = {
+  readonly readyReadMs: number;
+  readonly drainReadMs: number;
+  readonly drainTotalMs: number;
+  readonly exitMs: number;
+};
+
+const DEFAULT_FOLLOW_TIMEOUTS: FollowCaptureTimeouts = {
+  readyReadMs: 5_000,
+  drainReadMs: 500,
+  drainTotalMs: 2_000,
+  exitMs: 1_000,
+};
+
 export async function verifyDocumentedExamples(
   binary: string,
   env: Readonly<Record<string, string | undefined>>,
@@ -42,41 +62,71 @@ export async function verifyDocumentedExamples(
   }
 }
 
-async function captureReadyFollowStream(
-  child: {
-    readonly stdout: ReadableStream<Uint8Array>;
-    readonly exited: Promise<number>;
-    kill(signal?: number | NodeJS.Signals): void;
-  },
+export async function captureReadyFollowStream(
+  child: FollowChild,
   context: string,
+  timeouts: FollowCaptureTimeouts = DEFAULT_FOLLOW_TIMEOUTS,
 ): Promise<string> {
   const reader = child.stdout.getReader();
   const decoder = new TextDecoder();
   let output = "";
+  let readTimedOut = false;
   try {
     while (completeLines(output).length === 0) {
-      const chunk = await readWithTimeout(reader, context);
-      if (chunk.done) {
+      const chunk = await readWithTimeout(reader, timeouts.readyReadMs);
+      if (chunk.kind === "timeout") {
+        readTimedOut = true;
+        throw new Error(`Documented follow example for ${context} produced no output.`);
+      }
+      if (chunk.result.done) {
         throw new Error(`Documented follow example for ${context} exited before output.`);
       }
-      output += decoder.decode(chunk.value, { stream: true });
+      output += decoder.decode(chunk.result.value, { stream: true });
     }
     validateFollowLines(completeLines(output), context);
     child.kill("SIGINT");
+    const drainDeadline = performance.now() + timeouts.drainTotalMs;
     while (true) {
-      const chunk = await reader.read();
-      if (chunk.done) {
+      const remainingMs = drainDeadline - performance.now();
+      if (remainingMs <= 0) {
+        throw new Error(
+          `Documented follow example for ${context} did not close stdout after SIGINT.`,
+        );
+      }
+      const chunk = await readWithTimeout(
+        reader,
+        Math.min(timeouts.drainReadMs, remainingMs),
+      );
+      if (chunk.kind === "timeout") {
+        readTimedOut = true;
+        throw new Error(
+          `Documented follow example for ${context} did not close stdout after SIGINT.`,
+        );
+      }
+      if (chunk.result.done) {
         break;
       }
-      output += decoder.decode(chunk.value, { stream: true });
+      output += decoder.decode(chunk.result.value, { stream: true });
     }
     output += decoder.decode();
+    if (!(await settlesWithin(child.exited, timeouts.exitMs))) {
+      throw new Error(
+        `Documented follow example for ${context} did not exit after SIGINT.`,
+      );
+    }
   } catch (error) {
-    child.kill("SIGINT");
-    await child.exited;
+    child.kill("SIGKILL");
+    if (!(await settlesWithin(child.exited, timeouts.exitMs))) {
+      throw new Error(
+        `Documented follow example for ${context} did not exit after SIGKILL.`,
+        { cause: error },
+      );
+    }
     throw error;
   } finally {
-    reader.releaseLock();
+    if (!readTimedOut) {
+      reader.releaseLock();
+    }
   }
   if (!output.endsWith("\n")) {
     throw new Error(`Documented follow example for ${context} emitted partial NDJSON.`);
@@ -87,22 +137,44 @@ async function captureReadyFollowStream(
 
 function readWithTimeout(
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  context: string,
-): Promise<Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>>> {
+  timeoutMs: number,
+): Promise<
+  | {
+      readonly kind: "read";
+      readonly result: Awaited<
+        ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>
+      >;
+    }
+  | { readonly kind: "timeout" }
+> {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      reject(new Error(`Documented follow example for ${context} produced no output.`));
-    }, 5_000);
+    const timeout = setTimeout(
+      () => {
+        resolve({ kind: "timeout" });
+      },
+      Math.max(0, timeoutMs),
+    );
     reader.read().then(
       (result) => {
         clearTimeout(timeout);
-        resolve(result);
+        resolve({ kind: "read", result });
       },
       (error: unknown) => {
         clearTimeout(timeout);
         reject(error);
       },
     );
+  });
+}
+
+function settlesWithin(promise: Promise<unknown>, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => resolve(false), Math.max(0, timeoutMs));
+    const settle = (): void => {
+      clearTimeout(timeout);
+      resolve(true);
+    };
+    promise.then(settle, settle);
   });
 }
 

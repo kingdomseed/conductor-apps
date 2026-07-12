@@ -272,7 +272,6 @@ export const conductorAgentContentEnvelopeSchema = z
   })
   .passthrough();
 
-/** Final-answer agent message content proven live on 2026-07-10. */
 export const conductorFinalAnswerContentSchema = z
   .object({
     rawPayload: z

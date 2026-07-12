@@ -7,9 +7,6 @@ and other applications.
 It does not connect to the local Conductor app, invoke a locally installed Conductor CLI,
 or fall back to local state.
 
-Version 0.1 is release-ready but not published. The commands below use this repository's
-source or locally built release candidates.
-
 ## Requirements
 
 - Bun 1.3 or newer for source and npm-tarball use
@@ -130,7 +127,7 @@ conductor-cloud workspaces archive workspace_123 --yes
 Use `--json` to receive one deterministic envelope on stdout:
 
 ```json
-{"data":{"id":"project_123"},"meta":{"command":"projects get"},"ok":true}
+{"data":{"gitRemote":"https://github.com/acme/repo.git","id":"project_123","name":"Example"},"meta":{"command":"projects get"},"ok":true}
 ```
 
 JSON failures also go to stdout and return a nonzero exit code. Redacted diagnostics use

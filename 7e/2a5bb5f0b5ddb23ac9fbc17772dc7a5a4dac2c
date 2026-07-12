@@ -1,0 +1,52 @@
+scripts/conductor-cloud/openapi-coverage.ts
+  s_10227804c48f8c::t_adf06046fbf7b2 98-123
+  s_10227804c48f8c::t_3d8d9dc33f79f2 3-8,14-18,26,28-34,37,96-97,124-127
+apps/conductor-cli/test/registry.test.ts
+  s_10227804c48f8c::t_0c70e4d15d56eb 4,10,53,69
+  s_10227804c48f8c::t_8c56bdb5d745ef 3,63
+  s_10227804c48f8c::t_88ddb0497ad6d0 42-49
+packages/conductor-client/test/openapi.test.ts
+  s_10227804c48f8c::t_e68fc12f0a9591 3,47-51,53-55
+  s_10227804c48f8c::t_3c644e7dc20f66 1-2,4-14,19-26,28,32-46,52,56-71
+  s_10227804c48f8c::t_6b84209f008e28 15-18,27,29-31
+apps/conductor-cli/src/registry.ts
+  s_10227804c48f8c::t_11fedfd7c45556 3,477-487
+  s_10227804c48f8c::t_9bec13aced3ed1 465
+apps/conductor-cli/src/openapi.ts
+  s_10227804c48f8c::t_dd88e6300da383 5,7-11,75-83,92
+packages/conductor-client/src/openapi.ts
+  s_10227804c48f8c::t_96f2b0d81299d4 116-117
+  s_10227804c48f8c::t_88ddb0497ad6d0 118-119
+  s_10227804c48f8c::t_00d6830cc0ca79 63,169
+  s_10227804c48f8c::t_2a196ef1a5f257 11-20,24
+  s_10227804c48f8c::t_2e12497ef1cf4b 98,120,129,133-138
+  s_10227804c48f8c::t_14968d89f6d01b 1-10,21-23,25-35,37,39,42-62,64-97,99-115,121-128,130-132,139-168,170-175
+  s_10227804c48f8c::t_8c56bdb5d745ef 36,38,40-41
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_96053dc3a37d52 133-152,157-176
+  s_10227804c48f8c::t_88ddb0497ad6d0 153-156
+packages/conductor-client/src/index.ts
+  s_10227804c48f8c::t_88ddb0497ad6d0 15-22
+  s_10227804c48f8c::t_4bd8b3e5753156 14
+apps/conductor-cli/src/index.ts
+  s_10227804c48f8c::t_88ddb0497ad6d0 6
+  s_10227804c48f8c::t_8c56bdb5d745ef 3-5,7,9
+apps/conductor-cli/test/http-integration.test.ts
+  s_10227804c48f8c::t_eda39a2e0a67d0 82-109,376,387-390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "7e2a5bb5f0b5ddb23ac9fbc17772dc7a5a4dac2c",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

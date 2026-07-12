@@ -1,0 +1,26 @@
+apps/conductor-cli/src/input.ts
+  s_10227804c48f8c::t_7d087d59a22040 5,212
+apps/conductor-cli/src/redaction.ts
+  s_10227804c48f8c::t_7d087d59a22040 6-9
+apps/conductor-cli/test/input-output.test.ts
+  s_10227804c48f8c::t_7d087d59a22040 106-107,130-131,139-140
+apps/conductor-cli/src/output.ts
+  s_10227804c48f8c::t_7d087d59a22040 2,75-77,95-103
+  s_10227804c48f8c::t_c7cc1f690d98ac 104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "a184f68d1dfe3efc3509250cd781b633055b78e2",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

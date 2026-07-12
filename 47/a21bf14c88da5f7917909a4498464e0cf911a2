@@ -1,0 +1,79 @@
+apps/conductor-cli/src/commands/sessions.ts
+  s_10227804c48f8c::t_fd402590cf716c 185
+apps/linear-agent/src/runs/provision-target.ts
+  s_10227804c48f8c::t_cf024270b6c61f 19-23,28
+apps/conductor-cli/src/polling.ts
+  s_10227804c48f8c::t_fd402590cf716c 18,29,31-32,53,55-56,92,154-155,223-226,228,230-236,249-258
+  s_10227804c48f8c::t_aea29dac5bd59f 229,259-263
+  s_10227804c48f8c::t_edd21a0406c5b4 30,54,93,153,204-206
+  s_10227804c48f8c::t_71695d3d984db6 211-217,222,227
+  s_10227804c48f8c::t_49c93a9100ecfa 108-110
+  s_10227804c48f8c::t_0e0db04e3f8012 264
+apps/conductor-cli/test/pagination.test.ts
+  s_10227804c48f8c::t_bbd25312e8177a 3,19-23
+  s_10227804c48f8c::t_8a72bbb116ee15 1-2,4-18,24-37,39-47,56-57
+  s_10227804c48f8c::t_d6175d6e7d7e8a 38
+  s_10227804c48f8c::t_960cdb36a68bbc 48-55
+apps/conductor-cli/test/program.test.ts
+  s_10227804c48f8c::t_c5ccd6dfae10c6 620-645
+apps/conductor-cli/src/commands/messages.ts
+  s_10227804c48f8c::t_fd402590cf716c 141-146,204
+apps/conductor-cli/src/input.ts
+  s_10227804c48f8c::t_fd402590cf716c 62,72,82,95,97-99,104-121,123-133
+  s_10227804c48f8c::t_4608a8ea8a7344 5
+  s_10227804c48f8c::t_aea29dac5bd59f 122,134-137
+packages/conductor-client/src/transport.ts
+  s_10227804c48f8c::t_05bf8553abb143 145,152-153,330,332-333,341,343-350
+  s_10227804c48f8c::t_2d3cfefff8c7b2 322
+  s_10227804c48f8c::t_ad801e7b71140b 340
+  s_10227804c48f8c::t_71695d3d984db6 154,232-235,297,342
+  s_10227804c48f8c::t_a51bede5bb223f 155
+apps/conductor-cli/src/pagination.ts
+  s_10227804c48f8c::t_4608a8ea8a7344 1,39,44-46,56-60
+apps/conductor-cli/src/commands/run.ts
+  s_10227804c48f8c::t_fd402590cf716c 46-51,89,132
+apps/conductor-cli/src/commands/workspaces.ts
+  s_10227804c48f8c::t_fd402590cf716c 135,258
+apps/conductor-cli/src/redaction.ts
+  s_10227804c48f8c::t_4608a8ea8a7344 1-5
+apps/conductor-cli/test/input-output.test.ts
+  s_10227804c48f8c::t_8a72bbb116ee15 10-11,86-138
+  s_10227804c48f8c::t_16028a5cb41945 2
+  s_10227804c48f8c::t_e70f921d55af76 139
+packages/conductor-client/src/schemas.ts
+  s_10227804c48f8c::t_05bf8553abb143 59
+packages/conductor-client/test/client.test.ts
+  s_10227804c48f8c::t_ad801e7b71140b 344,350
+  s_10227804c48f8c::t_05bf8553abb143 335-343,345-349,351-372
+packages/conductor-client/test/transport.test.ts
+  s_10227804c48f8c::t_05bf8553abb143 6,160-211
+  s_10227804c48f8c::t_7dc90c4015a006 212
+apps/conductor-cli/src/output.ts
+  s_10227804c48f8c::t_4608a8ea8a7344 2,71-74,79,85-88
+apps/conductor-cli/src/runtime.ts
+  s_10227804c48f8c::t_fd402590cf716c 59-66
+apps/conductor-cli/test/test-utils.ts
+  s_10227804c48f8c::t_fd402590cf716c 273,289
+apps/linear-agent/test/unit/provision-target.test.ts
+  s_10227804c48f8c::t_cf024270b6c61f 19,132-146,148-167
+  s_10227804c48f8c::t_ad801e7b71140b 147
+  s_10227804c48f8c::t_572520a9b94815 168
+apps/conductor-cli/test/http-integration.test.ts
+  s_10227804c48f8c::t_c5ccd6dfae10c6 138-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "47a21bf14c88da5f7917909a4498464e0cf911a2",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

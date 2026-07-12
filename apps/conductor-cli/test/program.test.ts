@@ -617,10 +617,11 @@ describe("input and error boundaries", () => {
 });
 
 describe("polling, follow, and composite workflows", () => {
-  test("SIGINT-style cancellation aborts stdin reads for send and run", async () => {
+  test("SIGINT-style cancellation aborts every stdin command", async () => {
     const commands = [
       ["--json", "messages", "send", "--session", "session_test", "--stdin"],
       ["--json", "run", "--project", "project_test", "--stdin"],
+      ["--json", "transcripts", "query", "--stdin"],
     ] as const;
     for (const argv of commands) {
       const controller = new AbortController();

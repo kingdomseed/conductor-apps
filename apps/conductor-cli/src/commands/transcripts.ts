@@ -26,6 +26,7 @@ export function registerTranscriptCommands(program: Command, runtime: CliRuntime
           },
           runtime.io,
           "query",
+          runtime.signal,
         );
         const data = await runtime.client().transcripts.query({ query });
         return result("transcripts query", data, ["rowCount", "truncated", "rows"]);

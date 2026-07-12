@@ -1,0 +1,23 @@
+apps/linear-agent/test/unit/config.test.ts
+  s_10227804c48f8c::t_6fddd2b0c5009b 48-61
+apps/linear-agent/src/index.ts
+  s_10227804c48f8c::t_6fddd2b0c5009b 4,92-93
+apps/linear-agent/src/config.ts
+  s_10227804c48f8c::t_6fddd2b0c5009b 15-26,186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "28e9dc5a46c33d2f3f33e9b8b2fc7019efdf5f21",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

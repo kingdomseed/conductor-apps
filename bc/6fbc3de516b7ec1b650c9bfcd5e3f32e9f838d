@@ -106,6 +106,9 @@ packages/conductor-client/test/client.test.ts
   s_10227804c48f8c::t_6bfb89978995f1 7-8,115,197,304
   s_10227804c48f8c::t_344036f6275150 76,82-83,109,140,196,198,216,221,239,245,271,277,300,302-303,306,333-336,363,370-372,374-375
   s_10227804c48f8c::t_96f2776d96a3cc 12-13
+  s_10227804c48f8c::t_e4adaab9584a50 6,406-408,414,431
+  s_10227804c48f8c::t_521e4e2f7ccea9 394-399,423-428
+  s_10227804c48f8c::t_5bef0a8dd70c4b 379-380,405
 scripts/conductor-cloud/fake-acceptance.ts
   s_10227804c48f8c::t_e07b291a4afda0 10-16
   s_10227804c48f8c::t_ea2e90365664c4 93,95
@@ -134,12 +137,14 @@ apps/conductor-cli/test/registry.test.ts
 apps/linear-agent/test/unit/provision-target.test.ts
   s_10227804c48f8c::t_e2fa2e231bd678 118
   s_10227804c48f8c::t_db4cce1c9a7771 305
+  s_10227804c48f8c::t_74e5a33e41470c 268
 packages/conductor-client/src/schemas.ts
   s_10227804c48f8c::t_73eb2ca932408e 204-210
   s_10227804c48f8c::t_86230cc39d119d 3-29,37-43,45-125,143-151,160,162-172,174-181,183-198,202-203,211-212,216-229,233-235,237,239-247,250-269,271-273,276-294,297,301-302,304-306,311,313-314
   s_10227804c48f8c::t_96f2776d96a3cc 44,214-215,230,299-300,310,312
   s_10227804c48f8c::t_33f9a721e2ff22 200-201
   s_10227804c48f8c::t_486250e7902b5e 213,315
+  s_10227804c48f8c::t_1c323e8b75f475 199
 apps/conductor-cli/src/cloud.ts
   s_10227804c48f8c::t_0eec18195fc72a 6-13,27-35,37-44,46-54,56-64,66-73,78-80
   s_10227804c48f8c::t_7b3f4680d7261e 1-5,14-17,36,74-77
@@ -156,6 +161,7 @@ apps/conductor-cli/src/commands/workspaces.ts
 apps/linear-agent/src/runs/poller.ts
   s_10227804c48f8c::t_aca6518fdb9b87 155,157,223,225
   s_10227804c48f8c::t_c9561b6e939ccd 1-4,224
+  s_10227804c48f8c::t_ee6d634ae15bf1 156
 packages/conductor-client/test/operations.test.ts
   s_10227804c48f8c::t_3e4fbaccd517e7 1-64,66-98
   s_10227804c48f8c::t_20859f1070c2b8 65
@@ -305,6 +311,10 @@ apps/conductor-cli/src/errors.ts
   s_10227804c48f8c::t_cee6087ee78ecf 1-23,27-30
 bun.lock
   s_10227804c48f8c::t_40ef8c9b54aafa 8,13-24,60-61,112-115
+apps/linear-agent/src/runs/control-worker.ts
+  s_10227804c48f8c::t_cc668e50d7c8f7 5-6,176-178,208-210,252-254,298-300
+apps/linear-agent/src/runs/turn-dispatch.ts
+  s_10227804c48f8c::t_cc668e50d7c8f7 5,114,121-122,169-171
 ---
 {
   "schema_version": "authorship/3.0.0",

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { ConductorClient } from "@conductor-apps/conductor-client";
-import { loadConfig } from "./config.ts";
+import { isLoopbackHttpUrl, loadConfig } from "./config.ts";
 import {
   InstallationsRepository,
   OauthStatesRepository,
@@ -89,7 +89,8 @@ export async function startApp(
     ...(config.conductorApiBaseUrl !== undefined
       ? { baseUrl: config.conductorApiBaseUrl }
       : {}),
-    ...(config.conductorAllowInsecureHttpForTests
+    ...(config.conductorAllowInsecureHttpForTests &&
+    isLoopbackHttpUrl(config.conductorApiBaseUrl)
       ? { allowInsecureHttpForTests: true }
       : {}),
   });

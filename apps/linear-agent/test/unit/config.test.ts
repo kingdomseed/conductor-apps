@@ -45,6 +45,20 @@ describe("loadConfig", () => {
       }),
     );
     expect(enabled.conductorAllowInsecureHttpForTests).toBeTrue();
+    const remote = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "http://api.example.com",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(remote.conductorAllowInsecureHttpForTests).toBeFalse();
+    const hosted = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "https://api.conductor.build",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(hosted.conductorAllowInsecureHttpForTests).toBeFalse();
   });
 
   test("lists every missing required variable", () => {

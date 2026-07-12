@@ -1,0 +1,23 @@
+{
+  "_instructions": "Replace every occurrence of https://agent.example.com with your public HTTPS base URL before creating the Linear OAuth application. Keep distribution private and webhook resourceTypes limited to AgentSessionEvent.",
+  "$schema": "https://linear.app/.well-known/oauth-app-manifest.schema.json",
+  "schemaVersion": "1.0.0",
+  "distribution": "private",
+  "display": {
+    "description": "Delegates Linear Agent Sessions to Conductor cloud workspaces and posts the answer back."
+  },
+  "developer": {
+    "name": "Your Name or Company"
+  },
+  "oauth": {
+    "client_name": "Conductor Agent",
+    "client_uri": "https://agent.example.com",
+    "redirect_uris": ["https://agent.example.com/oauth/callback"],
+    "grant_types": ["authorization_code"]
+  },
+  "webhook": {
+    "enabled": true,
+    "url": "https://agent.example.com/webhook",
+    "resourceTypes": ["AgentSessionEvent"]
+  }
+}

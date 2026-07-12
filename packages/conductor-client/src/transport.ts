@@ -154,11 +154,15 @@ async function parseHttpError(
   request: ConductorPreparedRequest,
   response: Response,
   now: number,
+  callerSignal?: AbortSignal,
 ): Promise<ConductorApiError> {
   let candidate: unknown = null;
   try {
     candidate = await parseJson(response);
   } catch {
+    if (callerSignal?.aborted === true) {
+      throw callerSignal.reason;
+    }
     candidate = null;
   }
   const parsed = conductorStructuredErrorSchema.safeParse(candidate);
@@ -292,7 +296,12 @@ export class ConductorTransport {
       }
 
       if (!response.ok) {
-        const apiError = await parseHttpError(request, response, this.#now());
+        const apiError = await parseHttpError(
+          request,
+          response,
+          this.#now(),
+          this.#signal,
+        );
         if (
           mayAutomaticallyRetry(request) &&
           isRetryableStatus(response.status) &&
@@ -313,6 +322,9 @@ export class ConductorTransport {
       try {
         return await parseJson(response);
       } catch {
+        if (this.#signal?.aborted === true) {
+          throw this.#signal.reason;
+        }
         throw new ConductorSchemaError(request.operationId, [
           "(root): response body is not valid JSON",
         ]);

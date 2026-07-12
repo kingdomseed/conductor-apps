@@ -9,7 +9,7 @@ type JsonRecord = Record<string, unknown>;
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
-      proofs: { type: "string", required: true },
+      proofs: { type: "string" },
       verdict: { type: "string", required: true },
       review: { type: "string", multiple: true },
       coderabbit: { type: "string" },
@@ -18,7 +18,11 @@ async function main(): Promise<void> {
     },
     strict: true,
   });
-  const proofDirectory = resolve(values.proofs ?? "");
+  const proofs = values.proofs;
+  if (proofs === undefined || proofs.trim().length === 0) {
+    throw new Error("--proofs <path> is required.");
+  }
+  const proofDirectory = resolve(proofs);
   const verdict = values.verdict;
   if (verdict !== "ship" && verdict !== "hold") {
     throw new Error("--verdict must be ship or hold.");

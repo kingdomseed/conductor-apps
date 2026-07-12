@@ -21,7 +21,11 @@ import {
   recoveryWorkspaceId,
 } from "./live-acceptance.ts";
 import { validateReleasePolicy } from "./release-policy.ts";
-import { findForbiddenProofValues, isRedactedProofValue } from "./secret-scan.ts";
+import {
+  findForbiddenProofValues,
+  isPathInsideRoot,
+  isRedactedProofValue,
+} from "./secret-scan.ts";
 
 let stopFake: (() => void) | undefined;
 
@@ -70,6 +74,29 @@ describe("Conductor Cloud quality guards", () => {
         rawBody: { secret: true },
       }),
     ).toThrow("email, rawBody");
+  });
+
+  test("finalizer reports a missing --proofs argument before filesystem access", async () => {
+    const child = Bun.spawn(
+      [
+        "bun",
+        "run",
+        join(repoRoot, "scripts", "conductor-cloud", "finalize-proof.ts"),
+        "--verdict",
+        "hold",
+        "--blocking",
+        "missing-proofs",
+      ],
+      { cwd: repoRoot, stdout: "pipe", stderr: "pipe" },
+    );
+    const [exitCode, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stderr).text(),
+      new Response(child.stdout).text(),
+    ]);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("--proofs <path> is required.");
+    expect(stderr).not.toContain("ENOENT");
   });
 
   test("release policy rejects a workflow without a main guard", () => {
@@ -130,6 +157,18 @@ describe("Conductor Cloud quality guards", () => {
     expect(isRedactedProofValue(`sha256:${"a".repeat(64)}`)).toBe(true);
     expect(isRedactedProofValue("sha256:not-a-hash")).toBe(false);
     expect(isRedactedProofValue(`sha256:${"g".repeat(64)}`)).toBe(false);
+  });
+
+  test("proof containment rejects sibling prefix collisions", () => {
+    const proofRoot = join(repoRoot, ".context", "proofs");
+    expect(isPathInsideRoot(join(proofRoot, "review.json"), proofRoot)).toBe(true);
+    expect(isPathInsideRoot(proofRoot, proofRoot)).toBe(true);
+    expect(
+      isPathInsideRoot(
+        join(repoRoot, ".context", "proofs-sibling", "review.json"),
+        proofRoot,
+      ),
+    ).toBe(false);
   });
 
   test("live acceptance passes only Conductor credentials to child processes", () => {

@@ -106,6 +106,78 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     expect(performance.now() - startedAt).toBeLessThan(1_000);
   });
 
+  test("SIGINT-style cancellation aborts a stalled remote response body", async () => {
+    server = Bun.serve({ port: 0, fetch: () => stalledJsonResponse() });
+    const controller = new AbortController();
+    const pending = runForTest(["--json", "projects", "list"], {
+      remote: true,
+      signal: controller.signal,
+      env: remoteEnvironment(server.port),
+    });
+    setTimeout(() => controller.abort(new DOMException("Interrupted", "AbortError")), 10);
+    const run = await pending;
+    expect(run.exitCode).toBe(130);
+  });
+
+  test("SIGINT-style cancellation aborts a stalled raw OpenAPI body", async () => {
+    server = Bun.serve({ port: 0, fetch: () => stalledJsonResponse() });
+    const controller = new AbortController();
+    const pending = runForTest(["openapi", "--raw"], {
+      remote: true,
+      signal: controller.signal,
+      env: remoteEnvironment(server.port),
+    });
+    setTimeout(() => controller.abort(new DOMException("Interrupted", "AbortError")), 10);
+    const run = await pending;
+    expect(run.exitCode).toBe(130);
+    expect(run.stdout).toBe("");
+  });
+
+  test("SIGINT-style cancellation aborts doctor during its OpenAPI body", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        new URL(request.url).pathname === "/me"
+          ? Response.json({ userId: "user_test", authMethod: "api-key" })
+          : stalledJsonResponse(),
+    });
+    const controller = new AbortController();
+    const pending = runForTest(["doctor"], {
+      remote: true,
+      signal: controller.signal,
+      env: remoteEnvironment(server.port),
+    });
+    setTimeout(() => controller.abort(new DOMException("Interrupted", "AbortError")), 20);
+    const run = await pending;
+    expect(run.exitCode).toBe(130);
+  });
+
+  test("SIGINT-style cancellation aborts OpenAPI requests before headers", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        if (new URL(request.url).pathname === "/me") {
+          return Response.json({ userId: "user_test", authMethod: "api-key" });
+        }
+        await Bun.sleep(10_000);
+        return Response.json({ openapi: "3.0.3", info: {}, paths: {} });
+      },
+    });
+    for (const argv of [["openapi", "--raw"], ["doctor"]] as const) {
+      const controller = new AbortController();
+      const pending = runForTest(argv, {
+        remote: true,
+        signal: controller.signal,
+        env: remoteEnvironment(server.port),
+      });
+      setTimeout(
+        () => controller.abort(new DOMException("Interrupted", "AbortError")),
+        10,
+      );
+      expect((await pending).exitCode).toBe(130);
+    }
+  });
+
   test("openapi --raw intentionally bypasses the JSON envelope", async () => {
     const raw = '{"openapi":"3.0.3","info":{"title":"Exact"},"paths":{}}';
     server = Bun.serve({
@@ -125,3 +197,25 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     expect(run.stderr).toBe("");
   });
 });
+
+function stalledJsonResponse(): Response {
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("{"));
+      },
+    }),
+    { headers: { "Content-Type": "application/json" } },
+  );
+}
+
+function remoteEnvironment(port: number | undefined): Record<string, string> {
+  if (port === undefined) {
+    throw new Error("Fake HTTP server did not bind a port.");
+  }
+  return {
+    CONDUCTOR_API_KEY: "http_test_key",
+    CONDUCTOR_API_URL: `http://127.0.0.1:${port}`,
+    CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+  };
+}

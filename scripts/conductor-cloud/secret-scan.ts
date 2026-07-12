@@ -1,5 +1,5 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
-import { extname, join, relative, resolve } from "node:path";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { capture, repoRoot, writeJson } from "./lib.ts";
 
@@ -91,6 +91,16 @@ export function findForbiddenProofValues(
   return findings;
 }
 
+export function isPathInsideRoot(path: string, root: string): boolean {
+  const relativePath = relative(resolve(root), resolve(path));
+  return (
+    relativePath === "" ||
+    (relativePath !== ".." &&
+      !relativePath.startsWith(`..${sep}`) &&
+      !isAbsolute(relativePath))
+  );
+}
+
 async function collectFiles(path: string): Promise<readonly string[]> {
   const metadata = await lstat(path).catch(() => undefined);
   if (!metadata) {
@@ -142,7 +152,7 @@ async function scanFile(path: string, proofRoot?: string): Promise<readonly Find
     }
   }
 
-  if (proofRoot && path.startsWith(proofRoot) && extname(path) === ".json") {
+  if (proofRoot && isPathInsideRoot(path, proofRoot) && extname(path) === ".json") {
     try {
       const parsed: unknown = JSON.parse(text);
       for (const jsonPath of findForbiddenProofValues(parsed)) {

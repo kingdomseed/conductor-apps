@@ -5,13 +5,14 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { capture, repoRoot, run, runOrThrow, sha256File, writeJson } from "./lib.ts";
 
@@ -37,7 +38,7 @@ async function main(): Promise<void> {
     strict: true,
   });
   const outputDirectory = resolve(values.output ?? join(repoRoot, "dist"));
-  assertSafeOutputDirectory(outputDirectory);
+  await assertSafeOutputDirectory(outputDirectory);
   const entrypoint = join(repoRoot, "apps", "conductor-cli", "src", "bin.ts");
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
@@ -194,10 +195,14 @@ async function main(): Promise<void> {
   console.log(`Prepared ${artifacts.length} unsigned artifacts in ${outputDirectory}`);
 }
 
-export function assertSafeOutputDirectory(outputDirectory: string): void {
-  const releaseRoot = resolve(repoRoot, "dist");
-  const relativeOutput = relative(releaseRoot, resolve(outputDirectory));
+export async function assertSafeOutputDirectory(outputDirectory: string): Promise<void> {
+  const canonicalRepository = await realpath(repoRoot);
+  const expectedReleaseRoot = join(canonicalRepository, "dist");
+  const canonicalReleaseRoot = await canonicalPath(resolve(repoRoot, "dist"));
+  const canonicalOutput = await canonicalPath(resolve(outputDirectory));
+  const relativeOutput = relative(canonicalReleaseRoot, canonicalOutput);
   if (
+    canonicalReleaseRoot !== expectedReleaseRoot ||
     relativeOutput === "" ||
     relativeOutput === ".." ||
     relativeOutput.startsWith(`..${sep}`) ||
@@ -207,6 +212,31 @@ export function assertSafeOutputDirectory(outputDirectory: string): void {
       "Release output must be a dedicated directory inside repository dist/.",
     );
   }
+}
+
+async function canonicalPath(path: string): Promise<string> {
+  const missingSegments: string[] = [];
+  let existingAncestor = resolve(path);
+  while (true) {
+    try {
+      const canonicalAncestor = await realpath(existingAncestor);
+      return resolve(canonicalAncestor, ...missingSegments.reverse());
+    } catch (error) {
+      if (!isMissingPathError(error)) {
+        throw error;
+      }
+      const parent = dirname(existingAncestor);
+      if (parent === existingAncestor) {
+        throw error;
+      }
+      missingSegments.push(existingAncestor.slice(parent.length + 1));
+      existingAncestor = parent;
+    }
+  }
+}
+
+function isMissingPathError(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 async function compileReleaseTargets(

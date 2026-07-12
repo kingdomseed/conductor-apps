@@ -42,7 +42,11 @@ function registerDoctor(program: Command, runtime: CliRuntime): void {
       await runtime.execute("doctor", async () => {
         const config = runtime.config();
         const identity = await runtime.client().identity.get();
-        const openapi = await fetchOpenApi(config.baseUrl, config.requestTimeoutMs);
+        const openapi = await fetchOpenApi(
+          config.baseUrl,
+          config.requestTimeoutMs,
+          runtime.signal,
+        );
         const coverage = openapi.summary.coverage;
         if (
           coverage.missing.length > 0 ||
@@ -87,13 +91,21 @@ function registerOpenApi(program: Command, runtime: CliRuntime): void {
       const config = runtime.config(false);
       if (options.raw === true) {
         await runtime.stream("openapi", async () => {
-          const openapi = await fetchOpenApi(config.baseUrl, config.requestTimeoutMs);
+          const openapi = await fetchOpenApi(
+            config.baseUrl,
+            config.requestTimeoutMs,
+            runtime.signal,
+          );
           runtime.io.stdout(openapi.raw);
         });
         return;
       }
       await runtime.execute("openapi", async () => {
-        const openapi = await fetchOpenApi(config.baseUrl, config.requestTimeoutMs);
+        const openapi = await fetchOpenApi(
+          config.baseUrl,
+          config.requestTimeoutMs,
+          runtime.signal,
+        );
         return result("openapi", openapi.summary, [
           "title",
           "version",

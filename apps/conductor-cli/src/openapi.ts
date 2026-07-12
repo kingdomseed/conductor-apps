@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { CliError } from "./errors.ts";
+import { CliError, interruptedError } from "./errors.ts";
 import { isRecord } from "./output.ts";
 import { compareOperationCoverage } from "./registry.ts";
 
@@ -14,14 +14,24 @@ export type OpenApiSummary = {
 export async function fetchOpenApi(
   baseUrl: string,
   requestTimeoutMs: number,
+  callerSignal?: AbortSignal,
 ): Promise<{ raw: string; summary: OpenApiSummary }> {
   let response: Response;
+  let raw: string;
   try {
+    const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
     response = await fetch(`${baseUrl}/v0/openapi.json`, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(requestTimeoutMs),
+      signal:
+        callerSignal === undefined
+          ? timeoutSignal
+          : AbortSignal.any([callerSignal, timeoutSignal]),
     });
+    raw = await response.text();
   } catch (error) {
+    if (callerSignal?.aborted === true) {
+      throw interruptedError(error);
+    }
     throw new CliError("Could not reach the Conductor OpenAPI endpoint.", {
       kind: "network",
       code: "openapi_unreachable",
@@ -38,7 +48,6 @@ export async function fetchOpenApi(
       status: response.status,
     });
   }
-  const raw = await response.text();
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

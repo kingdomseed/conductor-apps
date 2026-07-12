@@ -1,0 +1,161 @@
+import { describe, expect, test } from "bun:test";
+import {
+  ConductorApiError,
+  ConductorClient,
+  ConductorConfigurationError,
+} from "../src/index.ts";
+
+const API_KEY = "test-api-key";
+const identity = {
+  userId: "user-1",
+  authMethod: "api-key",
+  futureField: { preserved: true },
+};
+
+function json(data: unknown, init?: ResponseInit): Response {
+  return new Response(JSON.stringify(data), {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+}
+
+describe("Conductor transport", () => {
+  test("forwards authorization and optional Conductor session headers", async () => {
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      sessionId: "control-session",
+      fetch: async (_input, init) => {
+        const headers = new Headers(init?.headers);
+        expect(headers.get("Authorization")).toBe(`Bearer ${API_KEY}`);
+        expect(headers.get("X-Conductor-Session-Id")).toBe("control-session");
+        return json(identity);
+      },
+    });
+
+    const result = await client.identity.get();
+    expect(result.futureField).toEqual({ preserved: true });
+  });
+
+  test("retries safe GETs at most three times and honors Retry-After", async () => {
+    let attempts = 0;
+    const sleeps: number[] = [];
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        attempts += 1;
+        return attempts < 3
+          ? json(
+              { userMessage: "Slow down", code: "RATE_LIMIT", retryable: true },
+              { status: 429, headers: { "Retry-After": "2" } },
+            )
+          : json(identity);
+      },
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds);
+      },
+    });
+
+    await client.identity.get();
+    expect(attempts).toBe(3);
+    expect(sleeps).toEqual([2_000, 2_000]);
+  });
+
+  test("retries read-only SQL despite POST and never retries mutations", async () => {
+    let sqlAttempts = 0;
+    const sqlClient = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        sqlAttempts += 1;
+        return sqlAttempts === 1
+          ? json({ userMessage: "Unavailable" }, { status: 503 })
+          : json({ rows: [], rowCount: 0, truncated: false });
+      },
+      sleep: async () => {},
+    });
+    await sqlClient.transcripts.query({ query: "SELECT 1" });
+    expect(sqlAttempts).toBe(2);
+
+    let mutationAttempts = 0;
+    const mutationClient = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        mutationAttempts += 1;
+        return json({ userMessage: "Unavailable" }, { status: 503 });
+      },
+      sleep: async () => {},
+    });
+    await expect(
+      mutationClient.workspaces.create({ projectId: "project-1" }),
+    ).rejects.toBeInstanceOf(ConductorApiError);
+    expect(mutationAttempts).toBe(1);
+  });
+
+  test("preserves structured API error fields and response metadata", async () => {
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () =>
+        json(
+          {
+            userMessage: "Permission denied",
+            debugMessage: "policy rejected operation",
+            code: "FORBIDDEN",
+            retryable: false,
+            source: "network",
+            details: { policy: "owner-only", attempts: 1 },
+            underlying: [{ userMessage: "Token scope missing", code: "SCOPE" }],
+            futureErrorField: "preserved",
+          },
+          {
+            status: 403,
+            headers: {
+              "Retry-After": "1",
+              "X-Conductor-Request-Id": "request-123",
+            },
+          },
+        ),
+    });
+
+    try {
+      await client.identity.get();
+      throw new Error("expected ConductorApiError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorApiError);
+      if (error instanceof ConductorApiError) {
+        expect(error.status).toBe(403);
+        expect(error.code).toBe("FORBIDDEN");
+        expect(error.userMessage).toBe("Permission denied");
+        expect(error.debugMessage).toBe("policy rejected operation");
+        expect(error.retryable).toBeFalse();
+        expect(error.details).toEqual({ policy: "owner-only", attempts: 1 });
+        expect(error.underlying[0]?.code).toBe("SCOPE");
+        expect(error.requestId).toBe("request-123");
+        expect(error.retryAfterMs).toBe(1_000);
+        expect(error.body?.futureErrorField).toBe("preserved");
+      }
+    }
+  });
+
+  test("rejects insecure or malformed configuration before network access", () => {
+    expect(
+      () => new ConductorClient({ apiKey: API_KEY, baseUrl: "http://example.com" }),
+    ).toThrow(ConductorConfigurationError);
+    expect(
+      () =>
+        new ConductorClient({
+          apiKey: API_KEY,
+          baseUrl: "http://example.com",
+          allowInsecureHttpForTests: true,
+        }),
+    ).toThrow(ConductorConfigurationError);
+    expect(
+      () => new ConductorClient({ apiKey: "", baseUrl: "https://example.com" }),
+    ).toThrow(ConductorConfigurationError);
+    expect(
+      () =>
+        new ConductorClient({
+          apiKey: API_KEY,
+          baseUrl: "https://example.com/v0",
+        }),
+    ).toThrow(ConductorConfigurationError);
+  });
+});

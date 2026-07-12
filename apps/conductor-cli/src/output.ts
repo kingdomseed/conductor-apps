@@ -1,0 +1,112 @@
+import { type CliError, errorEnvelope } from "./errors.ts";
+import type { CliIo, CommandExecution, ErrorEnvelope, SuccessEnvelope } from "./types.ts";
+
+export function stableJson(value: unknown, pretty = false): string {
+  return `${JSON.stringify(sortJson(value), null, pretty ? 2 : undefined)}\n`;
+}
+
+function sortJson(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortJson);
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(value).sort()) {
+    sorted[key] = sortJson(Reflect.get(value, key));
+  }
+  return sorted;
+}
+
+export function writeSuccess(io: CliIo, result: CommandExecution, json: boolean): void {
+  if (!json) {
+    io.stdout(ensureTrailingNewline(result.human));
+    return;
+  }
+  const envelope: SuccessEnvelope = {
+    ok: true,
+    data: result.data,
+    meta: { command: result.command },
+  };
+  io.stdout(stableJson(envelope));
+}
+
+export function writeError(
+  io: CliIo,
+  command: string,
+  error: CliError,
+  json: boolean,
+  debug: boolean,
+): void {
+  const envelope: ErrorEnvelope = errorEnvelope(command, error);
+  if (json) {
+    io.stdout(stableJson(envelope));
+  } else {
+    io.stderr(`Error: ${error.message}\n`);
+  }
+  if (debug && error.debugMessage !== undefined) {
+    io.stderr(`Debug: ${redactDiagnostic(error.debugMessage)}\n`);
+  }
+}
+
+export function renderValue(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (value === null || value === undefined) {
+    return "-";
+  }
+  return stableJson(value, true).trimEnd();
+}
+
+export function renderFields(value: unknown, preferredFields: readonly string[]): string {
+  if (!isRecord(value)) {
+    return renderValue(value);
+  }
+  const fields = preferredFields.filter((field) => Reflect.has(value, field));
+  if (fields.length === 0) {
+    return renderValue(value);
+  }
+  return fields.map((field) => `${field}: ${renderValue(value[field])}`).join("\n");
+}
+
+export function renderList(value: unknown, fields: readonly string[]): string {
+  const items = listData(value);
+  if (items.length === 0) {
+    return "No results.";
+  }
+  return items
+    .map((item, index) => {
+      const rendered = renderFields(item, fields)
+        .split("\n")
+        .map((line) => `  ${line}`)
+        .join("\n");
+      return `${index + 1}.\n${rendered}`;
+    })
+    .join("\n");
+}
+
+export function listData(value: unknown): unknown[] {
+  if (!isRecord(value) || !Array.isArray(value.data)) {
+    return [];
+  }
+  return value.data;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function ensureTrailingNewline(value: string): string {
+  return value.endsWith("\n") ? value : `${value}\n`;
+}
+
+function redactDiagnostic(value: string): string {
+  return value
+    .replace(/Bearer\s+[^\s"']+/gi, "Bearer [REDACTED]")
+    .replace(/sk_[A-Za-z0-9_-]+/g, "[REDACTED]");
+}

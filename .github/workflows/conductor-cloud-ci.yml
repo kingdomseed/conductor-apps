@@ -1,0 +1,59 @@
+name: Conductor Cloud CLI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conductor-cloud-cli-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shipcheck:
+    name: Offline shipcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun run cli:shipcheck
+      - name: Upload sanitized proofs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductor-cloud-quality-${{ github.sha }}
+          path: .context/conductor-cloud-quality/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload unsigned release candidates
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductor-cloud-unsigned-${{ github.sha }}
+          path: dist/conductor-cloud-release/
+          if-no-files-found: error
+          retention-days: 14
+
+  host-smoke:
+    name: Host smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: bun --cwd apps/conductor-cli run build:binary
+      - run: apps/conductor-cli/dist/bin/conductor-cloud --version
+      - run: apps/conductor-cli/dist/bin/conductor-cloud --help

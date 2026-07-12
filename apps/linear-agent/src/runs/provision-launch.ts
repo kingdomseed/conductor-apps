@@ -76,7 +76,9 @@ export async function recoverTargetFromLinear(
     throw new Error("Linear routing marker recovery produced no target.");
   }
   const payload = first.value;
-  const workspace = await ctx.conductor.getWorkspace(payload.workspaceId);
+  const workspace = await ctx.conductor.workspaces.get({
+    workspaceId: payload.workspaceId,
+  });
   return {
     workspaceId: payload.workspaceId,
     sessionId: payload.sessionId,

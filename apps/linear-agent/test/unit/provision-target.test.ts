@@ -115,6 +115,7 @@ function buildCtx(db: Database, config: AppConfig, conductorBaseUrl: string): Ap
     conductor: new ConductorClient({
       apiKey: config.conductorApiKey,
       baseUrl: conductorBaseUrl,
+      allowInsecureHttpForTests: true,
     }),
     conductorOwnerUserId: "conductor-owner",
     tokens,
@@ -264,7 +265,7 @@ describe("waitForProvisionedTarget", () => {
         conductorStatusPollMs: 30,
         conductorStatusTimeoutMs: 1_000,
       }),
-      "http://unused",
+      "http://127.0.0.1",
     );
     ctx.repos.runs.claimRun({
       organizationId: "org-1",
@@ -301,7 +302,7 @@ describe("waitForProvisionedTarget", () => {
     const ctx = buildCtx(
       db,
       stubConfig({ conductorStatusTimeoutMs: 5_000 }),
-      "http://unused",
+      "http://127.0.0.1",
     );
     const realStart = Date.now();
     ctx.now = () => realStart + (Date.now() - realStart) * 100;

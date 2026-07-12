@@ -1,0 +1,186 @@
+import {
+  analyzeTranscriptCompletion,
+  type ConductorTranscriptMessage,
+  conductorTranscriptMessageSchema,
+  highestSessionIndex,
+} from "@conductor-apps/conductor-client";
+import type { CloudClient } from "./cloud.ts";
+import { DEFAULT_POLL_INTERVAL_MS, DEFAULT_WAIT_TIMEOUT_MS } from "./constants.ts";
+import { CliError, interruptedError, timeoutError } from "./errors.ts";
+import { isRecord } from "./output.ts";
+import { listWithAll, parsePage } from "./pagination.ts";
+import type { CliIo } from "./types.ts";
+
+export type PollOptions = {
+  timeoutMs?: number;
+  intervalMs?: number;
+  signal?: AbortSignal;
+};
+
+type TranscriptBaseline = { sessionIndex: number; after?: string };
+
+export async function waitForWorkspace(
+  client: CloudClient,
+  workspaceId: string,
+  io: CliIo,
+  options: PollOptions,
+): Promise<unknown> {
+  return pollUntil(io, options, async () => {
+    const status = await client.workspaces.status({ workspaceId });
+    const value = fieldString(status, "status");
+    if (value === "ready") {
+      return { done: true, value: status };
+    }
+    if (value === "archived" || value === "deleted") {
+      throw remoteTerminalError("Workspace", value, status);
+    }
+    if (fieldString(status, "errorMessage") !== undefined) {
+      throw remoteTerminalError("Workspace", value ?? "error", status);
+    }
+    return { done: false };
+  });
+}
+
+export async function waitForSession(
+  client: CloudClient,
+  sessionId: string,
+  io: CliIo,
+  options: PollOptions,
+): Promise<unknown> {
+  return pollUntil(io, options, async () => {
+    const status = await client.sessions.status({ sessionId });
+    const value = fieldString(status, "status");
+    if (value === "idle") {
+      return { done: true, value: status };
+    }
+    if (value === "error") {
+      throw remoteTerminalError("Session", value, status);
+    }
+    return { done: false };
+  });
+}
+
+export async function transcriptBaseline(
+  client: CloudClient,
+  sessionId: string,
+): Promise<TranscriptBaseline> {
+  const result = await listWithAll({ all: true }, (page) =>
+    client.messages.list({ sessionId, ...page }),
+  );
+  const page = parsePage(result);
+  const messages = parseTranscriptMessages(page.data);
+  const sessionIndex = highestSessionIndex(messages);
+  const after = messages.findLast((message) => message.sessionIndex === sessionIndex)?.id;
+  return { sessionIndex, ...(after === undefined ? {} : { after }) };
+}
+
+export async function waitForFinalAnswer(
+  client: CloudClient,
+  sessionId: string,
+  baseline: TranscriptBaseline,
+  io: CliIo,
+  options: PollOptions,
+): Promise<{ text: string; sessionIndex: number; messages: unknown[] }> {
+  let after = baseline.after;
+  const messages: unknown[] = [];
+  return pollUntil(io, options, async () => {
+    const response = await client.messages.list({
+      sessionId,
+      limit: 100,
+      ...(after === undefined ? {} : { after }),
+    });
+    const page = parsePage(response);
+    messages.push(...page.data);
+    const last = page.data.at(-1);
+    const lastId = fieldString(last, "id");
+    if (lastId !== undefined) {
+      after = lastId;
+    }
+    const parsedMessages = parseTranscriptMessages(messages);
+    const completion = analyzeTranscriptCompletion(parsedMessages, baseline.sessionIndex);
+    if (completion.kind === "final-answer") {
+      return {
+        done: true,
+        value: {
+          text: completion.text,
+          sessionIndex: completion.sessionIndex,
+          messages: parsedMessages,
+        },
+      };
+    }
+    if (completion.kind === "unrecognized-agent-shape") {
+      throw new CliError(
+        "The Conductor API returned an unrecognized agent transcript event.",
+        {
+          kind: "api",
+          code: "schema_drift",
+          exitCode: 5,
+          debugMessage: `sessionIndex=${completion.sessionIndex}`,
+        },
+      );
+    }
+    const session = await client.sessions.status({ sessionId });
+    if (fieldString(session, "status") === "error") {
+      throw remoteTerminalError("Session", "error", session);
+    }
+    return { done: false };
+  });
+}
+
+async function pollUntil<T>(
+  io: CliIo,
+  options: PollOptions,
+  check: () => Promise<{ done: true; value: T } | { done: false }>,
+): Promise<T> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS;
+  const intervalMs = options.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const deadline = io.now() + timeoutMs;
+  while (io.now() <= deadline) {
+    if (options.signal?.aborted === true) {
+      throw interruptedError();
+    }
+    const result = await check();
+    if (result.done) {
+      return result.value;
+    }
+    const remaining = deadline - io.now();
+    if (remaining <= 0) {
+      break;
+    }
+    await io.sleep(Math.min(intervalMs, remaining), options.signal);
+  }
+  throw timeoutError(`Timed out after ${timeoutMs}ms.`);
+}
+
+function parseTranscriptMessages(
+  messages: readonly unknown[],
+): ConductorTranscriptMessage[] {
+  return messages.map((message) => {
+    const parsed = conductorTranscriptMessageSchema.safeParse(message);
+    if (!parsed.success) {
+      throw new CliError("The Conductor API returned an invalid transcript message.", {
+        kind: "api",
+        code: "schema_drift",
+        exitCode: 5,
+      });
+    }
+    return parsed.data;
+  });
+}
+
+function fieldString(value: unknown, key: string): string | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const field = value[key];
+  return typeof field === "string" ? field : undefined;
+}
+
+function remoteTerminalError(label: string, status: string, details: unknown): CliError {
+  return new CliError(`${label} entered terminal status ${status}.`, {
+    kind: "api",
+    code: `${label.toLowerCase()}_terminal_status`,
+    exitCode: 5,
+    details,
+  });
+}

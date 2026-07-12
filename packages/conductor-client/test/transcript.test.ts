@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   analyzeTranscriptCompletion,
   type ConductorTranscriptMessage,
+  conductorTranscriptMessageSchema,
   highestSessionIndex,
 } from "../src/index.ts";
 
@@ -9,14 +10,14 @@ function message(
   partial: Pick<ConductorTranscriptMessage, "sessionIndex" | "type" | "content"> &
     Partial<ConductorTranscriptMessage>,
 ): ConductorTranscriptMessage {
-  return {
+  return conductorTranscriptMessageSchema.parse({
     id: partial.id ?? `msg-${partial.sessionIndex}`,
     sessionId: partial.sessionId ?? "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     sessionIndex: partial.sessionIndex,
     type: partial.type,
     content: partial.content,
     receivedAt: partial.receivedAt ?? "2026-07-10T00:00:00.000Z",
-  };
+  });
 }
 
 const finalContent = {
@@ -118,6 +119,20 @@ describe("transcript helpers", () => {
       kind: "unrecognized-agent-shape",
       sessionIndex: 3,
     });
+  });
+
+  test("treats primitive agent content as schema drift", () => {
+    for (const content of [null, "plain text", []]) {
+      expect(
+        analyzeTranscriptCompletion(
+          [message({ sessionIndex: 3, type: "agent", content })],
+          0,
+        ),
+      ).toEqual({
+        kind: "unrecognized-agent-shape",
+        sessionIndex: 3,
+      });
+    }
   });
 
   test("accepts current lifecycle events and finds the completed final answer", () => {

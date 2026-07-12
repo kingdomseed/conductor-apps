@@ -1,0 +1,26 @@
+{
+  "name": "conductor-cloud",
+  "version": "0.1.0",
+  "description": "Agent-friendly CLI for the remote Conductor Cloud API",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "conductor-cloud": "./src/bin.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./registry": "./src/registry.ts"
+  },
+  "scripts": {
+    "build": "bun build ./src/bin.ts --target=bun --outfile=./dist/conductor-cloud.js",
+    "build:binary": "bun build ./src/bin.ts --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --no-compile-autoload-package-json --outfile=./dist/bin/conductor-cloud",
+    "test": "bun test",
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@commander-js/extra-typings": "^15.0.0",
+    "@conductor-apps/conductor-client": "workspace:*",
+    "commander": "^15.0.0"
+  }
+}

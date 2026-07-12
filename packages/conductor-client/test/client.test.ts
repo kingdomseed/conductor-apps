@@ -3,9 +3,14 @@ import {
   ConductorApiError,
   ConductorClient,
   ConductorSchemaError,
+  messageIdSchema,
+  sessionIdSchema,
+  workspaceIdSchema,
 } from "../src/index.ts";
 
 const API_KEY = "test-conductor-api-key";
+const SESSION_ID = sessionIdSchema.parse("sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+const WORKSPACE_ID = workspaceIdSchema.parse("ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
 
 type RouteHandler = (request: Request, url: URL) => Response | Promise<Response>;
 
@@ -63,13 +68,19 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const identity = await client.getIdentity();
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const identity = await client.identity.get();
     expect(identity).toEqual({
       userId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       email: "owner@example.com",
       organizationId: "org-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       authMethod: "api-key",
+      apiKey: { id: "key-1" },
+      unexpected: true,
     });
   });
 
@@ -90,14 +101,18 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const workspace = await client.createWorkspace({
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const workspace = await client.workspaces.create({
       projectId: "proj-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     });
     expect(captured).toEqual({
       projectId: "proj-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     });
-    expect(workspace.sessionId).toBe("sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    expect(workspace.sessionId).toBe(SESSION_ID);
   });
 
   test("createWorkspace includes branch when provided", async () => {
@@ -117,8 +132,12 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    await client.createWorkspace({
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    await client.workspaces.create({
       projectId: "proj-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       branch: "jason/feature",
     });
@@ -169,10 +188,14 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const messages = await client.listSessionMessages(
-      "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-    );
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const messages = await client.messages.listAll({
+      sessionId: SESSION_ID,
+    });
     expect(messages).toHaveLength(2);
     expect(messages[0]?.sessionIndex).toBe(0);
     expect(messages[1]?.sessionIndex).toBe(1);
@@ -184,14 +207,18 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
     try {
-      await client.getIdentity();
+      await client.identity.get();
       throw new Error("expected ConductorSchemaError");
     } catch (error) {
       expect(error).toBeInstanceOf(ConductorSchemaError);
       if (error instanceof ConductorSchemaError) {
-        expect(error.operation).toBe("Conductor identity read");
+        expect(error.operationId).toBe("me.get");
         expect(error.message).toContain("userId");
       }
     }
@@ -203,15 +230,19 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
     try {
-      await client.getWorkspaceStatus("ws-missing");
+      await client.workspaces.status({ workspaceId: "ws-missing" });
       throw new Error("expected ConductorApiError");
     } catch (error) {
       expect(error).toBeInstanceOf(ConductorApiError);
       if (error instanceof ConductorApiError) {
         expect(error.status).toBe(404);
-        expect(error.operation).toBe("Conductor workspace status read");
+        expect(error.operationId).toBe("workspace.status.get");
       }
     }
   });
@@ -233,16 +264,17 @@ describe("ConductorClient", () => {
     const client = new ConductorClient({
       apiKey: API_KEY,
       baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
       requestTimeoutMs: 50,
     });
     try {
-      await client.getIdentity();
+      await client.identity.get();
       throw new Error("expected ConductorApiError");
     } catch (error) {
       expect(error).toBeInstanceOf(ConductorApiError);
       if (error instanceof ConductorApiError) {
         expect(error.status).toBeNull();
-        expect(error.operation).toBe("Conductor identity read");
+        expect(error.operationId).toBe("me.get");
         expect(error.message).toContain("timed out after 50ms");
       }
     }
@@ -260,13 +292,18 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const workspace = await client.getWorkspace(
-      "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-    );
-    expect(workspace).toEqual({
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const workspace = await client.workspaces.get({
       workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    });
+    expect(workspace).toEqual({
+      id: WORKSPACE_ID,
       name: "ignored",
+      createdAt: "2026-07-10T00:00:00.000Z",
       deepLink: "conductor://workspace/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     });
   });
@@ -288,11 +325,15 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const workspace = await client.renameWorkspace(
-      "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-      "linear/yokohama",
-    );
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const workspace = await client.workspaces.rename({
+      workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      name: "linear/yokohama",
+    });
     expect(captured).toEqual({ name: "linear/yokohama" });
     expect(workspace.name).toBe("linear/yokohama");
   });
@@ -314,25 +355,29 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const message = await client.createMessage({
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const message = await client.messages.create({
       sessionId: "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       messageId: "msg-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       message: "hello",
     });
     expect(message.state).toBe("queued");
 
-    const status = await client.getSessionStatus(
-      "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-    );
+    const status = await client.sessions.status({
+      sessionId: "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    });
     expect(status.status).toBe("working");
-    expect(status.errorMessage).toBeNull();
-    expect(status.lastError).toBeNull();
+    expect(status.errorMessage).toBeUndefined();
+    expect(status.lastError).toBeUndefined();
   });
 
   test("getMessage reads the preallocated message id", async () => {
-    const messageId = "msg-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-    const sessionId = "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const messageId = messageIdSchema.parse("msg-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    const sessionId = sessionIdSchema.parse("sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     const double = startDouble({
       [`GET /v0/messages/${messageId}`]: () =>
         json({
@@ -346,20 +391,27 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const message = await client.getMessage(messageId);
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const message = await client.messages.get({ messageId });
     expect(message.id).toBe(messageId);
     expect(message.sessionId).toBe(sessionId);
   });
 
   test("cancelSession posts no body and validates the cancellation result", async () => {
-    const sessionId = "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const sessionId = sessionIdSchema.parse("sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    const workspaceId = workspaceIdSchema.parse(
+      "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
     let requestBody = "not-read";
     const double = startDouble({
       [`POST /v0/sessions/${sessionId}/cancel`]: async (request) => {
         requestBody = await request.text();
         return json({
-          workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          workspaceId,
           sessionId,
           status: "working",
           canceledQueuedMessages: 1,
@@ -368,11 +420,15 @@ describe("ConductorClient", () => {
     });
     doubles.push(double.stop);
 
-    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
-    const result = await client.cancelSession(sessionId);
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const result = await client.sessions.cancel({ sessionId });
     expect(requestBody).toBe("");
     expect(result).toEqual({
-      workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      workspaceId,
       sessionId,
       status: "working",
       canceledQueuedMessages: 1,

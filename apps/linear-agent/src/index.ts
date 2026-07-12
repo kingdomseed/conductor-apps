@@ -89,8 +89,11 @@ export async function startApp(
     ...(config.conductorApiBaseUrl !== undefined
       ? { baseUrl: config.conductorApiBaseUrl }
       : {}),
+    ...(config.conductorApiBaseUrl?.startsWith("http://") === true
+      ? { allowInsecureHttpForTests: true }
+      : {}),
   });
-  const identity = await conductor.getIdentity();
+  const identity = await conductor.identity.get();
   if (identity.authMethod !== "api-key") {
     db.close();
     throw new Error(

@@ -8,6 +8,11 @@ dist/
 !.env.example
 .DS_Store
 *.tsbuildinfo
+.*.bun-build
 
-# Local agent tooling artifacts
-.agents/
+# Local agent tooling artifacts. Only the two reviewed project skills are tracked.
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/simplify-code-isomorphically/
+!.agents/skills/conductor-cli-production/

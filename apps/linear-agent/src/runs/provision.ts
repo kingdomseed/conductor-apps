@@ -240,7 +240,7 @@ async function provisionRunExclusive(
             if (ctx.config.conductorBranch !== undefined) {
               createInput.branch = ctx.config.conductorBranch;
             }
-            const created = await ctx.conductor.createWorkspace(createInput);
+            const created = await ctx.conductor.workspaces.create(createInput);
             if (ctx.databaseClosed) {
               return;
             }

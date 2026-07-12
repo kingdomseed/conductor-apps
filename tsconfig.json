@@ -1,4 +1,8 @@
 {
   "files": [],
-  "references": [{ "path": "packages/conductor-client" }, { "path": "apps/linear-agent" }]
+  "references": [
+    { "path": "packages/conductor-client" },
+    { "path": "apps/linear-agent" },
+    { "path": "apps/conductor-cli" }
+  ]
 }

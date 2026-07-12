@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { startFakeApi } from "./fake-api.ts";
 import { sanitizeLiveAcceptance, sanitizeReview } from "./finalize-proof.ts";
+import { firstTranscriptMessageId } from "./live-acceptance.ts";
 import { validateReleasePolicy } from "./release-policy.ts";
 
 let stopFake: (() => void) | undefined;
@@ -56,6 +57,23 @@ describe("Conductor Cloud quality guards", () => {
     expect(() => validateReleasePolicy("workflow_dispatch: {}", "main only")).toThrow(
       "main-only guard",
     );
+  });
+
+  test("live acceptance reads messages by transcript event ID", () => {
+    expect(
+      firstTranscriptMessageId({
+        receipt: { messageId: "caller-correlation-id" },
+        finalAnswer: {
+          messages: [
+            {
+              id: "transcript-event-id",
+              type: "userMessage",
+              content: { id: "caller-correlation-id", message: "redacted" },
+            },
+          ],
+        },
+      }),
+    ).toBe("transcript-event-id");
   });
 });
 

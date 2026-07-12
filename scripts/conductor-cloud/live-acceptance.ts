@@ -83,6 +83,26 @@ function findString(value: unknown, key: string): string | undefined {
   return undefined;
 }
 
+export function firstTranscriptMessageId(value: unknown): string {
+  if (!isRecord(value) || !isRecord(value.finalAnswer)) {
+    throw new Error("Message send did not return final-answer transcript evidence.");
+  }
+  const messages = value.finalAnswer.messages;
+  if (!Array.isArray(messages)) {
+    throw new Error("Message send did not return final-answer transcript messages.");
+  }
+  for (const message of messages) {
+    if (!isRecord(message)) {
+      continue;
+    }
+    const id = message.id;
+    if (typeof id === "string" && id.length > 0) {
+      return id;
+    }
+  }
+  throw new Error("Message send did not return a transcript message ID.");
+}
+
 function defaultBinaryPath(): string {
   const os = platform() === "darwin" ? "darwin" : platform() === "linux" ? "linux" : "";
   const cpu = arch() === "arm64" ? "arm64" : arch() === "x64" ? "x64" : "";
@@ -243,14 +263,15 @@ async function main(): Promise<void> {
     if (!messageId) {
       throw new Error("Message send did not return messageId.");
     }
-    await invoke("message-get", ["messages", "get", messageId]);
+    const transcriptMessageId = firstTranscriptMessageId(sent.data);
+    await invoke("message-get", ["messages", "get", transcriptMessageId]);
     await invoke("messages-list-after", [
       "messages",
       "list",
       "--session",
       sessionId,
       "--after",
-      messageId,
+      transcriptMessageId,
     ]);
     await invoke("session-wait", [
       "sessions",
@@ -328,4 +349,6 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

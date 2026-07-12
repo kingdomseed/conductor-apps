@@ -1,0 +1,26 @@
+scripts/conductor-cloud/openapi-coverage.ts
+  s_10227804c48f8c::t_1628947d0991df 125-127,129-150,160-161,174-176
+  s_10227804c48f8c::t_fe570b0c9f254f 4,128
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_1628947d0991df 26,113,120-130
+  s_10227804c48f8c::t_9195c96b8a657d 5
+  s_10227804c48f8c::t_c14334bac3d095 116,118
+  s_10227804c48f8c::t_6d50b518871219 114-115,117,119
+  s_10227804c48f8c::t_6668cea3dcb102 131-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "3b88ccf5fa50cd386485fd339a80e9e47eea79d8",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

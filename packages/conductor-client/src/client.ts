@@ -1,5 +1,6 @@
 import type { ZodError, ZodType } from "zod";
 import {
+  type ConductorCancelSessionResult,
   type ConductorIdentity,
   type ConductorMessage,
   type ConductorSessionStatus,
@@ -7,10 +8,12 @@ import {
   type ConductorWorkspace,
   type ConductorWorkspaceReference,
   type ConductorWorkspaceStatus,
+  conductorCancelSessionResultSchema,
   conductorIdentitySchema,
   conductorMessageSchema,
   conductorSessionMessagesPageSchema,
   conductorSessionStatusSchema,
+  conductorTranscriptMessageSchema,
   conductorWorkspaceReferenceSchema,
   conductorWorkspaceSchema,
   conductorWorkspaceStatusSchema,
@@ -180,6 +183,25 @@ export class ConductorClient {
       },
     );
     return parseWithSchema(operation, conductorMessageSchema, body);
+  }
+
+  async getMessage(messageId: string): Promise<ConductorTranscriptMessage> {
+    const operation = "Conductor message read";
+    const body = await this.#requestJson(
+      operation,
+      `/v0/messages/${encodeURIComponent(messageId)}`,
+    );
+    return parseWithSchema(operation, conductorTranscriptMessageSchema, body);
+  }
+
+  async cancelSession(sessionId: string): Promise<ConductorCancelSessionResult> {
+    const operation = "Conductor session cancellation";
+    const body = await this.#requestJson(
+      operation,
+      `/v0/sessions/${encodeURIComponent(sessionId)}/cancel`,
+      { method: "POST" },
+    );
+    return parseWithSchema(operation, conductorCancelSessionResultSchema, body);
   }
 
   async getSessionStatus(sessionId: string): Promise<ConductorSessionStatus> {

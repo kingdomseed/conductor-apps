@@ -147,6 +147,34 @@ export class OutboxRepository {
       .map(mapOutbox);
   }
 
+  /**
+   * Return the due head of each session lane. A retrying head blocks later
+   * items in that lane until it is reported or dead-lettered.
+   */
+  listDispatchable(now: number, limit: number = 50): OutboxItem[] {
+    return this.db
+      .query<OutboxRow, [number, number]>(
+        `
+        SELECT candidate.* FROM outbox AS candidate
+        WHERE candidate.reported_at IS NULL
+          AND candidate.dead_lettered_at IS NULL
+          AND candidate.next_attempt_at <= ?
+          AND NOT EXISTS (
+            SELECT 1 FROM outbox AS earlier
+            WHERE earlier.organization_id = candidate.organization_id
+              AND earlier.agent_session_id = candidate.agent_session_id
+              AND earlier.id < candidate.id
+              AND earlier.reported_at IS NULL
+              AND earlier.dead_lettered_at IS NULL
+          )
+        ORDER BY candidate.next_attempt_at ASC, candidate.id ASC
+        LIMIT ?
+      `,
+      )
+      .all(now, limit)
+      .map(mapOutbox);
+  }
+
   recordAttempt(externalId: string, now: number): OutboxItem {
     const current = this.getByExternalId(externalId);
     if (current === null) {

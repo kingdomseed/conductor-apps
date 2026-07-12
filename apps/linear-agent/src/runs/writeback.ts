@@ -202,7 +202,7 @@ export function failRunQuiet(
   const now = ctx.now();
   ctx.db.transaction(() => {
     ctx.repos.runs.failRun(organizationId, agentSessionId, message, now);
-    const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
+    const active = ctx.repos.turns.getInFlightTurn(organizationId, agentSessionId);
     if (active !== null) {
       try {
         ctx.repos.turns.markFailed({
@@ -239,7 +239,7 @@ export function failRunVisible(
     if (transition.kind !== "advanced") {
       return;
     }
-    const active = ctx.repos.turns.getActiveTurn(organizationId, agentSessionId);
+    const active = ctx.repos.turns.getInFlightTurn(organizationId, agentSessionId);
     if (active !== null) {
       try {
         ctx.repos.turns.markFailed({

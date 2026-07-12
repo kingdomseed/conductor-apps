@@ -2,10 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { advanceTurnStatus } from "../../src/domain/turn-status.ts";
 
 describe("advanceTurnStatus", () => {
-  test("allows pending → sent → responded", () => {
-    expect(advanceTurnStatus("pending", "sent")).toEqual({
+  test("allows pending → dispatching → sent → responded", () => {
+    expect(advanceTurnStatus("pending", "dispatching")).toEqual({
       kind: "allowed",
       from: "pending",
+      to: "dispatching",
+    });
+    expect(advanceTurnStatus("dispatching", "sent")).toEqual({
+      kind: "allowed",
+      from: "dispatching",
       to: "sent",
     });
     expect(advanceTurnStatus("sent", "responded")).toEqual({
@@ -15,8 +20,9 @@ describe("advanceTurnStatus", () => {
     });
   });
 
-  test("allows pending/sent → failed", () => {
+  test("allows pending/dispatching/sent → failed", () => {
     expect(advanceTurnStatus("pending", "failed").kind).toBe("allowed");
+    expect(advanceTurnStatus("dispatching", "failed").kind).toBe("allowed");
     expect(advanceTurnStatus("sent", "failed").kind).toBe("allowed");
   });
 

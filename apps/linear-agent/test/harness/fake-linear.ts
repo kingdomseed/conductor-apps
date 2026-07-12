@@ -119,6 +119,10 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
     }
 
     if (query.includes("agentActivityCreate")) {
+      const gate = script.agentActivityCreateGate;
+      if (gate !== undefined) {
+        await gate.wait();
+      }
       const input = asJsonRecord(variables.input);
       const content = asJsonRecord(input.content);
       const type = content.type;

@@ -104,4 +104,86 @@ describe("scenario: stop during pending initial send", () => {
     expect(harness.conductor.messageCount()).toBe(0);
     expect(harness.getRun(agentSessionId)?.phase).toBe("failed");
   });
+
+  test("owner stop waits for an in-flight message POST before canceling", async () => {
+    const createGate = createControllableGate();
+    const harness = await startScenarioHarness({
+      script: {
+        createMessageGate: createGate,
+        workspaceStatuses: [
+          {
+            workspaceId: "ws-scenario-1",
+            status: "ready",
+            updatedAt: new Date().toISOString(),
+            errorMessage: null,
+          },
+        ],
+      },
+    });
+    const agentSessionId = randomUUID();
+    const messagePath = `/v0/sessions/${harness.identity.sessionId}/messages`;
+    const cancelPath = `/v0/sessions/${harness.identity.sessionId}/cancel`;
+
+    try {
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildCreatedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              ownerId: harness.identity.ownerLinearUserId,
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      await waitUntil(() => createGate.waiterCount() === 1, {
+        label: "initial message POST did not enter the controlled in-flight window",
+      });
+
+      const stop = await postWebhook(
+        harness.baseUrl,
+        buildPromptedWebhook({
+          organizationId: harness.identity.organizationId,
+          agentSessionId,
+          userId: harness.identity.ownerLinearUserId,
+          activityId: randomUUID(),
+          body: "",
+          signal: "stop",
+        }),
+      );
+      expect(stop.status).toBe(200);
+      expect(harness.getRun(agentSessionId)?.phase).toBe("failed");
+
+      await harness.app.controlWorker.tick();
+      expect(
+        harness.conductor.requests.filter(
+          (request) => request.method === "POST" && request.path === cancelPath,
+        ),
+      ).toHaveLength(0);
+    } finally {
+      createGate.release();
+    }
+
+    await waitUntil(() => createGate.waiterCount() === 0, {
+      label: "message POST did not settle after gate release",
+    });
+    await harness.pumpUntil(
+      () =>
+        harness.conductor.requests.some(
+          (request) => request.method === "POST" && request.path === cancelPath,
+        ),
+      { label: "cancellation did not run after the in-flight POST settled" },
+    );
+
+    const messageIndex = harness.conductor.requests.findIndex(
+      (request) => request.method === "POST" && request.path === messagePath,
+    );
+    const cancelIndex = harness.conductor.requests.findIndex(
+      (request) => request.method === "POST" && request.path === cancelPath,
+    );
+    expect(messageIndex).toBeGreaterThanOrEqual(0);
+    expect(cancelIndex).toBeGreaterThan(messageIndex);
+    expect(harness.conductor.messageCount()).toBe(1);
+  });
 });

@@ -18,6 +18,8 @@ import {
   type AppContext,
   createOutboxDispatcher,
   drainInflightProvisions,
+  drainInflightTurnDispatches,
+  type RunControlWorker,
   type SessionPoller,
   startRunWorkers,
 } from "./runs/index.ts";
@@ -26,10 +28,30 @@ const VERSION = "0.1.0";
 /** Bound so a hung remote call cannot block process exit forever. */
 const SHUTDOWN_DRAIN_MS = 10_000;
 
+async function settlesBeforeDeadline(
+  operation: () => Promise<unknown>,
+  deadlineAt: number,
+): Promise<boolean> {
+  const remainingMs = Math.max(0, deadlineAt - Date.now());
+  if (remainingMs === 0) {
+    return false;
+  }
+  return await Promise.race([
+    operation().then(() => true),
+    Bun.sleep(remainingMs).then(() => false),
+  ]);
+}
+
+export type StartAppOptions = {
+  /** Test override for the bounded graceful-shutdown drain. */
+  shutdownDrainMs?: number;
+};
+
 export type RunningApp = {
   ctx: AppContext;
   server: AppServer;
   poller: SessionPoller;
+  controlWorker: RunControlWorker;
   stop: () => Promise<void>;
 };
 
@@ -39,8 +61,10 @@ export type RunningApp = {
  */
 export async function startApp(
   env: Record<string, string | undefined> = process.env,
+  options: StartAppOptions = {},
 ): Promise<RunningApp> {
   const config = loadConfig(env);
+  const shutdownDrainMs = options.shutdownDrainMs ?? SHUTDOWN_DRAIN_MS;
 
   if (config.dbPath !== ":memory:") {
     mkdirSync(dirname(config.dbPath), { recursive: true });
@@ -103,10 +127,11 @@ export async function startApp(
     version: VERSION,
     now: Date.now,
     shuttingDown: false,
+    databaseClosed: false,
   };
 
   outboxWorker.start();
-  const { poller, recovery } = startRunWorkers(ctx);
+  const { poller, controlWorker, recovery } = startRunWorkers(ctx);
   const server = createServer({ ctx });
 
   console.log(
@@ -123,31 +148,44 @@ export async function startApp(
     console.log("linear-agent shutting down…");
     server.stop(true);
     poller.stop();
+    controlWorker.stop();
     outboxWorker.stop();
 
-    let drainTimedOut = false;
-    await Promise.race([
-      Promise.all([drainInflightProvisions(ctx), poller.drain(), outboxWorker.drain()]),
-      Bun.sleep(SHUTDOWN_DRAIN_MS).then(() => {
-        drainTimedOut = true;
-      }),
-    ]);
+    const shutdownDeadlineAt = Date.now() + shutdownDrainMs;
+    let drainTimedOut = !(await settlesBeforeDeadline(
+      () =>
+        Promise.all([
+          drainInflightProvisions(ctx),
+          drainInflightTurnDispatches(ctx),
+          poller.drain(),
+          controlWorker.drain(),
+          outboxWorker.drain(),
+        ]),
+      shutdownDeadlineAt,
+    ));
+
+    // The final flush consumes only time left in the original shutdown budget.
+    if (!drainTimedOut) {
+      try {
+        drainTimedOut = !(await settlesBeforeDeadline(
+          () => outboxWorker.tick(),
+          shutdownDeadlineAt,
+        ));
+      } catch (error) {
+        console.error("[shutdown] outbox flush failed", error);
+      }
+    }
     if (drainTimedOut) {
+      outboxWorker.abandonPendingResults();
       console.error(
-        `[shutdown] drain timed out after ${SHUTDOWN_DRAIN_MS}ms; proceeding to close`,
+        `[shutdown] drain timed out after ${shutdownDrainMs}ms; proceeding to close`,
       );
     }
-
-    // Final outbox flush attempt.
-    try {
-      await outboxWorker.tick();
-    } catch (error) {
-      console.error("[shutdown] outbox flush failed", error);
-    }
+    ctx.databaseClosed = true;
     db.close();
   };
 
-  return { ctx, server, poller, stop };
+  return { ctx, server, poller, controlWorker, stop };
 }
 
 async function main(): Promise<void> {

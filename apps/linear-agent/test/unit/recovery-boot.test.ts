@@ -94,6 +94,7 @@ function buildCtx(db: Database): AppContext {
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 
@@ -134,11 +135,17 @@ describe("recoverOnBoot", () => {
       now,
       replaceExistingPending: false,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-sent",
       messageId: "msg-1",
       baselineSessionIndex: 0,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-sent",
+      messageId: "msg-1",
       now,
     });
 
@@ -195,11 +202,17 @@ describe("recoverOnBoot", () => {
       kind: "followup",
       now,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-complete-sent",
       messageId: "msg-follow",
       baselineSessionIndex: 2,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-complete-sent",
+      messageId: "msg-follow",
       now,
     });
 
@@ -224,11 +237,17 @@ describe("provisionRun race recovery", () => {
       now,
       replaceExistingPending: false,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-live-sent",
       messageId: "msg-live",
       baselineSessionIndex: 0,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-live-sent",
+      messageId: "msg-live",
       now,
     });
 

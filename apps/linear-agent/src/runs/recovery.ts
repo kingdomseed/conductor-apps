@@ -90,17 +90,20 @@ export function recoverOnBoot(ctx: AppContext): {
     for (const run of ctx.repos.runs.listRunsByPhase(phase)) {
       // F12: ready + sent turn never reached turn_active — advance so poller resumes.
       if (phase === "ready") {
-        const sent = ctx.repos.turns.getActiveTurn(
+        const inFlight = ctx.repos.turns.getInFlightTurn(
           run.organizationId,
           run.agentSessionId,
         );
-        if (sent !== null) {
-          ctx.repos.runs.advanceRunPhase(
-            run.organizationId,
-            run.agentSessionId,
-            "turn_active",
-            ctx.now(),
-          );
+        if (inFlight !== null) {
+          if (inFlight.status === "sent") {
+            ctx.repos.runs.advanceRunPhase(
+              run.organizationId,
+              run.agentSessionId,
+              "turn_active",
+              ctx.now(),
+            );
+          }
+          // dispatching is reconciled by RunControlWorker before it becomes sent.
           resumed += 1;
           continue;
         }
@@ -117,14 +120,19 @@ export function recoverOnBoot(ctx: AppContext): {
 
   // F11/F12: complete-phase runs with a sent turn or durable pending follow-up.
   for (const run of ctx.repos.runs.listRunsByPhase("complete")) {
-    const sent = ctx.repos.turns.getActiveTurn(run.organizationId, run.agentSessionId);
-    if (sent !== null) {
-      ctx.repos.runs.advanceRunPhase(
-        run.organizationId,
-        run.agentSessionId,
-        "turn_active",
-        ctx.now(),
-      );
+    const inFlight = ctx.repos.turns.getInFlightTurn(
+      run.organizationId,
+      run.agentSessionId,
+    );
+    if (inFlight !== null) {
+      if (inFlight.status === "sent") {
+        ctx.repos.runs.advanceRunPhase(
+          run.organizationId,
+          run.agentSessionId,
+          "turn_active",
+          ctx.now(),
+        );
+      }
       resumed += 1;
       continue;
     }
@@ -136,6 +144,9 @@ export function recoverOnBoot(ctx: AppContext): {
       toResume.push(() =>
         dispatchPendingTurn(ctx, run.organizationId, run.agentSessionId).catch(
           (error: unknown) => {
+            if (ctx.shuttingDown) {
+              return;
+            }
             failRunVisible(
               ctx,
               run.organizationId,

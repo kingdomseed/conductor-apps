@@ -14,6 +14,12 @@ export type Run = {
   promptContext: string | null;
   createCalls: number;
   failureMessage: string | null;
+  cancellationRequestedAt: number | null;
+  cancellationSentAt: number | null;
+  cancellationCompletedAt: number | null;
+  cancellationAttempts: number;
+  cancellationNextAttemptAt: number | null;
+  cancellationLastError: string | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -26,6 +32,8 @@ export type Turn = {
   body: string;
   baselineSessionIndex: number | null;
   status: TurnStatus;
+  dispatchStartedAt: number | null;
+  dispatchNotFoundAt: number | null;
   sentAt: number | null;
   responseActivityId: string | null;
   completedAt: number | null;

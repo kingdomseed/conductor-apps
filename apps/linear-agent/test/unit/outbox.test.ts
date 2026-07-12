@@ -7,6 +7,7 @@ import {
   OutboxRepository,
 } from "../../src/outbox/outbox.ts";
 import { OutboxWorker } from "../../src/outbox/worker.ts";
+import { createControllableGate } from "../harness/gate.ts";
 
 const databases: Database[] = [];
 
@@ -206,6 +207,218 @@ describe("OutboxWorker", () => {
     expect(dead).toHaveLength(1);
     expect(dead[0]?.attempts).toBe(3);
     expect(dead[0]?.attempts).toBeLessThanOrEqual(OUTBOX_MAX_ATTEMPTS);
+  });
+
+  test("a stalled write for one session does not block another session's thought", async () => {
+    const outbox = new OutboxRepository(testDb());
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session-a",
+      kind: "response",
+      externalId: "session-a-response",
+      payloadJson: "{}",
+      now: 0,
+    });
+    outbox.ensureOutboxItem({
+      organizationId: "org",
+      agentSessionId: "session-b",
+      kind: "thought",
+      externalId: "session-b-thought",
+      payloadJson: "{}",
+      now: 0,
+    });
+
+    const stalledResponse = createControllableGate();
+    const seen: string[] = [];
+    const worker = new OutboxWorker({
+      outbox,
+      dispatch: async (item) => {
+        if (item.externalId === "session-a-response") {
+          await stalledResponse.wait();
+        }
+        seen.push(item.externalId);
+      },
+      now: () => 10,
+      onError: () => {},
+    });
+
+    const tick = worker.tick();
+    for (
+      let attempt = 0;
+      attempt < 50 && stalledResponse.waiterCount() === 0;
+      attempt += 1
+    ) {
+      await Bun.sleep(1);
+    }
+
+    try {
+      expect(stalledResponse.waiterCount()).toBe(1);
+      await Bun.sleep(5);
+      expect(seen).toContain("session-b-thought");
+    } finally {
+      stalledResponse.release();
+      await tick;
+    }
+  });
+
+  test("preserves dispatch order and coalesces overlapping ticks", async () => {
+    const outbox = new OutboxRepository(testDb());
+    for (const externalId of ["session-item-1", "session-item-2"]) {
+      outbox.ensureOutboxItem({
+        organizationId: "org",
+        agentSessionId: "session",
+        kind: "thought",
+        externalId,
+        payloadJson: "{}",
+        now: 0,
+      });
+    }
+
+    const firstDispatch = createControllableGate();
+    const started: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const worker = new OutboxWorker({
+      outbox,
+      dispatch: async (item) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        started.push(item.externalId);
+        if (item.externalId === "session-item-1") {
+          await firstDispatch.wait();
+        }
+        active -= 1;
+      },
+      now: () => 10,
+      onError: () => {},
+    });
+
+    const tick = worker.tick();
+    for (
+      let attempt = 0;
+      attempt < 50 && firstDispatch.waiterCount() === 0;
+      attempt += 1
+    ) {
+      await Bun.sleep(1);
+    }
+
+    try {
+      expect(firstDispatch.waiterCount()).toBe(1);
+      expect(started).toEqual(["session-item-1"]);
+      expect(maxActive).toBe(1);
+      expect(worker.tick()).toBe(tick);
+    } finally {
+      firstDispatch.release();
+      await tick;
+    }
+
+    expect(started).toEqual(["session-item-1"]);
+    await worker.tick();
+    expect(started).toEqual(["session-item-1", "session-item-2"]);
+    expect(maxActive).toBe(1);
+  });
+
+  test("a retrying head prevents later same-session items from overtaking", async () => {
+    const outbox = new OutboxRepository(testDb());
+    for (const externalId of ["session-head", "session-later"]) {
+      outbox.ensureOutboxItem({
+        organizationId: "org",
+        agentSessionId: "session",
+        kind: "thought",
+        externalId,
+        payloadJson: "{}",
+        now: 0,
+      });
+    }
+
+    let clock = 0;
+    let failHead = true;
+    const started: string[] = [];
+    const worker = new OutboxWorker({
+      outbox,
+      dispatch: async (item) => {
+        started.push(item.externalId);
+        if (item.externalId === "session-head" && failHead) {
+          throw new Error("linear down");
+        }
+      },
+      now: () => clock,
+      onError: () => {},
+    });
+
+    await worker.tick();
+    expect(started).toEqual(["session-head"]);
+
+    clock = 500;
+    await worker.tick();
+    expect(started).toEqual(["session-head"]);
+
+    clock = computeNextAttemptAt(1, 0);
+    failHead = false;
+    await worker.tick();
+    expect(started).toEqual(["session-head", "session-head"]);
+
+    await worker.tick();
+    expect(started).toEqual(["session-head", "session-head", "session-later"]);
+  });
+
+  test("bounds concurrent writes across sessions", async () => {
+    const outbox = new OutboxRepository(testDb());
+    const gates = new Map(
+      ["session-a", "session-b", "session-c"].map((agentSessionId) => [
+        agentSessionId,
+        createControllableGate(),
+      ]),
+    );
+    for (const agentSessionId of gates.keys()) {
+      outbox.ensureOutboxItem({
+        organizationId: "org",
+        agentSessionId,
+        kind: "thought",
+        externalId: `${agentSessionId}-thought`,
+        payloadJson: "{}",
+        now: 0,
+      });
+    }
+
+    const started: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const worker = new OutboxWorker({
+      outbox,
+      maxConcurrentSessions: 2,
+      dispatch: async (item) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        started.push(item.agentSessionId);
+        await gates.get(item.agentSessionId)?.wait();
+        active -= 1;
+      },
+      now: () => 10,
+      onError: () => {},
+    });
+
+    const tick = worker.tick();
+    for (let attempt = 0; attempt < 50 && started.length < 2; attempt += 1) {
+      await Bun.sleep(1);
+    }
+
+    try {
+      expect(started).toEqual(["session-a", "session-b"]);
+      expect(maxActive).toBe(2);
+
+      gates.get("session-a")?.release();
+      for (let attempt = 0; attempt < 50 && started.length < 3; attempt += 1) {
+        await Bun.sleep(1);
+      }
+      expect(started).toEqual(["session-a", "session-b", "session-c"]);
+      expect(maxActive).toBe(2);
+    } finally {
+      for (const gate of gates.values()) {
+        gate.release();
+      }
+      await tick;
+    }
   });
 
   test("start and stop are idempotent", async () => {

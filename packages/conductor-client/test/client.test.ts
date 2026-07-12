@@ -329,4 +329,53 @@ describe("ConductorClient", () => {
     expect(status.errorMessage).toBeNull();
     expect(status.lastError).toBeNull();
   });
+
+  test("getMessage reads the preallocated message id", async () => {
+    const messageId = "msg-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const sessionId = "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const double = startDouble({
+      [`GET /v0/messages/${messageId}`]: () =>
+        json({
+          id: messageId,
+          sessionId,
+          sessionIndex: 4,
+          type: "user",
+          content: { text: "hello" },
+          receivedAt: "2026-07-10T00:00:00.000Z",
+        }),
+    });
+    doubles.push(double.stop);
+
+    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
+    const message = await client.getMessage(messageId);
+    expect(message.id).toBe(messageId);
+    expect(message.sessionId).toBe(sessionId);
+  });
+
+  test("cancelSession posts no body and validates the cancellation result", async () => {
+    const sessionId = "sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    let requestBody = "not-read";
+    const double = startDouble({
+      [`POST /v0/sessions/${sessionId}/cancel`]: async (request) => {
+        requestBody = await request.text();
+        return json({
+          workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          sessionId,
+          status: "working",
+          canceledQueuedMessages: 1,
+        });
+      },
+    });
+    doubles.push(double.stop);
+
+    const client = new ConductorClient({ apiKey: API_KEY, baseUrl: double.baseUrl });
+    const result = await client.cancelSession(sessionId);
+    expect(requestBody).toBe("");
+    expect(result).toEqual({
+      workspaceId: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      sessionId,
+      status: "working",
+      canceledQueuedMessages: 1,
+    });
+  });
 });

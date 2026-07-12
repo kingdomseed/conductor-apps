@@ -15,6 +15,12 @@ type RunRow = {
   prompt_context: string | null;
   create_calls: number;
   failure_message: string | null;
+  cancellation_requested_at: number | null;
+  cancellation_sent_at: number | null;
+  cancellation_completed_at: number | null;
+  cancellation_attempts: number;
+  cancellation_next_attempt_at: number | null;
+  cancellation_last_error: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -38,6 +44,11 @@ export type ReserveWorkspaceCreateResult =
   | { kind: "reserved"; run: Run }
   | { kind: "lost-race"; run: Run }
   | { kind: "terminal"; run: Run };
+
+export type RecordCancellationResult =
+  | { kind: "recorded"; run: Run }
+  | { kind: "already-complete"; run: Run };
+
 export class RunsRepository {
   constructor(private readonly db: Database) {}
 
@@ -267,6 +278,120 @@ export class RunsRepository {
     return { kind: "advanced", run: updated };
   }
 
+  /** Persist one owner-requested cancellation per run. Repeated Stop is a no-op. */
+  requestCancellation(organizationId: string, agentSessionId: string, now: number): Run {
+    this.db
+      .query(
+        `
+        UPDATE runs
+        SET cancellation_requested_at = COALESCE(cancellation_requested_at, ?),
+            cancellation_next_attempt_at = CASE
+              WHEN cancellation_completed_at IS NULL
+                THEN COALESCE(cancellation_next_attempt_at, ?)
+              ELSE cancellation_next_attempt_at
+            END,
+            updated_at = ?
+        WHERE organization_id = ? AND agent_session_id = ?
+      `,
+      )
+      .run(now, now, now, organizationId, agentSessionId);
+
+    const run = this.getRun(organizationId, agentSessionId);
+    if (run === null) {
+      throw new Error("Run not found when requesting cancellation");
+    }
+    return run;
+  }
+
+  listCancellationsDue(now: number): Run[] {
+    return this.db
+      .query<RunRow, [number]>(
+        `
+        SELECT * FROM runs
+        WHERE cancellation_requested_at IS NOT NULL
+          AND cancellation_completed_at IS NULL
+          AND cancellation_next_attempt_at IS NOT NULL
+          AND cancellation_next_attempt_at <= ?
+        ORDER BY cancellation_next_attempt_at ASC, created_at ASC
+      `,
+      )
+      .all(now)
+      .map(mapRun);
+  }
+
+  recordCancellationAttempt(input: {
+    organizationId: string;
+    agentSessionId: string;
+    sent: boolean;
+    nextAttemptAt: number;
+    lastError: string | null;
+    now: number;
+  }): Run {
+    this.db
+      .query(
+        `
+        UPDATE runs
+        SET cancellation_attempts = cancellation_attempts + 1,
+            cancellation_sent_at = CASE
+              WHEN ? = 1 THEN COALESCE(cancellation_sent_at, ?)
+              ELSE cancellation_sent_at
+            END,
+            cancellation_next_attempt_at = ?,
+            cancellation_last_error = ?,
+            updated_at = ?
+        WHERE organization_id = ?
+          AND agent_session_id = ?
+          AND cancellation_requested_at IS NOT NULL
+          AND cancellation_completed_at IS NULL
+      `,
+      )
+      .run(
+        input.sent ? 1 : 0,
+        input.now,
+        input.nextAttemptAt,
+        input.lastError,
+        input.now,
+        input.organizationId,
+        input.agentSessionId,
+      );
+
+    const run = this.getRun(input.organizationId, input.agentSessionId);
+    if (run === null) {
+      throw new Error("Run not found when recording cancellation attempt");
+    }
+    return run;
+  }
+
+  completeCancellation(
+    organizationId: string,
+    agentSessionId: string,
+    now: number,
+  ): RecordCancellationResult {
+    const result = this.db
+      .query(
+        `
+        UPDATE runs
+        SET cancellation_completed_at = ?,
+            cancellation_next_attempt_at = NULL,
+            cancellation_last_error = NULL,
+            updated_at = ?
+        WHERE organization_id = ?
+          AND agent_session_id = ?
+          AND cancellation_requested_at IS NOT NULL
+          AND cancellation_completed_at IS NULL
+      `,
+      )
+      .run(now, now, organizationId, agentSessionId);
+
+    const run = this.getRun(organizationId, agentSessionId);
+    if (run === null) {
+      throw new Error("Run not found when completing cancellation");
+    }
+    return result.changes === 1
+      ? { kind: "recorded", run }
+      : { kind: "already-complete", run };
+  }
+
   /**
    * Mark a run ambiguous after a crash in the create-response-before-persist
    * window (`create_calls > 0` and no workspace id). Never auto-retried.
@@ -341,6 +466,12 @@ function mapRun(row: RunRow): Run {
     promptContext: row.prompt_context,
     createCalls: row.create_calls,
     failureMessage: row.failure_message,
+    cancellationRequestedAt: row.cancellation_requested_at,
+    cancellationSentAt: row.cancellation_sent_at,
+    cancellationCompletedAt: row.cancellation_completed_at,
+    cancellationAttempts: row.cancellation_attempts,
+    cancellationNextAttemptAt: row.cancellation_next_attempt_at,
+    cancellationLastError: row.cancellation_last_error,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

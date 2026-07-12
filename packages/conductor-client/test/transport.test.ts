@@ -125,6 +125,37 @@ describe("Conductor transport", () => {
     await expect(pending).rejects.toBe(reason);
   });
 
+  test("classifies a request timeout during response body reading", async () => {
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      requestTimeoutMs: 10,
+      fetch: async (_input, init) =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("{"));
+              init?.signal?.addEventListener(
+                "abort",
+                () => controller.error(init.signal?.reason),
+                { once: true },
+              );
+            },
+          }),
+        ),
+    });
+
+    try {
+      await client.identity.get();
+      throw new Error("expected request timeout");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorApiError);
+      if (error instanceof ConductorApiError) {
+        expect(error.kind).toBe("timeout");
+        expect(error.code).toBe("REQUEST_TIMEOUT");
+      }
+    }
+  });
+
   test("retries read-only SQL despite POST and never retries mutations", async () => {
     let sqlAttempts = 0;
     const sqlClient = new ConductorClient({

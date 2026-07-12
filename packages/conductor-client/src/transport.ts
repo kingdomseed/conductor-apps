@@ -154,14 +154,14 @@ async function parseHttpError(
   request: ConductorPreparedRequest,
   response: Response,
   now: number,
-  callerSignal?: AbortSignal,
+  requestSignal?: AbortSignal,
 ): Promise<ConductorApiError> {
   let candidate: unknown = null;
   try {
     candidate = await parseJson(response);
   } catch {
-    if (callerSignal?.aborted === true) {
-      throw callerSignal.reason;
+    if (requestSignal?.aborted === true) {
+      throw requestSignal.reason;
     }
     candidate = null;
   }
@@ -268,17 +268,18 @@ export class ConductorTransport {
 
   async #requestJson(request: ConductorPreparedRequest): Promise<unknown> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      const timeoutSignal = AbortSignal.timeout(this.#requestTimeoutMs);
+      const requestSignal =
+        this.#signal === undefined
+          ? timeoutSignal
+          : AbortSignal.any([this.#signal, timeoutSignal]);
       let response: Response;
       try {
-        const timeoutSignal = AbortSignal.timeout(this.#requestTimeoutMs);
         response = await this.#fetch(`${this.baseUrl}${request.path}`, {
           method: request.method,
           headers: this.#headers(request.body !== undefined),
           ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
-          signal:
-            this.#signal === undefined
-              ? timeoutSignal
-              : AbortSignal.any([this.#signal, timeoutSignal]),
+          signal: requestSignal,
         });
       } catch (error) {
         if (this.#signal?.aborted === true) {
@@ -296,12 +297,18 @@ export class ConductorTransport {
       }
 
       if (!response.ok) {
-        const apiError = await parseHttpError(
-          request,
-          response,
-          this.#now(),
-          this.#signal,
-        );
+        let apiError: ConductorApiError;
+        try {
+          apiError = await parseHttpError(request, response, this.#now(), requestSignal);
+        } catch (error) {
+          if (this.#signal?.aborted === true) {
+            throw this.#signal.reason;
+          }
+          if (timeoutSignal.aborted) {
+            throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
+          }
+          throw error;
+        }
         if (
           mayAutomaticallyRetry(request) &&
           isRetryableStatus(response.status) &&
@@ -324,6 +331,9 @@ export class ConductorTransport {
       } catch {
         if (this.#signal?.aborted === true) {
           throw this.#signal.reason;
+        }
+        if (timeoutSignal.aborted) {
+          throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
         }
         throw new ConductorSchemaError(request.operationId, [
           "(root): response body is not valid JSON",

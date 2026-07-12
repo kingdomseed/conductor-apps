@@ -119,6 +119,22 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     expect(run.exitCode).toBe(130);
   });
 
+  test("request timeout classifies a stalled remote response body as network", async () => {
+    server = Bun.serve({ port: 0, fetch: () => stalledJsonResponse() });
+    const run = await runForTest(
+      ["--json", "--request-timeout", "20ms", "projects", "list"],
+      {
+        remote: true,
+        env: remoteEnvironment(server.port),
+      },
+    );
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { kind: "network", code: "REQUEST_TIMEOUT" },
+    });
+  });
+
   test("SIGINT-style cancellation aborts a stalled raw OpenAPI body", async () => {
     server = Bun.serve({ port: 0, fetch: () => stalledJsonResponse() });
     const controller = new AbortController();

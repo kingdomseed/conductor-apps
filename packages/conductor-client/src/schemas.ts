@@ -66,6 +66,13 @@ export const conductorMessageSchema = z.object({
   state: conductorMessageStateSchema,
 });
 
+export const conductorCancelSessionResultSchema = z.object({
+  workspaceId: z.string().min(1),
+  sessionId: z.string().min(1),
+  status: z.enum(["idle", "working", "error"]),
+  canceledQueuedMessages: z.number().finite(),
+});
+
 export const conductorSessionStatusValueSchema = z.enum(["idle", "working", "error"]);
 
 export const conductorSessionStatusSchema = z.object({
@@ -152,6 +159,9 @@ export type ConductorWorkspaceReference = {
 };
 export type ConductorWorkspaceStatus = z.infer<typeof conductorWorkspaceStatusSchema>;
 export type ConductorMessage = z.infer<typeof conductorMessageSchema>;
+export type ConductorCancelSessionResult = z.infer<
+  typeof conductorCancelSessionResultSchema
+>;
 export type ConductorSessionStatus = z.infer<typeof conductorSessionStatusSchema>;
 export type ConductorTranscriptMessage = z.infer<typeof conductorTranscriptMessageSchema>;
 export type ConductorSessionMessagesPage = z.infer<

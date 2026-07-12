@@ -67,11 +67,17 @@ describe("TurnsRepository", () => {
       body: "first",
       now: 2,
     });
-    turns.markSent({
+    turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "session-1",
       messageId: "msg-1",
       baselineSessionIndex: 4,
+      now: 3,
+    });
+    turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      messageId: "msg-1",
       now: 3,
     });
 
@@ -162,7 +168,7 @@ describe("TurnsRepository", () => {
     expect(turns.getPendingInitialTurn("org-1", "session-1")?.body).toBe("first");
   });
 
-  test("markSent / markResponded / markFailed follow status guards", () => {
+  test("markDispatching / markSent / markResponded follow status guards", () => {
     const db = testDb();
     seedRun(db);
     const turns = new TurnsRepository(db);
@@ -174,11 +180,18 @@ describe("TurnsRepository", () => {
       body: "body",
       now: 2,
     });
-    const sent = turns.markSent({
+    const dispatching = turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "session-1",
       messageId: "msg-1",
       baselineSessionIndex: 7,
+      now: 3,
+    });
+    expect(dispatching.kind).toBe("dispatching");
+    const sent = turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      messageId: "msg-1",
       now: 3,
     });
     expect(sent.kind).toBe("sent");
@@ -208,7 +221,7 @@ describe("TurnsRepository", () => {
     ).toThrow();
   });
 
-  test("markSent aborts quietly when turn is no longer pending", () => {
+  test("markDispatching aborts quietly when turn is no longer pending", () => {
     const db = testDb();
     seedRun(db);
     const turns = new TurnsRepository(db);
@@ -225,7 +238,7 @@ describe("TurnsRepository", () => {
       messageId: "msg-1",
       now: 3,
     });
-    const aborted = turns.markSent({
+    const aborted = turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "session-1",
       messageId: "msg-1",

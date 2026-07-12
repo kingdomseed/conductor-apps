@@ -7,6 +7,7 @@ export {
   type CreateWorkspaceInput,
 } from "./client.ts";
 export {
+  type ConductorCancelSessionResult,
   type ConductorIdentity,
   type ConductorMessage,
   type ConductorSessionMessagesPage,
@@ -17,6 +18,7 @@ export {
   type ConductorWorkspaceStatus,
   conductorAgentContentEnvelopeSchema,
   conductorAuthMethodSchema,
+  conductorCancelSessionResultSchema,
   conductorFinalAnswerContentSchema,
   conductorIdentitySchema,
   conductorLifecycleStepSchema,

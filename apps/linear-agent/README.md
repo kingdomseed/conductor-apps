@@ -11,6 +11,11 @@ Run this self-hosted Linear agent to send issues to Conductor cloud workspaces. 
 5. It sends the Linear issue or follow-up to Conductor.
 6. It posts Conductor's final answer back to Linear.
 
+When the owner stops an active Linear Agent Session, the agent durably requests
+Conductor session cancellation and waits for Conductor to become idle before
+posting the final **Stopped** response. If the process restarts during message
+delivery or cancellation, it reconciles and resumes that work from SQLite.
+
 ## Prerequisites
 
 - A Conductor project and API key
@@ -207,7 +212,10 @@ sqlite3 data/linear-agent.sqlite ".backup 'linear-agent-backup.sqlite'"
 
 ## Stored data and access
 
-The SQLite database stores encrypted Linear OAuth tokens, run state, pending Linear writes, webhook delivery records, and single-use OAuth state values. The database file uses owner-only permissions where the filesystem supports them.
+The SQLite database stores encrypted Linear OAuth tokens, run and turn state,
+pending cancellation and Linear writes, webhook delivery records, and single-use
+OAuth state values. The database file uses owner-only permissions where the
+filesystem supports them.
 
 The app reads the Conductor API key from `.env` and never copies it to SQLite.
 

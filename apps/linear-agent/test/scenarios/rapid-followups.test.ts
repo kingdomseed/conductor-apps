@@ -97,10 +97,8 @@ describe("scenario: rapid owner follow-ups", () => {
         body: "second rapid follow-up",
       }),
     );
-    expect(await second.json()).toMatchObject({ outcome: "prompted-owner-accepted" });
-    await waitUntil(() => messagesGate.waiterCount() === 2, {
-      label: "second dispatcher did not park",
-    });
+    expect(await second.json()).toMatchObject({ outcome: "prompted-owner-queued" });
+    expect(messagesGate.waiterCount()).toBe(1);
 
     messagesGate.release();
     await waitUntil(() => harness.getRun(agentSessionId)?.phase === "turn_active", {
@@ -123,7 +121,7 @@ describe("scenario: rapid owner follow-ups", () => {
     ).toBe("second rapid follow-up");
   });
 
-  test("a prompt queues while the prior sent turn is still creating its message", async () => {
+  test("a prompt queues while the prior turn is dispatching its message", async () => {
     const createMessageGate = createControllableGate();
     createMessageGate.release();
     const { agentSessionId, harness } = await startCompletedRun({
@@ -146,9 +144,9 @@ describe("scenario: rapid owner follow-ups", () => {
     await waitUntil(() => createMessageGate.waiterCount() === 1, {
       label: "first createMessage did not park",
     });
-    expect(harness.getRun(agentSessionId)?.phase).toBe("turn_active");
+    expect(harness.getRun(agentSessionId)?.phase).toBe("complete");
     expect(
-      harness.app.ctx.repos.turns.getActiveTurn(
+      harness.app.ctx.repos.turns.getInFlightTurn(
         harness.identity.organizationId,
         agentSessionId,
       )?.body,

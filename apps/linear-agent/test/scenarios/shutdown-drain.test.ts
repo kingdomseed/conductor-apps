@@ -9,6 +9,80 @@ import {
 } from "../harness/index.ts";
 
 describe("scenario: shutdown drains in-flight work", () => {
+  test("reconciles a dispatching turn that shutdown stopped before its POST", async () => {
+    const messagesGate = createControllableGate();
+    const harness = await startScenarioHarness({
+      persistentDb: true,
+      script: {
+        listSessionMessagesGate: messagesGate,
+        workspaceStatuses: [
+          {
+            workspaceId: "ws-scenario-1",
+            status: "ready",
+            updatedAt: new Date().toISOString(),
+            errorMessage: null,
+          },
+        ],
+      },
+    });
+    const agentSessionId = randomUUID();
+
+    try {
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildCreatedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              ownerId: harness.identity.ownerLinearUserId,
+            }),
+          )
+        ).status,
+      ).toBe(200);
+
+      await waitUntil(() => messagesGate.waiterCount() === 1, {
+        label: "initial turn did not park before reading its transcript baseline",
+      });
+
+      const stopPromise = harness.app.stop();
+      messagesGate.release();
+      await stopPromise;
+    } finally {
+      messagesGate.release();
+    }
+
+    const messagePath = `/v0/sessions/${harness.identity.sessionId}/messages`;
+    expect(
+      harness.conductor.requests.filter(
+        (request) => request.method === "POST" && request.path === messagePath,
+      ),
+    ).toHaveLength(0);
+
+    harness.conductor.setScript({
+      sessionStatuses: [
+        {
+          workspaceId: harness.identity.workspaceId,
+          sessionId: harness.identity.sessionId,
+          status: "idle",
+          updatedAt: new Date().toISOString(),
+          errorMessage: null,
+          lastError: null,
+        },
+      ],
+      transcriptSnapshots: [[]],
+    });
+    await harness.restart();
+    await harness.pumpUntil(
+      () =>
+        harness.getRun(agentSessionId)?.phase === "turn_active" &&
+        harness.conductor.requests.filter(
+          (request) => request.method === "POST" && request.path === messagePath,
+        ).length === 1,
+      { label: "dispatching turn was not reconciled and submitted after restart" },
+    );
+  });
+
   test("persists a workspace returned while shutdown is draining", async () => {
     const createGate = createControllableGate();
     const harness = await startScenarioHarness({

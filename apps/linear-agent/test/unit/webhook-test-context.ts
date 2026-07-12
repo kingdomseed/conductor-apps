@@ -91,6 +91,7 @@ export function buildCtx(db: Database): AppContext {
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 

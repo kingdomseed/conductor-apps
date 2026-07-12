@@ -76,6 +76,12 @@ function stubRun(overrides: Partial<Run> = {}): Run {
     promptContext: "ctx",
     createCalls: 1,
     failureMessage: null,
+    cancellationRequestedAt: null,
+    cancellationSentAt: null,
+    cancellationCompletedAt: null,
+    cancellationAttempts: 0,
+    cancellationNextAttemptAt: null,
+    cancellationLastError: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides,
@@ -116,6 +122,7 @@ function buildCtx(db: Database, config: AppConfig, conductorBaseUrl: string): Ap
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 
@@ -248,6 +255,46 @@ describe("waitForWorkspaceReady", () => {
 });
 
 describe("waitForProvisionedTarget", () => {
+  test("does not read SQLite after shutdown closes it during a poll sleep", async () => {
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(
+      db,
+      stubConfig({
+        conductorStatusPollMs: 30,
+        conductorStatusTimeoutMs: 1_000,
+      }),
+      "http://unused",
+    );
+    ctx.repos.runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-shutdown",
+      ownerLinearUserId: "owner",
+      ownerConductorUserId: "conductor-owner",
+      issueIdentifier: null,
+      promptContext: "ctx",
+      now: Date.now(),
+    });
+
+    const close = setTimeout(() => {
+      ctx.shuttingDown = true;
+      ctx.databaseClosed = true;
+      db.close();
+      const index = databases.indexOf(db);
+      if (index >= 0) {
+        databases.splice(index, 1);
+      }
+    }, 5);
+
+    try {
+      await expect(
+        waitForProvisionedTarget(ctx, "org-1", "session-shutdown"),
+      ).resolves.toBeNull();
+    } finally {
+      clearTimeout(close);
+    }
+  });
+
   test("waits for the configured provisioning timeout, not a two-second cap", async () => {
     const db = openDatabase({ path: ":memory:" });
     databases.push(db);

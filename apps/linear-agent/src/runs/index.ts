@@ -1,10 +1,12 @@
 import type { ParsedAgentSessionEvent } from "../webhooks/schemas.ts";
+import { RunControlWorker } from "./control-worker.ts";
 import { handleCreated } from "./created.ts";
 import { SessionPoller } from "./poller.ts";
 import { handlePrompted } from "./prompted.ts";
 import { recoverOnBoot } from "./recovery.ts";
 import type { AppContext, EventResult } from "./types.ts";
 
+export { RunControlWorker } from "./control-worker.ts";
 export { handleCreated } from "./created.ts";
 export {
   checkRunOwner,
@@ -18,10 +20,12 @@ export { handlePrompted } from "./prompted.ts";
 export {
   dispatchPendingTurn,
   drainInflightProvisions,
+  hasInflightProvision,
   provisionRun,
   routingUrlForRun,
 } from "./provision.ts";
 export { recoverOnBoot } from "./recovery.ts";
+export { drainInflightTurnDispatches } from "./turn-dispatch.ts";
 export type { AppContext, AppRepositories, EventResult } from "./types.ts";
 export {
   OAUTH_SCOPES,
@@ -61,10 +65,13 @@ export async function processAgentSessionEvent(
 
 export function startRunWorkers(ctx: AppContext): {
   poller: SessionPoller;
+  controlWorker: RunControlWorker;
   recovery: { ambiguous: number; resumed: number };
 } {
   const recovery = recoverOnBoot(ctx);
+  const controlWorker = new RunControlWorker({ ctx });
   const poller = new SessionPoller({ ctx });
+  controlWorker.start();
   poller.start();
-  return { poller, recovery };
+  return { poller, controlWorker, recovery };
 }

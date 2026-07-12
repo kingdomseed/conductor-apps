@@ -42,6 +42,9 @@ export async function waitForWorkspaceReady(
   let lastStatus = "unknown";
 
   while (ctx.now() < deadline) {
+    if (ctx.shuttingDown || ctx.databaseClosed) {
+      return "failed";
+    }
     let status: Awaited<ReturnType<typeof ctx.conductor.getWorkspaceStatus>>;
     try {
       status = await ctx.conductor.getWorkspaceStatus(workspaceId);
@@ -56,6 +59,9 @@ export async function waitForWorkspaceReady(
       );
       await Bun.sleep(ctx.config.conductorStatusPollMs);
       continue;
+    }
+    if (ctx.shuttingDown || ctx.databaseClosed) {
+      return "failed";
     }
 
     if (status.workspaceId !== workspaceId) {
@@ -135,11 +141,17 @@ export async function waitForProvisionedTarget(
 ): Promise<Run | null> {
   const deadline = ctx.now() + ctx.config.conductorStatusTimeoutMs;
   while (ctx.now() < deadline) {
+    if (ctx.shuttingDown || ctx.databaseClosed) {
+      return null;
+    }
     const current = ctx.repos.runs.getRun(organizationId, agentSessionId);
     if (current !== null && current.workspaceId !== null) {
       return current;
     }
     await Bun.sleep(ctx.config.conductorStatusPollMs);
+    if (ctx.shuttingDown || ctx.databaseClosed) {
+      return null;
+    }
   }
   return null;
 }

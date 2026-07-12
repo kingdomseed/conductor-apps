@@ -13,6 +13,8 @@ type TurnRow = {
   baseline_session_index: number | null;
   status: string;
   kind: string;
+  dispatch_started_at: number | null;
+  dispatch_not_found_at: number | null;
   sent_at: number | null;
   response_activity_id: string | null;
   completed_at: number | null;
@@ -42,11 +44,22 @@ export type CreatePendingTurnInput = {
   preservePendingMessageId?: string;
 };
 
-export type MarkSentInput = {
+export type MarkDispatchingInput = {
   organizationId: string;
   agentSessionId: string;
   messageId: string;
   baselineSessionIndex: number;
+  now: number;
+};
+
+export type MarkDispatchingResult =
+  | { kind: "dispatching"; turn: Turn }
+  | { kind: "aborted"; turn: Turn };
+
+export type MarkSentInput = {
+  organizationId: string;
+  agentSessionId: string;
+  messageId: string;
   now: number;
 };
 
@@ -158,13 +171,45 @@ export class TurnsRepository {
   }
 
   /**
-   * pending → sent. If the turn was concurrently failed (owner stop) or is
+   * pending → dispatching. If the turn was concurrently failed (owner stop) or is
    * otherwise no longer pending, returns `aborted` so the caller skips
    * createMessage without failing the run again.
    */
-  markSent(input: MarkSentInput): MarkSentResult {
+  markDispatching(input: MarkDispatchingInput): MarkDispatchingResult {
     const current = this.requireTurn(input.messageId);
     if (current.status !== "pending") {
+      return { kind: "aborted", turn: current };
+    }
+
+    const transition = advanceTurnStatus(current.status, "dispatching");
+    if (transition.kind === "rejected") {
+      throw new Error(transition.reason);
+    }
+
+    const result = this.db
+      .query(
+        `
+        UPDATE turns
+        SET status = 'dispatching',
+            baseline_session_index = ?,
+            dispatch_started_at = ?,
+            updated_at = ?
+        WHERE message_id = ? AND status = 'pending'
+      `,
+      )
+      .run(input.baselineSessionIndex, input.now, input.now, input.messageId);
+
+    const turn = this.requireTurn(input.messageId);
+    if (result.changes === 0) {
+      return { kind: "aborted", turn };
+    }
+    return { kind: "dispatching", turn };
+  }
+
+  /** dispatching → sent only after Conductor confirms the message exists. */
+  markSent(input: MarkSentInput): MarkSentResult {
+    const current = this.requireTurn(input.messageId);
+    if (current.status !== "dispatching") {
       return { kind: "aborted", turn: current };
     }
 
@@ -178,19 +223,63 @@ export class TurnsRepository {
         `
         UPDATE turns
         SET status = 'sent',
-            baseline_session_index = ?,
             sent_at = ?,
+            dispatch_not_found_at = NULL,
             updated_at = ?
-        WHERE message_id = ? AND status = 'pending'
+        WHERE message_id = ? AND status = 'dispatching'
       `,
       )
-      .run(input.baselineSessionIndex, input.now, input.now, input.messageId);
+      .run(input.now, input.now, input.messageId);
 
     const turn = this.requireTurn(input.messageId);
     if (result.changes === 0) {
       return { kind: "aborted", turn };
     }
     return { kind: "sent", turn };
+  }
+
+  updateDispatchBaseline(
+    messageId: string,
+    baselineSessionIndex: number,
+    now: number,
+  ): Turn {
+    this.db
+      .query(
+        `
+        UPDATE turns
+        SET baseline_session_index = ?, updated_at = ?
+        WHERE message_id = ? AND status = 'dispatching'
+      `,
+      )
+      .run(baselineSessionIndex, now, messageId);
+    return this.requireTurn(messageId);
+  }
+
+  recordDispatchNotFound(messageId: string, now: number): Turn {
+    this.db
+      .query(
+        `
+        UPDATE turns
+        SET dispatch_not_found_at = COALESCE(dispatch_not_found_at, ?),
+            updated_at = ?
+        WHERE message_id = ? AND status = 'dispatching'
+      `,
+      )
+      .run(now, now, messageId);
+    return this.requireTurn(messageId);
+  }
+
+  resetDispatchNotFound(messageId: string, now: number): Turn {
+    this.db
+      .query(
+        `
+        UPDATE turns
+        SET dispatch_not_found_at = NULL, updated_at = ?
+        WHERE message_id = ? AND status = 'dispatching'
+      `,
+      )
+      .run(now, messageId);
+    return this.requireTurn(messageId);
   }
 
   markResponded(input: MarkRespondedInput): Turn {
@@ -230,7 +319,7 @@ export class TurnsRepository {
         SET status = 'failed',
             completed_at = COALESCE(completed_at, ?),
             updated_at = ?
-        WHERE message_id = ? AND status IN ('pending', 'sent')
+        WHERE message_id = ? AND status IN ('pending', 'dispatching', 'sent')
       `,
       )
       .run(input.now, input.now, input.messageId);
@@ -251,6 +340,51 @@ export class TurnsRepository {
       .get(organizationId, agentSessionId);
 
     return row === null ? null : mapTurn(row);
+  }
+
+  getInFlightTurn(organizationId: string, agentSessionId: string): Turn | null {
+    const row = this.db
+      .query<TurnRow, [string, string]>(
+        `
+        SELECT * FROM turns
+        WHERE organization_id = ? AND agent_session_id = ?
+          AND status IN ('dispatching', 'sent')
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      )
+      .get(organizationId, agentSessionId);
+
+    return row === null ? null : mapTurn(row);
+  }
+
+  getDispatchingTurn(organizationId: string, agentSessionId: string): Turn | null {
+    const row = this.db
+      .query<TurnRow, [string, string]>(
+        `
+        SELECT * FROM turns
+        WHERE organization_id = ? AND agent_session_id = ?
+          AND status = 'dispatching'
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      )
+      .get(organizationId, agentSessionId);
+
+    return row === null ? null : mapTurn(row);
+  }
+
+  listDispatchingTurns(): Turn[] {
+    return this.db
+      .query<TurnRow, []>(
+        `
+        SELECT * FROM turns
+        WHERE status = 'dispatching'
+        ORDER BY dispatch_started_at ASC, created_at ASC
+      `,
+      )
+      .all()
+      .map(mapTurn);
   }
 
   /**
@@ -307,7 +441,7 @@ export class TurnsRepository {
       .map(mapTurn);
   }
 
-  private getByMessageId(messageId: string): Turn | null {
+  getByMessageId(messageId: string): Turn | null {
     const row = this.db
       .query<TurnRow, [string]>("SELECT * FROM turns WHERE message_id = ?")
       .get(messageId);
@@ -339,6 +473,8 @@ function mapTurn(row: TurnRow): Turn {
     body: row.body,
     baselineSessionIndex: row.baseline_session_index,
     status: row.status,
+    dispatchStartedAt: row.dispatch_started_at,
+    dispatchNotFoundAt: row.dispatch_not_found_at,
     sentAt: row.sent_at,
     responseActivityId: row.response_activity_id,
     completedAt: row.completed_at,

@@ -182,6 +182,7 @@ function registerWait(sessions: Command, runtime: CliRuntime): void {
             timeoutMs: options.timeout,
             intervalMs: options.interval,
             signal: runtime.signal,
+            clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
           }),
           ["workspaceId", "sessionId", "status", "updatedAt", "errorMessage"],
         ),

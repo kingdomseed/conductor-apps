@@ -138,7 +138,12 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
     .addHelpText("after", `\nExamples:\n${examplesFor("messages send")}`)
     .action(async (options) => {
       await runtime.execute("messages send", async () => {
-        const message = await readExclusiveText(options, runtime.io, "text");
+        const message = await readExclusiveText(
+          options,
+          runtime.io,
+          "text",
+          runtime.signal,
+        );
         const input = {
           sessionId: options.session,
           messageId: resolveMessageId(options.messageId, options.dryRun === true),
@@ -196,6 +201,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
               timeoutMs: options.timeout,
               intervalMs: options.interval,
               signal: runtime.signal,
+              clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
             },
           );
         } catch (error) {

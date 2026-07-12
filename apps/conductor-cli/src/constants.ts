@@ -7,7 +7,6 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_WAIT_TIMEOUT_MS = 30 * 60 * 1_000;
 export const DEFAULT_POLL_INTERVAL_MS = 2_000;
 export const MAX_ALL_ITEMS = 10_000;
-export const MAX_ALL_PAGES = 100;
 
 export const EXIT_CODES = {
   success: 0,

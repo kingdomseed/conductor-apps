@@ -15,6 +15,7 @@ export type PollOptions = {
   timeoutMs?: number;
   intervalMs?: number;
   signal?: AbortSignal;
+  clientForTimeout?: (timeoutMs: number) => CloudClient;
 };
 
 type TranscriptBaseline = { sessionIndex: number; after?: string };
@@ -25,8 +26,10 @@ export async function waitForWorkspace(
   io: CliIo,
   options: PollOptions,
 ): Promise<unknown> {
-  return pollUntil(io, options, async () => {
-    const status = await client.workspaces.status({ workspaceId });
+  return pollUntil(io, options, async (remainingMs) => {
+    const status = await pollClient(client, options, remainingMs()).workspaces.status({
+      workspaceId,
+    });
     const value = fieldString(status, "status");
     if (value === "ready") {
       return { done: true, value: status };
@@ -47,8 +50,10 @@ export async function waitForSession(
   io: CliIo,
   options: PollOptions,
 ): Promise<unknown> {
-  return pollUntil(io, options, async () => {
-    const status = await client.sessions.status({ sessionId });
+  return pollUntil(io, options, async (remainingMs) => {
+    const status = await pollClient(client, options, remainingMs()).sessions.status({
+      sessionId,
+    });
     const value = fieldString(status, "status");
     if (value === "idle") {
       return { done: true, value: status };
@@ -84,8 +89,8 @@ export async function waitForFinalAnswer(
 ): Promise<{ text: string; sessionIndex: number; messages: unknown[] }> {
   let after = baseline.after;
   const messages: unknown[] = [];
-  return pollUntil(io, options, async () => {
-    const response = await client.messages.list({
+  return pollUntil(io, options, async (remainingMs) => {
+    const response = await pollClient(client, options, remainingMs()).messages.list({
       sessionId,
       limit: 100,
       ...(after === undefined ? {} : { after }),
@@ -100,7 +105,9 @@ export async function waitForFinalAnswer(
     const parsedMessages = parseTranscriptMessages(messages);
     const sentIndex = correlatedMessageIndex(parsedMessages, messageId);
     if (sentIndex === undefined) {
-      const session = await client.sessions.status({ sessionId });
+      const session = await pollClient(client, options, remainingMs()).sessions.status({
+        sessionId,
+      });
       if (fieldString(session, "status") === "error") {
         throw remoteTerminalError("Session", "error", session);
       }
@@ -143,7 +150,9 @@ export async function waitForFinalAnswer(
         },
       );
     }
-    const session = await client.sessions.status({ sessionId });
+    const session = await pollClient(client, options, remainingMs()).sessions.status({
+      sessionId,
+    });
     if (fieldString(session, "status") === "error") {
       throw remoteTerminalError("Session", "error", session);
     }
@@ -192,16 +201,39 @@ function ambiguousCorrelation(debugMessage: string): CliError {
 async function pollUntil<T>(
   io: CliIo,
   options: PollOptions,
-  check: () => Promise<{ done: true; value: T } | { done: false }>,
+  check: (
+    remainingMs: () => number,
+  ) => Promise<{ done: true; value: T } | { done: false }>,
 ): Promise<T> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS;
   const intervalMs = options.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const deadline = io.now() + timeoutMs;
+  const remainingMs = (): number => {
+    const remaining = deadline - io.now();
+    if (remaining <= 0) {
+      throw timeoutError(`Timed out after ${timeoutMs}ms.`);
+    }
+    return remaining;
+  };
   while (io.now() <= deadline) {
     if (options.signal?.aborted === true) {
       throw interruptedError();
     }
-    const result = await check();
+    if (deadline - io.now() <= 0) {
+      break;
+    }
+    let result: { done: true; value: T } | { done: false };
+    try {
+      result = await check(remainingMs);
+    } catch (error) {
+      if (isAborted(options.signal)) {
+        throw interruptedError(error);
+      }
+      if (io.now() >= deadline || isTimeoutAbort(error)) {
+        throw timeoutError(`Timed out after ${timeoutMs}ms.`);
+      }
+      throw error;
+    }
     if (result.done) {
       return result.value;
     }
@@ -212,6 +244,22 @@ async function pollUntil<T>(
     await io.sleep(Math.min(intervalMs, remaining), options.signal);
   }
   throw timeoutError(`Timed out after ${timeoutMs}ms.`);
+}
+
+function pollClient(
+  client: CloudClient,
+  options: PollOptions,
+  remainingMs: number,
+): CloudClient {
+  return options.clientForTimeout?.(remainingMs) ?? client;
+}
+
+function isTimeoutAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "TimeoutError";
+}
+
+function isAborted(signal: AbortSignal | undefined): signal is AbortSignal {
+  return signal?.aborted === true;
 }
 
 function parseTranscriptMessages(

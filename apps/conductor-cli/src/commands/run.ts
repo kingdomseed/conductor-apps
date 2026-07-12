@@ -43,7 +43,12 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
     .addHelpText("after", `\nExamples:\n${examplesFor("run")}`)
     .action(async (options) => {
       await runtime.execute("run", async () => {
-        const message = await readExclusiveText(options, runtime.io, "text");
+        const message = await readExclusiveText(
+          options,
+          runtime.io,
+          "text",
+          runtime.signal,
+        );
         const env = await readEnvironmentFile(options.envFile);
         const workspaceInput = workspaceCreationInput({
           ...(options.project === undefined ? {} : { project: options.project }),
@@ -81,6 +86,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
             timeoutMs: remainingTime(deadline, runtime.io.now()),
             intervalMs: options.interval,
             signal: runtime.signal,
+            clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
           });
         } catch (error) {
           throw withRecoveryDetails(error, {
@@ -123,6 +129,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
               timeoutMs: remainingTime(deadline, runtime.io.now()),
               intervalMs: options.interval,
               signal: runtime.signal,
+              clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
             },
           );
         } catch (error) {

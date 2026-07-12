@@ -3,6 +3,7 @@ import {
   ConductorApiError,
   ConductorClient,
   ConductorConfigurationError,
+  ConductorSchemaError,
 } from "../src/index.ts";
 
 const API_KEY = "test-api-key";
@@ -152,6 +153,59 @@ describe("Conductor transport", () => {
       if (error instanceof ConductorApiError) {
         expect(error.kind).toBe("timeout");
         expect(error.code).toBe("REQUEST_TIMEOUT");
+      }
+    }
+  });
+
+  test("retries successful responses whose body stream fails as network errors", async () => {
+    let attempts = 0;
+    const sleeps: number[] = [];
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        attempts += 1;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.error(new TypeError("connection reset while reading body"));
+            },
+          }),
+        );
+      },
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds);
+      },
+    });
+
+    try {
+      await client.identity.get();
+      throw new Error("expected network failure");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorApiError);
+      if (error instanceof ConductorApiError) {
+        expect(error.kind).toBe("network");
+        expect(error.code).toBe("NETWORK_ERROR");
+        expect(error.retryable).toBeTrue();
+      }
+    }
+    expect(attempts).toBe(3);
+    expect(sleeps).toEqual([250, 500]);
+  });
+
+  test("classifies a completed malformed response body as schema drift", async () => {
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => new Response("{"),
+    });
+
+    try {
+      await client.identity.get();
+      throw new Error("expected schema drift");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorSchemaError);
+      if (error instanceof ConductorSchemaError) {
+        expect(error.operationId).toBe("me.get");
+        expect(error.issues).toEqual(["(root): response body is not valid JSON"]);
       }
     }
   });

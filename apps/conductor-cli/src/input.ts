@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { CliError, usageError } from "./errors.ts";
 import { isRecord } from "./output.ts";
+import { isSensitiveKey } from "./redaction.ts";
 import type { CliIo, UnknownRecord } from "./types.ts";
 
 const DURATION_PATTERN = /^(\d+)(ms|s|m|h)?$/;
@@ -58,6 +59,7 @@ export async function readExclusiveText(
   values: { text?: string; file?: string; stdin?: boolean },
   io: CliIo,
   label: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const selected = [
     values.text === undefined ? null : "text",
@@ -67,7 +69,7 @@ export async function readExclusiveText(
   if (selected.length !== 1) {
     throw usageError(`Provide exactly one of --${label}, --file, or --stdin.`);
   }
-  const text = await selectedText(values, io);
+  const text = await selectedText(values, io, signal);
   if (text.trim().length === 0) {
     throw usageError(`${label} must not be empty.`);
   }
@@ -77,6 +79,7 @@ export async function readExclusiveText(
 async function selectedText(
   values: { text?: string; file?: string; stdin?: boolean },
   io: CliIo,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (values.text !== undefined) {
     return values.text;
@@ -89,14 +92,49 @@ async function selectedText(
     }
   }
   try {
-    return await readStream(io.stdin);
+    return await readStream(io.stdin, signal);
   } catch (error) {
+    if (signal?.aborted === true) {
+      throw signal.reason;
+    }
     throw inputReadError("Could not read stdin.", "unreadable_stdin", error);
   }
 }
 
-export async function readStream(stream: ReadableStream<Uint8Array>): Promise<string> {
-  return new Response(stream).text();
+export async function readStream(
+  stream: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  const onAbort = (): void => {
+    void reader.cancel(signal?.reason).catch(() => undefined);
+  };
+  if (signal?.aborted === true) {
+    await reader.cancel(signal.reason);
+    throw signal.reason;
+  }
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (isAborted(signal)) {
+        throw signal.reason;
+      }
+      if (chunk.done) {
+        return chunks.join("") + decoder.decode();
+      }
+      chunks.push(decoder.decode(chunk.value, { stream: true }));
+    }
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    reader.releaseLock();
+  }
+}
+
+function isAborted(signal: AbortSignal | undefined): signal is AbortSignal {
+  return signal?.aborted === true;
 }
 
 export async function readEnvironmentFile(
@@ -187,10 +225,4 @@ export function redactRequest(value: unknown, key = "", redactStrings = false): 
     }
   }
   return result;
-}
-
-function isSensitiveKey(key: string): boolean {
-  return /^(apiKey|authorization|message|prompt|query|text|token|secret|password)$/i.test(
-    key,
-  );
 }

@@ -16,6 +16,7 @@ import { LinearTokenProvider } from "../../src/linear/tokens.ts";
 import { OutboxRepository, OutboxWorker } from "../../src/outbox/index.ts";
 import { createOutboxDispatcher } from "../../src/runs/index.ts";
 import {
+  applyLinearWorkspaceName,
   waitForProvisionedTarget,
   waitForWorkspaceReady,
 } from "../../src/runs/provision-target.ts";
@@ -127,6 +128,43 @@ function buildCtx(db: Database, config: AppConfig, conductorBaseUrl: string): Ap
     databaseClosed: false,
   };
 }
+
+describe("applyLinearWorkspaceName", () => {
+  test("leaves a hosted workspace with no name unchanged", async () => {
+    let renameCalls = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch(request): Response {
+        const url = new URL(request.url);
+        if (request.method === "GET" && url.pathname === "/v0/workspaces/ws-1") {
+          return Response.json({
+            id: "ws-1",
+            name: null,
+            createdAt: new Date().toISOString(),
+            deepLink: "https://conductor.build/ws-1",
+          });
+        }
+        if (request.method === "POST" && url.pathname === "/v0/workspaces/ws-1/rename") {
+          renameCalls += 1;
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+    servers.push(server);
+    const port = server.port;
+    if (port === undefined) {
+      throw new Error("test server missing port");
+    }
+
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(db, stubConfig(), `http://127.0.0.1:${port}`);
+
+    await applyLinearWorkspaceName(ctx, "ws-1");
+
+    expect(renameCalls).toBe(0);
+  });
+});
 
 describe("waitForWorkspaceReady", () => {
   test("retries transient status-read failures until ready", async () => {

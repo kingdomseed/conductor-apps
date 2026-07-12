@@ -1,4 +1,4 @@
-import { MAX_ALL_ITEMS, MAX_ALL_PAGES } from "./constants.ts";
+import { MAX_ALL_ITEMS } from "./constants.ts";
 import { CliError } from "./errors.ts";
 import { isRecord } from "./output.ts";
 
@@ -36,14 +36,15 @@ export async function listWithAll(
   }
   const data: unknown[] = [];
   let offset = options.offset ?? 0;
-  let pages = 0;
-  while (pages < MAX_ALL_PAGES && data.length < MAX_ALL_ITEMS) {
+  while (data.length < MAX_ALL_ITEMS) {
     const remaining = MAX_ALL_ITEMS - data.length;
     const requested = options.limit ?? 100;
     const limit = Math.min(requested, remaining);
     const page = parsePage(await fetchPage({ limit, offset }));
+    if (page.data.length > remaining) {
+      throw paginationLimitExceeded();
+    }
     data.push(...page.data);
-    pages += 1;
     if (!page.hasMore) {
       return { ...page.raw, data, offset: options.offset ?? 0, hasMore: false };
     }
@@ -52,7 +53,11 @@ export async function listWithAll(
     }
     offset += page.data.length;
   }
-  throw new CliError(`--all exceeded the safety bound of ${MAX_ALL_ITEMS} items.`, {
+  throw paginationLimitExceeded();
+}
+
+function paginationLimitExceeded(): CliError {
+  return new CliError(`--all exceeded the safety bound of ${MAX_ALL_ITEMS} items.`, {
     kind: "api",
     code: "pagination_limit_exceeded",
     exitCode: 5,

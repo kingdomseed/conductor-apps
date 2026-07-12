@@ -142,12 +142,15 @@ function isAbortOrTimeoutError(error: unknown): boolean {
   );
 }
 
-async function parseJson(response: Response): Promise<unknown> {
-  const text = await response.text();
+function parseJsonText(text: string): unknown {
   if (text.length === 0) {
     return null;
   }
   return JSON.parse(text);
+}
+
+async function parseJson(response: Response): Promise<unknown> {
+  return parseJsonText(await response.text());
 }
 
 async function parseHttpError(
@@ -226,6 +229,10 @@ function mayAutomaticallyRetry(request: ConductorPreparedRequest): boolean {
   );
 }
 
+function retryDelay(attempt: number): number {
+  return Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
+}
+
 export class ConductorTransport {
   readonly baseUrl: string;
   readonly #apiKey: string;
@@ -287,10 +294,7 @@ export class ConductorTransport {
         }
         const transportFailure = transportError(request, error, this.#requestTimeoutMs);
         if (mayAutomaticallyRetry(request) && attempt < MAX_ATTEMPTS) {
-          await this.#sleep(
-            Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS),
-            this.#signal,
-          );
+          await this.#sleep(retryDelay(attempt), this.#signal);
           continue;
         }
         throw transportFailure;
@@ -315,10 +319,7 @@ export class ConductorTransport {
           attempt < MAX_ATTEMPTS
         ) {
           await this.#sleep(
-            Math.min(
-              apiError.retryAfterMs ?? BASE_RETRY_DELAY_MS * 2 ** (attempt - 1),
-              MAX_RETRY_DELAY_MS,
-            ),
+            Math.min(apiError.retryAfterMs ?? retryDelay(attempt), MAX_RETRY_DELAY_MS),
             this.#signal,
           );
           continue;
@@ -326,15 +327,27 @@ export class ConductorTransport {
         throw apiError;
       }
 
+      let responseText: string;
       try {
-        return await parseJson(response);
-      } catch {
+        responseText = await response.text();
+      } catch (error) {
         if (this.#signal?.aborted === true) {
           throw this.#signal.reason;
         }
         if (timeoutSignal.aborted) {
           throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
         }
+        const transportFailure = transportError(request, error, this.#requestTimeoutMs);
+        if (mayAutomaticallyRetry(request) && attempt < MAX_ATTEMPTS) {
+          await this.#sleep(retryDelay(attempt), this.#signal);
+          continue;
+        }
+        throw transportFailure;
+      }
+
+      try {
+        return parseJsonText(responseText);
+      } catch {
         throw new ConductorSchemaError(request.operationId, [
           "(root): response body is not valid JSON",
         ]);

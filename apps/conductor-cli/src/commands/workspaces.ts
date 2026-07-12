@@ -132,6 +132,7 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
             timeoutMs: options.timeout,
             intervalMs: options.interval,
             signal: runtime.signal,
+            clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
           });
         } catch (error) {
           throw withRecoveryDetails(error, {
@@ -254,6 +255,7 @@ function registerWait(workspaces: Command, runtime: CliRuntime): void {
             timeoutMs: options.timeout,
             intervalMs: options.interval,
             signal: runtime.signal,
+            clientForTimeout: (timeoutMs) => runtime.pollingClient(timeoutMs),
           }),
           ["workspaceId", "status", "lifecycleStep", "updatedAt", "errorMessage"],
         ),

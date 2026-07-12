@@ -56,7 +56,7 @@ export const conductorProjectSchema = z
 export const conductorWorkspaceSchema = z
   .object({
     id: workspaceIdSchema,
-    name: nonEmptyStringSchema,
+    name: nullableOptionalStringSchema,
     createdAt: nonEmptyStringSchema,
     deepLink: nonEmptyStringSchema,
     creatorId: nullableOptionalStringSchema,

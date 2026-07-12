@@ -135,6 +135,43 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     });
   });
 
+  test("wait timeout bounds an in-flight polling request", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: async () => {
+        await Bun.sleep(10_000);
+        return Response.json({
+          workspaceId: "workspace_test",
+          status: "initializing",
+          updatedAt: "2026-07-12T00:00:00Z",
+        });
+      },
+    });
+    const startedAt = performance.now();
+    const run = await runForTest(
+      [
+        "--json",
+        "workspaces",
+        "wait",
+        "workspace_test",
+        "--timeout",
+        "20ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        remote: true,
+        env: remoteEnvironment(server.port),
+      },
+    );
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { kind: "network", code: "timeout" },
+    });
+  });
+
   test("SIGINT-style cancellation aborts a stalled raw OpenAPI body", async () => {
     server = Bun.serve({ port: 0, fetch: () => stalledJsonResponse() });
     const controller = new AbortController();

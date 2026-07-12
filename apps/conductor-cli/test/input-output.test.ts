@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CliError } from "../src/errors.ts";
 import {
   parseDuration,
   parseNonNegativeInteger,
@@ -6,7 +7,8 @@ import {
   redactRequest,
   resolveMessageId,
 } from "../src/input.ts";
-import { redactDiagnostic, renderList, stableJson } from "../src/output.ts";
+import { redactDiagnostic, renderList, stableJson, writeError } from "../src/output.ts";
+import type { CliIo } from "../src/types.ts";
 
 describe("input boundaries", () => {
   test("parses supported durations and integers", () => {
@@ -80,5 +82,59 @@ describe("diagnostic redaction", () => {
     expect(redacted).not.toContain("signature-secret");
     expect(redacted).toContain("safe=visible");
     expect(redacted).toContain("[REDACTED]");
+  });
+
+  test("redacts structured error details by sensitive key without changing safe fields", () => {
+    const stdout: string[] = [];
+    const io: CliIo = {
+      env: {},
+      stdin: new ReadableStream<Uint8Array>(),
+      stdout: (value) => stdout.push(value),
+      stderr: () => undefined,
+      now: () => 0,
+      sleep: async () => undefined,
+    };
+    const details = {
+      status: "failed",
+      count: 2,
+      nested: {
+        prompt: "private prompt",
+        query: "SELECT private_data",
+        token: "ordinary-looking-token-value",
+        safe: "visible",
+      },
+      items: [{ message: "private message", id: "event_123" }],
+      credentialLikeValue: "sk_not_safe",
+    };
+
+    writeError(
+      io,
+      "messages send",
+      new CliError("Request failed.", {
+        kind: "api",
+        code: "remote_failure",
+        exitCode: 5,
+        details,
+      }),
+      true,
+      false,
+    );
+
+    const serialized = stdout.join("");
+    expect(serialized).not.toContain("private prompt");
+    expect(serialized).not.toContain("SELECT private_data");
+    expect(serialized).not.toContain("ordinary-looking-token-value");
+    expect(serialized).not.toContain("private message");
+    expect(serialized).not.toContain("sk_not_safe");
+    expect(JSON.parse(serialized)).toMatchObject({
+      error: {
+        details: {
+          status: "failed",
+          count: 2,
+          nested: { safe: "visible" },
+          items: [{ id: "event_123" }],
+        },
+      },
+    });
   });
 });

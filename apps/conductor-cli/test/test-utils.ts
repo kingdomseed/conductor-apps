@@ -270,6 +270,7 @@ export type TestRunOptions = {
   client?: CloudClient;
   remote?: boolean;
   stdin?: string;
+  stdinStream?: ReadableStream<Uint8Array>;
   signal?: AbortSignal;
   sleep?: CliIo["sleep"];
   now?: () => number;
@@ -285,7 +286,7 @@ export async function runForTest(
   let clock = 0;
   const io: CliIo = {
     env: options.env ?? { CONDUCTOR_API_KEY: "test_api_key" },
-    stdin: new Blob([options.stdin ?? ""]).stream(),
+    stdin: options.stdinStream ?? new Blob([options.stdin ?? ""]).stream(),
     stdout: (text) => {
       stdout += text;
     },

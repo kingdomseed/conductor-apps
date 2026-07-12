@@ -617,6 +617,32 @@ describe("input and error boundaries", () => {
 });
 
 describe("polling, follow, and composite workflows", () => {
+  test("SIGINT-style cancellation aborts stdin reads for send and run", async () => {
+    const commands = [
+      ["--json", "messages", "send", "--session", "session_test", "--stdin"],
+      ["--json", "run", "--project", "project_test", "--stdin"],
+    ] as const;
+    for (const argv of commands) {
+      const controller = new AbortController();
+      const stdinStream = new ReadableStream<Uint8Array>({});
+      const pending = runForTest(argv, {
+        signal: controller.signal,
+        stdinStream,
+      });
+      setTimeout(
+        () => controller.abort(new DOMException("Interrupted", "AbortError")),
+        10,
+      );
+      const run = await pending;
+      expect(run.exitCode).toBe(130);
+      expect(run.stderr).toBe("");
+      expect(parseEnvelope(run.stdout)).toMatchObject({
+        ok: false,
+        error: { kind: "interrupted", code: "interrupted" },
+      });
+    }
+  });
+
   test("follow emits NDJSON and exits 130 cleanly on interruption", async () => {
     const controller = new AbortController();
     let calls = 0;

@@ -16,12 +16,16 @@ export async function applyLinearWorkspaceName(
 ): Promise<void> {
   try {
     const workspace = await ctx.conductor.workspaces.get({ workspaceId });
-    const baseName = workspace.name.split("/").at(-1)?.trim();
+    const workspaceName = workspace.name;
+    if (workspaceName === null || workspaceName === undefined) {
+      return;
+    }
+    const baseName = workspaceName.split("/").at(-1)?.trim();
     if (baseName === undefined || baseName === "") {
       return;
     }
     const desiredName = `${WORKSPACE_NAME_PREFIX}/${baseName}`;
-    if (workspace.name === desiredName) {
+    if (workspaceName === desiredName) {
       return;
     }
     await ctx.conductor.workspaces.rename({ workspaceId, name: desiredName });

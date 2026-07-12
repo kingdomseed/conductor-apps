@@ -332,6 +332,44 @@ describe("ConductorClient", () => {
     });
   });
 
+  test("workspace responses preserve nullable or missing names and unknown fields", async () => {
+    const double = startDouble({
+      "GET /v0/projects/proj-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/workspaces": () =>
+        json({
+          data: [
+            {
+              id: "ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              name: null,
+              createdAt: "2026-07-10T00:00:00.000Z",
+              deepLink: "conductor://workspace/ws-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              futureField: { preserved: true },
+            },
+            {
+              id: "ws-bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+              createdAt: "2026-07-10T00:00:01.000Z",
+              deepLink: "conductor://workspace/ws-bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+            },
+          ],
+          offset: 0,
+          hasMore: false,
+        }),
+    });
+    doubles.push(double.stop);
+
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+    const page = await client.workspaces.list({
+      projectId: "proj-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    });
+
+    expect(page.data[0]?.name).toBeNull();
+    expect(page.data[0]?.futureField).toEqual({ preserved: true });
+    expect(page.data[1]?.name).toBeUndefined();
+  });
+
   test("renameWorkspace posts the new name and returns the reference", async () => {
     let captured: unknown = null;
     const double = startDouble({

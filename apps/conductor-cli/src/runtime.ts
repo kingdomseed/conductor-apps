@@ -56,6 +56,14 @@ export class CliRuntime {
     return this.#client;
   }
 
+  pollingClient(timeoutMs: number): CloudClient {
+    const deadlineSignal = AbortSignal.timeout(Math.max(1, Math.ceil(timeoutMs)));
+    return this.#clientFactory(
+      this.config(),
+      AbortSignal.any([this.signal, deadlineSignal]),
+    );
+  }
+
   async execute(
     fallbackPath: string,
     action: () => Promise<CommandExecution>,

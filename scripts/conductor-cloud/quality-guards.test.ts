@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { verifyErrorEnvelope } from "./compiled-invocation.ts";
 import { startFakeApi } from "./fake-api.ts";
 import {
+  normalizeBlockingFindingIds,
   sanitizeCodeRabbit,
   sanitizeLiveAcceptance,
   sanitizeReview,
   validateCodeRabbitForShip,
+  validateEvidenceCommits,
   validateLiveAcceptanceForShip,
 } from "./finalize-proof.ts";
 import { repoRoot, writeJson } from "./lib.ts";
@@ -74,6 +76,36 @@ describe("Conductor Cloud quality guards", () => {
         rawBody: { secret: true },
       }),
     ).toThrow("email, rawBody");
+  });
+
+  test("proof finalizer rejects empty blockers and invalid evidence metadata", () => {
+    expect(normalizeBlockingFindingIds(["", "   ", " finding-1 ", "finding-1"])).toEqual([
+      "finding-1",
+    ]);
+    expect(() =>
+      sanitizeLiveAcceptance({
+        ...completeLiveAcceptance(),
+        steps: [{ name: "identity", status: "pass", durationMs: -1 }],
+      }),
+    ).toThrow("missing durationMs");
+    expect(() =>
+      validateEvidenceCommits(
+        "commit",
+        { commit: "other" },
+        [{ commit: "commit" }],
+        { commit: "commit" },
+        { commit: "commit" },
+      ),
+    ).toThrow("OpenAPI coverage and provenance commits differ");
+    expect(() =>
+      validateEvidenceCommits(
+        "commit",
+        { commit: "commit" },
+        [{ commit: "other" }],
+        { commit: "commit" },
+        { commit: "commit" },
+      ),
+    ).toThrow("Review 1 and provenance commits differ");
   });
 
   test("finalizer reports a missing --proofs argument before filesystem access", async () => {

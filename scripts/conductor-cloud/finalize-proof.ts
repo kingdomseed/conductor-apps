@@ -49,7 +49,9 @@ async function main(): Promise<void> {
     values.coderabbit === undefined
       ? undefined
       : sanitizeCodeRabbit(await readObject(resolve(values.coderabbit)));
-  const blockingFindingIds = [...new Set(values.blocking ?? [])].sort();
+  const blockingFindingIds = normalizeBlockingFindingIds(values.blocking ?? []);
+
+  validateEvidenceCommits(commit, coverage, reviews, live, codeRabbit);
 
   if (verdict === "ship") {
     requirePass(shipcheck, "shipcheck");
@@ -67,9 +69,6 @@ async function main(): Promise<void> {
     ]);
     const seenLenses = new Set<string>();
     for (const [index, review] of reviews.entries()) {
-      if (requiredString(review, "commit", `review ${index + 1}`) !== commit) {
-        throw new Error(`Review ${index + 1} and provenance commits differ.`);
-      }
       const lens = requiredString(review, "lens", `review ${index + 1}`);
       if (!expectedLenses.has(lens) || seenLenses.has(lens)) {
         throw new Error(`Review ${index + 1} has an unexpected or duplicate lens.`);
@@ -96,9 +95,6 @@ async function main(): Promise<void> {
     }
     requirePass(live, "live acceptance");
     validateLiveAcceptanceForShip(live);
-    if (requiredString(live, "commit", "live acceptance") !== commit) {
-      throw new Error("Live acceptance and provenance commits differ.");
-    }
     verifyExecutableHash(
       provenance,
       requiredString(live, "binarySha256", "live acceptance"),
@@ -196,7 +192,11 @@ export function sanitizeLiveAcceptance(live: JsonRecord): JsonRecord {
     }
     const context = `live acceptance step ${index + 1}`;
     assertExactKeys(step, ["name", "status", "durationMs"], context);
-    if (typeof step.durationMs !== "number" || !Number.isFinite(step.durationMs)) {
+    if (
+      typeof step.durationMs !== "number" ||
+      !Number.isFinite(step.durationMs) ||
+      step.durationMs < 0
+    ) {
       throw new Error(`${context} is missing durationMs.`);
     }
     return {
@@ -217,6 +217,35 @@ export function sanitizeLiveAcceptance(live: JsonRecord): JsonRecord {
     cleanup: requiredString(live, "cleanup", "live acceptance"),
     verdict: requiredString(live, "verdict", "live acceptance"),
   };
+}
+
+export function normalizeBlockingFindingIds(values: readonly string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort();
+}
+
+export function validateEvidenceCommits(
+  commit: string,
+  coverage: JsonRecord | undefined,
+  reviews: readonly JsonRecord[],
+  live: JsonRecord | undefined,
+  codeRabbit: JsonRecord | undefined,
+): void {
+  validateEvidenceCommit(commit, coverage, "OpenAPI coverage");
+  for (const [index, review] of reviews.entries()) {
+    validateEvidenceCommit(commit, review, `Review ${index + 1}`);
+  }
+  validateEvidenceCommit(commit, live, "Live acceptance");
+  validateEvidenceCommit(commit, codeRabbit, "CodeRabbit review");
+}
+
+function validateEvidenceCommit(
+  commit: string,
+  evidence: JsonRecord | undefined,
+  context: string,
+): void {
+  if (evidence !== undefined && requiredString(evidence, "commit", context) !== commit) {
+    throw new Error(`${context} and provenance commits differ.`);
+  }
 }
 
 export function sanitizeCodeRabbit(review: JsonRecord): JsonRecord {

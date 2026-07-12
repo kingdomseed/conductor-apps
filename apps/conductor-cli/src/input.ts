@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { CliError, usageError } from "./errors.ts";
 import { isRecord } from "./output.ts";
-import { isSensitiveKey } from "./redaction.ts";
+import { isSensitiveContainerKey, isSensitiveKey } from "./redaction.ts";
 import type { CliIo, UnknownRecord } from "./types.ts";
 
 const DURATION_PATTERN = /^(\d+)(ms|s|m|h)?$/;
@@ -209,7 +209,7 @@ export function redactRequest(value: unknown, key = "", redactStrings = false): 
   }
   const result: UnknownRecord = {};
   for (const [childKey, childValue] of Object.entries(value)) {
-    if (childKey === "env" && isRecord(childValue)) {
+    if (isSensitiveContainerKey(childKey) && isRecord(childValue)) {
       result[childKey] = Object.fromEntries(
         Object.entries(childValue).map(([envKey, envValue]) => [
           envKey,

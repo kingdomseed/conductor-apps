@@ -3,3 +3,7 @@ export function isSensitiveKey(key: string): boolean {
     key,
   );
 }
+
+export function isSensitiveContainerKey(key: string): boolean {
+  return /^(env|environment)$/i.test(key);
+}

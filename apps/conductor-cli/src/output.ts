@@ -1,5 +1,5 @@
 import { type CliError, errorEnvelope } from "./errors.ts";
-import { isSensitiveKey } from "./redaction.ts";
+import { isSensitiveContainerKey, isSensitiveKey } from "./redaction.ts";
 import type { CliIo, CommandExecution, ErrorEnvelope, SuccessEnvelope } from "./types.ts";
 
 export function stableJson(value: unknown, pretty = false): string {
@@ -72,6 +72,9 @@ function redactStructuredValue(value: unknown, key = ""): unknown {
   if (isSensitiveKey(key)) {
     return "[REDACTED]";
   }
+  if (isSensitiveContainerKey(key)) {
+    return redactSensitiveContainer(value);
+  }
   if (typeof value === "string") {
     return redactDiagnostic(value);
   }
@@ -86,6 +89,18 @@ function redactStructuredValue(value: unknown, key = ""): unknown {
       childKey,
       redactStructuredValue(child, childKey),
     ]),
+  );
+}
+
+function redactSensitiveContainer(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(redactSensitiveContainer);
+  }
+  if (!isRecord(value)) {
+    return "[REDACTED]";
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, redactSensitiveContainer(child)]),
   );
 }
 

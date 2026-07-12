@@ -103,6 +103,8 @@ describe("diagnostic redaction", () => {
         token: "ordinary-looking-token-value",
         safe: "visible",
       },
+      env: { MY_SECRET: "ordinary-environment-value" },
+      environment: { group: { ANOTHER_SECRET: "nested-environment-value" } },
       items: [{ message: "private message", id: "event_123" }],
       credentialLikeValue: "sk_not_safe",
     };
@@ -125,6 +127,8 @@ describe("diagnostic redaction", () => {
     expect(serialized).not.toContain("SELECT private_data");
     expect(serialized).not.toContain("ordinary-looking-token-value");
     expect(serialized).not.toContain("private message");
+    expect(serialized).not.toContain("ordinary-environment-value");
+    expect(serialized).not.toContain("nested-environment-value");
     expect(serialized).not.toContain("sk_not_safe");
     expect(JSON.parse(serialized)).toMatchObject({
       error: {
@@ -132,6 +136,8 @@ describe("diagnostic redaction", () => {
           status: "failed",
           count: 2,
           nested: { safe: "visible" },
+          env: { MY_SECRET: "[REDACTED]" },
+          environment: { group: { ANOTHER_SECRET: "[REDACTED]" } },
           items: [{ id: "event_123" }],
         },
       },

@@ -1,7 +1,12 @@
 import type { Command } from "@commander-js/extra-typings";
 import { interruptedError, usageError, withRecoveryDetails } from "../errors.ts";
-import { parseDuration, readExclusiveText, resolveMessageId } from "../input.ts";
-import { listData, stableJson } from "../output.ts";
+import {
+  parseDuration,
+  readExclusiveText,
+  redactRequest,
+  resolveMessageId,
+} from "../input.ts";
+import { listData, renderFields, stableJson } from "../output.ts";
 import { listWithAll, parsePage } from "../pagination.ts";
 import { transcriptBaseline, waitForFinalAnswer } from "../polling.ts";
 import { examplesFor } from "../registry.ts";
@@ -141,7 +146,26 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
         };
         const client = runtime.client();
         if (options.dryRun === true) {
-          return dryRunResult("messages send", client, "message.create", input);
+          if (options.wait !== true) {
+            return dryRunResult("messages send", client, "message.create", input);
+          }
+          const requests = [
+            client.prepare("session.messages.list", {
+              sessionId: options.session,
+              limit: 100,
+            }),
+            client.prepare("message.create", input),
+            client.prepare("session.messages.list", {
+              sessionId: options.session,
+              limit: 100,
+            }),
+            client.prepare("session.status.get", { sessionId: options.session }),
+          ].map((request) => redactRequest(request));
+          return {
+            command: "messages send",
+            data: { dryRun: true, requests },
+            human: `Dry run; no requests sent.\n${renderFields({ requests }, ["requests"])}`,
+          };
         }
         const baseline =
           options.wait === true

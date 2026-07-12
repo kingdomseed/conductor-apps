@@ -60,6 +60,71 @@ describe("Conductor transport", () => {
     expect(sleeps).toEqual([2_000, 2_000]);
   });
 
+  test("caps untrusted Retry-After delays", async () => {
+    let attempts = 0;
+    const sleeps: number[] = [];
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        attempts += 1;
+        return attempts === 1
+          ? json(
+              { userMessage: "Slow down", code: "RATE_LIMIT" },
+              { status: 429, headers: { "Retry-After": "86400" } },
+            )
+          : json(identity);
+      },
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds);
+      },
+    });
+
+    await client.identity.get();
+    expect(sleeps).toEqual([30_000]);
+  });
+
+  test("propagates caller cancellation through an in-flight fetch", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Interrupted", "AbortError");
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      signal: controller.signal,
+      fetch: async (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), {
+            once: true,
+          });
+        }),
+    });
+    const pending = client.identity.get();
+    controller.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+  });
+
+  test("propagates caller cancellation through retry sleep", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Interrupted", "AbortError");
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      signal: controller.signal,
+      fetch: async () => json({ userMessage: "Unavailable" }, { status: 503 }),
+      sleep: async (_milliseconds, signal) => {
+        if (signal?.aborted === true) {
+          throw signal.reason;
+        }
+        return new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      },
+    });
+    const pending = client.identity.get();
+    await Promise.resolve();
+    controller.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+  });
+
   test("retries read-only SQL despite POST and never retries mutations", async () => {
     let sqlAttempts = 0;
     const sqlClient = new ConductorClient({

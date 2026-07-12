@@ -226,9 +226,6 @@ async function verifyDryRuns(
       throw new Error("Dry-run output exposed sensitive content.");
     }
   }
-  if (requests.length !== before) {
-    throw new Error("A dry-run sent a network request.");
-  }
   const archive = await invoke(
     binary,
     ["--json", "workspaces", "archive", "workspace_123"],
@@ -241,6 +238,9 @@ async function verifyDryRuns(
     env,
   );
   await expectExit(cancel, 2, "cancel confirmation");
+  if (requests.length !== before) {
+    throw new Error("A dry-run or unconfirmed destructive action sent a request.");
+  }
 }
 
 async function verifyFailures(
@@ -370,15 +370,36 @@ async function verifyInterruption(
 
 function verifyOperationTraffic(requests: readonly string[]): void {
   for (const operation of Object.values(conductorOperations)) {
-    const staticPrefix = operation.pathTemplate.split("{")[0] ?? operation.pathTemplate;
-    if (
-      !requests.some((request) =>
-        request.startsWith(`${operation.method} ${staticPrefix}`),
-      )
-    ) {
+    if (!requests.some((request) => requestMatchesOperation(request, operation))) {
       throw new Error(`No fake-server traffic observed for ${operation.operationId}.`);
     }
   }
+}
+
+function requestMatchesOperation(
+  request: string,
+  operation: { readonly method: string; readonly pathTemplate: string },
+): boolean {
+  const separator = request.indexOf(" ");
+  if (separator < 0 || request.slice(0, separator) !== operation.method) {
+    return false;
+  }
+  const target = request.slice(separator + 1);
+  const pathname = target.split("?", 1)[0];
+  if (pathname === undefined) {
+    return false;
+  }
+  const actualSegments = pathname.split("/");
+  const templateSegments = operation.pathTemplate.split("/");
+  return (
+    actualSegments.length === templateSegments.length &&
+    templateSegments.every((segment, index) => {
+      const actual = actualSegments[index];
+      return segment.startsWith("{") && segment.endsWith("}")
+        ? actual !== undefined && actual.length > 0
+        : actual === segment;
+    })
+  );
 }
 
 await main();

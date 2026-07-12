@@ -6,7 +6,7 @@ import {
   redactRequest,
   resolveMessageId,
 } from "../src/input.ts";
-import { renderList, stableJson } from "../src/output.ts";
+import { redactDiagnostic, renderList, stableJson } from "../src/output.ts";
 
 describe("input boundaries", () => {
   test("parses supported durations and integers", () => {
@@ -66,5 +66,19 @@ describe("deterministic output", () => {
     expect(renderList({ data: [{ id: "one", name: "First" }] }, ["id", "name"])).toBe(
       "1.\n  id: one\n  name: First",
     );
+  });
+});
+
+describe("diagnostic redaction", () => {
+  test("redacts Conductor authorization and signed URL query values", () => {
+    const redacted = redactDiagnostic(
+      "Authorization: Conductor conductor-secret " +
+        "https://example.test/path?apiKey=api-secret&sig=signature-secret&safe=visible",
+    );
+    expect(redacted).not.toContain("conductor-secret");
+    expect(redacted).not.toContain("api-secret");
+    expect(redacted).not.toContain("signature-secret");
+    expect(redacted).toContain("safe=visible");
+    expect(redacted).toContain("[REDACTED]");
   });
 });

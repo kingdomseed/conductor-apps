@@ -1,6 +1,6 @@
 import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
 import { publicRemoteConfig } from "../config.ts";
-import { CLI_VERSION } from "../constants.ts";
+import { CLI_NAME, CLI_VERSION } from "../constants.ts";
 import { CliError, usageError } from "../errors.ts";
 import { fetchOpenApi } from "../openapi.ts";
 import { renderFields } from "../output.ts";
@@ -133,7 +133,7 @@ function registerHelp(program: Command, runtime: CliRuntime): void {
       const help = registeredHelp(command, target);
       return runtime.execute("help", async () => ({
         command: "help",
-        data: { help, target: target || "conductor-cloud" },
+        data: { help, target: target || CLI_NAME },
         human: help,
       }));
     });

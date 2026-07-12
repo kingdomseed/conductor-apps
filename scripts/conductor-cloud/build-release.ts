@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { capture, repoRoot, run, runOrThrow, sha256File, writeJson } from "./lib.ts";
 
@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     strict: true,
   });
   const outputDirectory = resolve(values.output ?? join(repoRoot, "dist"));
+  assertSafeOutputDirectory(outputDirectory);
   const entrypoint = join(repoRoot, "apps", "conductor-cli", "src", "bin.ts");
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
@@ -193,6 +194,21 @@ async function main(): Promise<void> {
   console.log(`Prepared ${artifacts.length} unsigned artifacts in ${outputDirectory}`);
 }
 
+export function assertSafeOutputDirectory(outputDirectory: string): void {
+  const releaseRoot = resolve(repoRoot, "dist");
+  const relativeOutput = relative(releaseRoot, resolve(outputDirectory));
+  if (
+    relativeOutput === "" ||
+    relativeOutput === ".." ||
+    relativeOutput.startsWith(`..${sep}`) ||
+    isAbsolute(relativeOutput)
+  ) {
+    throw new Error(
+      "Release output must be a dedicated directory inside repository dist/.",
+    );
+  }
+}
+
 async function compileReleaseTargets(
   entrypoint: string,
   outputDirectory: string,
@@ -235,4 +251,6 @@ function isBunBuildTemporary(name: string): boolean {
   return /^\.[a-f0-9]+-[a-f0-9]+\.bun-build$/.test(name);
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

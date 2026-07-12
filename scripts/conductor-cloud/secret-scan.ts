@@ -32,36 +32,45 @@ const secretPatterns: readonly SecretPattern[] = [
 ];
 
 const forbiddenProofKeys = new Set([
-  "apiKey",
-  "api_key",
+  "apikey",
   "authorization",
+  "email",
   "environment",
-  "environmentValues",
+  "environmentvalues",
   "prompt",
-  "rawBody",
-  "rawPrompt",
-  "rawTranscript",
-  "requestBody",
-  "responseBody",
+  "rawbody",
+  "rawprompt",
+  "rawtranscript",
+  "requestbody",
+  "responsebody",
   "transcript",
-  "userEmail",
+  "useremail",
 ]);
+
+function normalizeProofKey(key: string): string {
+  return key.replaceAll(/[^A-Za-z0-9]/g, "").toLowerCase();
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isRedacted(value: unknown): boolean {
+export function isRedactedProofValue(value: unknown): boolean {
   if (value === null || value === undefined) {
     return true;
   }
   return (
     typeof value === "string" &&
-    (value === "[REDACTED]" || value === "<redacted>" || value.startsWith("sha256:"))
+    (value === "[REDACTED]" ||
+      value === "<redacted>" ||
+      /^sha256:[a-f0-9]{64}$/.test(value))
   );
 }
 
-function findForbiddenProofValues(value: unknown, prefix = "$"): readonly string[] {
+export function findForbiddenProofValues(
+  value: unknown,
+  prefix = "$",
+): readonly string[] {
   if (Array.isArray(value)) {
     return value.flatMap((item, index) =>
       findForbiddenProofValues(item, `${prefix}[${index}]`),
@@ -74,7 +83,7 @@ function findForbiddenProofValues(value: unknown, prefix = "$"): readonly string
   const findings: string[] = [];
   for (const [key, child] of Object.entries(value)) {
     const path = `${prefix}.${key}`;
-    if (forbiddenProofKeys.has(key) && !isRedacted(child)) {
+    if (forbiddenProofKeys.has(normalizeProofKey(key)) && !isRedactedProofValue(child)) {
       findings.push(path);
     }
     findings.push(...findForbiddenProofValues(child, path));
@@ -186,4 +195,6 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

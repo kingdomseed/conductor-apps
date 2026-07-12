@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 export const repoRoot = resolve(import.meta.dir, "../..");
@@ -82,6 +82,7 @@ export async function sha256File(path: string): Promise<string> {
 export async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(resolve(path, ".."), { recursive: true });
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  await chmod(path, 0o600);
 }
 
 export function utcArtifactStamp(date = new Date()): string {

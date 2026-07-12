@@ -39,11 +39,11 @@ export function writeError(
   json: boolean,
   debug: boolean,
 ): void {
-  const envelope: ErrorEnvelope = errorEnvelope(command, error);
+  const envelope = redactErrorEnvelope(errorEnvelope(command, error));
   if (json) {
     io.stdout(stableJson(envelope));
   } else {
-    io.stderr(`Error: ${error.message}\n`);
+    io.stderr(`Error: ${redactDiagnostic(error.message)}\n`);
     const recovery = recoverySummary(error.details);
     if (recovery !== undefined) {
       io.stderr(`Recovery: ${recovery}\n`);
@@ -52,6 +52,34 @@ export function writeError(
   if (debug && error.debugMessage !== undefined) {
     io.stderr(`Debug: ${redactDiagnostic(error.debugMessage)}\n`);
   }
+}
+
+function redactErrorEnvelope(envelope: ErrorEnvelope): ErrorEnvelope {
+  return {
+    ...envelope,
+    error: {
+      ...envelope.error,
+      message: redactDiagnostic(envelope.error.message),
+      ...(envelope.error.details === undefined
+        ? {}
+        : { details: redactStructuredValue(envelope.error.details) }),
+    },
+  };
+}
+
+function redactStructuredValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return redactDiagnostic(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(redactStructuredValue);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, redactStructuredValue(child)]),
+  );
 }
 
 function recoverySummary(details: unknown): string | undefined {
@@ -76,7 +104,7 @@ function recoverySummary(details: unknown): string | undefined {
   for (const field of fields) {
     const value = Reflect.get(details, field);
     if (typeof value === "string" && value.length > 0) {
-      values.push(`${field}=${value}`);
+      values.push(`${field}=${redactDiagnostic(value)}`);
     }
   }
   return values.length === 0 ? undefined : values.join(" ");
@@ -137,8 +165,10 @@ function ensureTrailingNewline(value: string): string {
   return value.endsWith("\n") ? value : `${value}\n`;
 }
 
-function redactDiagnostic(value: string): string {
+export function redactDiagnostic(value: string): string {
   return value
+    .replace(/(Authorization\s*[:=]\s*Conductor\s+)[^\s"'&]+/gi, "$1[REDACTED]")
     .replace(/Bearer\s+[^\s"']+/gi, "Bearer [REDACTED]")
-    .replace(/sk_[A-Za-z0-9_-]+/g, "[REDACTED]");
+    .replace(/sk_[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/([?&](?:apiKey|sig)=)[^&#\s"']*/gi, "$1[REDACTED]");
 }

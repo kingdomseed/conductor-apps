@@ -25,4 +25,7 @@ export type CloudClient = Pick<
   ) => PreparedRequest;
 };
 
-export type CloudClientFactory = (config: RemoteConfig) => CloudClient;
+export type CloudClientFactory = (
+  config: RemoteConfig,
+  signal?: AbortSignal,
+) => CloudClient;

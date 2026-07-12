@@ -2,35 +2,61 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConductorApiError } from "@conductor-apps/conductor-client";
+import { ConductorApiError, sessionIdSchema } from "@conductor-apps/conductor-client";
 import { commandContracts } from "../src/registry.ts";
 import { fakeCloudClient, page, parseEnvelope, runForTest } from "./test-utils.ts";
 
+const maliciousDryRunValue = '<script data-secret="lane-c">alert(1)</script>';
 const mutationDryRuns: readonly (readonly string[])[] = [
-  ["workspaces", "create", "--project", "project_test", "--dry-run"],
-  ["workspaces", "rename", "workspace_test", "--name", "Renamed", "--dry-run"],
-  ["workspaces", "archive", "workspace_test", "--dry-run"],
+  ["workspaces", "create", "--project", maliciousDryRunValue, "--dry-run"],
+  [
+    "workspaces",
+    "rename",
+    maliciousDryRunValue,
+    "--name",
+    maliciousDryRunValue,
+    "--dry-run",
+  ],
+  ["workspaces", "archive", maliciousDryRunValue, "--dry-run"],
   [
     "sessions",
     "create",
     "--workspace",
-    "workspace_test",
+    maliciousDryRunValue,
     "--agent",
     "codex",
     "--dry-run",
   ],
-  ["sessions", "rename", "session_test", "--name", "Renamed", "--dry-run"],
-  ["sessions", "cancel", "session_test", "--dry-run"],
+  [
+    "sessions",
+    "rename",
+    maliciousDryRunValue,
+    "--name",
+    maliciousDryRunValue,
+    "--dry-run",
+  ],
+  ["sessions", "cancel", maliciousDryRunValue, "--dry-run"],
   [
     "messages",
     "send",
     "--session",
-    "session_test",
+    maliciousDryRunValue,
     "--text",
-    "inspect only",
+    maliciousDryRunValue,
+    "--message-id",
+    maliciousDryRunValue,
     "--dry-run",
   ],
-  ["run", "--project", "project_test", "--text", "inspect only", "--dry-run"],
+  [
+    "run",
+    "--project",
+    maliciousDryRunValue,
+    "--text",
+    maliciousDryRunValue,
+    "--message-id",
+    maliciousDryRunValue,
+    "--dry-run",
+  ],
 ];
 
 const httpErrorCases: [number, number, string][] = [
@@ -176,10 +202,26 @@ describe("framework and help contract", () => {
 
 describe("pagination and mutation safeguards", () => {
   test("supports non-executing dry-run for every mutation", async () => {
+    let mutationCalls = 0;
+    const unexpectedMutation = async (): Promise<never> => {
+      mutationCalls += 1;
+      throw new Error("A dry-run invoked a mutation hook.");
+    };
+    const client = fakeCloudClient({
+      workspaceCreate: unexpectedMutation,
+      workspaceRename: unexpectedMutation,
+      workspaceArchive: unexpectedMutation,
+      sessionCreate: unexpectedMutation,
+      sessionRename: unexpectedMutation,
+      sessionCancel: unexpectedMutation,
+      messageCreate: unexpectedMutation,
+    });
     for (const arguments_ of mutationDryRuns) {
-      const run = await runForTest(["--json", ...arguments_]);
+      const run = await runForTest(["--json", ...arguments_], { client });
       expect(run.exitCode).toBe(0);
       expect(run.stderr).toBe("");
+      expect(mutationCalls).toBe(0);
+      expect(run.stdout).not.toContain(maliciousDryRunValue);
       expect(parseEnvelope(run.stdout)).toMatchObject({
         data: { dryRun: true },
         ok: true,
@@ -235,6 +277,70 @@ describe("pagination and mutation safeguards", () => {
       },
       ok: true,
     });
+  });
+
+  test("fake message listAll honors page limits and traverses every page", async () => {
+    const requests: Array<{ limit?: number; offset?: number }> = [];
+    const client = fakeCloudClient({
+      messagesList: async (input) => {
+        requests.push({
+          ...(input.limit === undefined ? {} : { limit: input.limit }),
+          ...(input.offset === undefined ? {} : { offset: input.offset }),
+        });
+        return input.offset === 2
+          ? page(
+              [
+                {
+                  id: "event_three",
+                  sessionId: "session_test",
+                  sessionIndex: 2,
+                  type: "user",
+                  content: "three",
+                  receivedAt: "2026-07-12T00:00:00Z",
+                },
+              ],
+              2,
+              false,
+            )
+          : page(
+              [
+                {
+                  id: "event_one",
+                  sessionId: "session_test",
+                  sessionIndex: 0,
+                  type: "user",
+                  content: "one",
+                  receivedAt: "2026-07-12T00:00:00Z",
+                },
+                {
+                  id: "event_two",
+                  sessionId: "session_test",
+                  sessionIndex: 1,
+                  type: "user",
+                  content: "two",
+                  receivedAt: "2026-07-12T00:00:00Z",
+                },
+              ],
+              0,
+              true,
+            );
+      },
+    });
+
+    const messages = await client.messages.listAll({
+      sessionId: sessionIdSchema.parse("session_test"),
+      limit: 2,
+    });
+
+    expect(requests).toEqual([
+      { limit: 2, offset: 0 },
+      { limit: 2, offset: 2 },
+    ]);
+    expect(messages.map((message) => String(message.id))).toEqual([
+      "event_one",
+      "event_two",
+      "event_three",
+    ]);
   });
 
   test("requires --yes before archive and never calls the mutation", async () => {
@@ -329,6 +435,51 @@ describe("pagination and mutation safeguards", () => {
       expect(first.stdout).not.toContain("caller-sensitive-id");
       expect(first.stdout).toContain("sha256");
     }
+  });
+
+  test("includes selected wait legs in mutation dry-run previews", async () => {
+    const workspace = await runForTest([
+      "--json",
+      "workspaces",
+      "create",
+      "--project",
+      "project_test",
+      "--wait",
+      "--dry-run",
+    ]);
+    expect(parseEnvelope(workspace.stdout)).toMatchObject({
+      data: {
+        requests: [
+          { operationId: "workspace.create" },
+          { operationId: "workspace.status.get" },
+        ],
+      },
+      ok: true,
+    });
+
+    const message = await runForTest([
+      "--json",
+      "messages",
+      "send",
+      "--session",
+      "session_test",
+      "--text",
+      "redacted task",
+      "--wait",
+      "--dry-run",
+    ]);
+    expect(parseEnvelope(message.stdout)).toMatchObject({
+      data: {
+        requests: [
+          { operationId: "session.messages.list" },
+          { operationId: "message.create" },
+          { operationId: "session.messages.list" },
+          { operationId: "session.status.get" },
+        ],
+      },
+      ok: true,
+    });
+    expect(message.stdout).not.toContain("redacted task");
   });
 
   test("maps invalid dry-run fields to usage without leaking the value", async () => {

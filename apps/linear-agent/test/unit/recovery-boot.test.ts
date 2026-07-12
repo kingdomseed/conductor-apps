@@ -60,6 +60,7 @@ function stubConfig(): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 1000,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
   };

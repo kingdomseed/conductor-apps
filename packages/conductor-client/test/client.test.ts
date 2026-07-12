@@ -201,6 +201,30 @@ describe("ConductorClient", () => {
     expect(messages[1]?.sessionIndex).toBe(1);
   });
 
+  test("listAll reports malformed pagination as a structured schema error", async () => {
+    const double = startDouble({
+      "GET /v0/sessions/sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/messages": () =>
+        json({ data: [], offset: 0, hasMore: true }),
+    });
+    doubles.push(double.stop);
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      baseUrl: double.baseUrl,
+      allowInsecureHttpForTests: true,
+    });
+
+    try {
+      await client.messages.listAll({ sessionId: SESSION_ID });
+      throw new Error("expected ConductorSchemaError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConductorSchemaError);
+      if (error instanceof ConductorSchemaError) {
+        expect(error.operationId).toBe("session.messages.list");
+        expect(error.issues).toContain("data: received an empty page with hasMore=true");
+      }
+    }
+  });
+
   test("schema drift fails loud with ConductorSchemaError", async () => {
     const double = startDouble({
       "GET /me": () => json({ email: "missing-required-fields@example.com" }),

@@ -89,7 +89,7 @@ export async function startApp(
     ...(config.conductorApiBaseUrl !== undefined
       ? { baseUrl: config.conductorApiBaseUrl }
       : {}),
-    ...(config.conductorApiBaseUrl?.startsWith("http://") === true
+    ...(config.conductorAllowInsecureHttpForTests
       ? { allowInsecureHttpForTests: true }
       : {}),
   });

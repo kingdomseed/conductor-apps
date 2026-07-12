@@ -26,3 +26,19 @@ Deduplicate by underlying cause, not wording. Require:
 For each behavioral fix, invoke `verify-this` with a falsifiable claim and matched
 baseline/treatment evidence. Rerun the full offline shipcheck and all affected review
 lenses. Permit no more than two complete refinement rounds; otherwise record `hold`.
+
+## Authenticated CodeRabbit CLI gate
+
+After the three independent reviews are clean, run CodeRabbit CLI as a separate,
+long-running review of the committed branch diff:
+
+```text
+coderabbit doctor
+coderabbit review --agent --type committed --base origin/main
+```
+
+This gate is manual and requires an authenticated local CodeRabbit session. Never pass an
+API key on the command line, add a CodeRabbit secret to CI, or include this review in the
+offline shipcheck. Resolve or explicitly adjudicate every actionable finding, then rerun
+the affected local gates. Persist only the sanitized summary described in `artifacts.md`;
+do not store CodeRabbit prompts or the raw review stream.

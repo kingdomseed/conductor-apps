@@ -165,6 +165,8 @@ async function main(): Promise<void> {
         linuxX64: await sha256File(
           join(releaseDirectory, "conductor-cloud-linux-x64-baseline"),
         ),
+      },
+      artifactHashes: {
         npmTarball: await sha256File(join(releaseDirectory, "conductor-cloud-npm.tgz")),
       },
     });

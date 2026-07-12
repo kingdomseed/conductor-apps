@@ -203,9 +203,27 @@ export function fakeCloudClient(hooks: FakeHooks = {}): CloudClient {
     },
     messages: {
       list: messagesList,
-      listAll: async ({ sessionId, limit }) =>
-        (await messagesList({ sessionId, ...(limit === undefined ? {} : { limit }) }))
-          .data,
+      listAll: async ({ sessionId, limit }) => {
+        const messages: Awaited<ReturnType<CloudClient["messages"]["listAll"]>> = [];
+        const pageLimit = limit ?? 100;
+        let offset = 0;
+        for (let pageIndex = 0; pageIndex < 1_000; pageIndex += 1) {
+          const response = await messagesList({
+            sessionId,
+            limit: pageLimit,
+            offset,
+          });
+          messages.push(...response.data);
+          if (!response.hasMore) {
+            return messages;
+          }
+          if (response.data.length === 0) {
+            throw new Error("session.messages.list returned an empty non-terminal page.");
+          }
+          offset += response.data.length;
+        }
+        throw new Error("session.messages.list exceeded 1000 pages.");
+      },
       create: async (input) =>
         conductorMessageReceiptSchema.parse(
           await (

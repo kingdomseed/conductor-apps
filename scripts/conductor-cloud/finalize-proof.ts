@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { writeJson } from "./lib.ts";
+import { LIVE_ACCEPTANCE_STEP_NAMES } from "./live-acceptance.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -11,6 +12,7 @@ async function main(): Promise<void> {
       proofs: { type: "string", required: true },
       verdict: { type: "string", required: true },
       review: { type: "string", multiple: true },
+      coderabbit: { type: "string" },
       live: { type: "string" },
       blocking: { type: "string", multiple: true },
     },
@@ -39,6 +41,10 @@ async function main(): Promise<void> {
     values.live === undefined
       ? undefined
       : sanitizeLiveAcceptance(await readObject(resolve(values.live)));
+  const codeRabbit =
+    values.coderabbit === undefined
+      ? undefined
+      : sanitizeCodeRabbit(await readObject(resolve(values.coderabbit)));
   const blockingFindingIds = [...new Set(values.blocking ?? [])].sort();
 
   if (verdict === "ship") {
@@ -85,6 +91,7 @@ async function main(): Promise<void> {
       throw new Error("A ship verdict requires live acceptance evidence.");
     }
     requirePass(live, "live acceptance");
+    validateLiveAcceptanceForShip(live);
     if (requiredString(live, "commit", "live acceptance") !== commit) {
       throw new Error("Live acceptance and provenance commits differ.");
     }
@@ -92,6 +99,10 @@ async function main(): Promise<void> {
       provenance,
       requiredString(live, "binarySha256", "live acceptance"),
     );
+    if (codeRabbit === undefined) {
+      throw new Error("A ship verdict requires CodeRabbit review evidence.");
+    }
+    validateCodeRabbitForShip(codeRabbit, commit);
     if (blockingFindingIds.length > 0) {
       throw new Error("A ship verdict cannot contain blocking finding IDs.");
     }
@@ -106,6 +117,9 @@ async function main(): Promise<void> {
   });
   if (live !== undefined) {
     await writeJson(join(proofDirectory, "live-acceptance.json"), live);
+  }
+  if (codeRabbit !== undefined) {
+    await writeJson(join(proofDirectory, "coderabbit-review.json"), codeRabbit);
   }
   await writeJson(join(proofDirectory, "verdict.json"), {
     verdict,
@@ -199,6 +213,83 @@ export function sanitizeLiveAcceptance(live: JsonRecord): JsonRecord {
     cleanup: requiredString(live, "cleanup", "live acceptance"),
     verdict: requiredString(live, "verdict", "live acceptance"),
   };
+}
+
+export function sanitizeCodeRabbit(review: JsonRecord): JsonRecord {
+  assertExactKeys(
+    review,
+    ["commit", "tool", "version", "issues", "verdict"],
+    "CodeRabbit review",
+  );
+  if (review.tool !== "coderabbit-cli") {
+    throw new Error("CodeRabbit review has an unexpected tool.");
+  }
+  if (!Array.isArray(review.issues)) {
+    throw new Error("CodeRabbit review is missing its issues array.");
+  }
+  return {
+    commit: requiredString(review, "commit", "CodeRabbit review"),
+    tool: "coderabbit-cli",
+    version: requiredString(review, "version", "CodeRabbit review"),
+    issues: review.issues.map((issue, index) => {
+      if (!isRecord(issue)) {
+        throw new Error(`CodeRabbit issue ${index + 1} is invalid.`);
+      }
+      const context = `CodeRabbit issue ${index + 1}`;
+      assertExactKeys(
+        issue,
+        ["id", "severity", "status", "location", "rationale"],
+        context,
+      );
+      return {
+        id: requiredString(issue, "id", context),
+        severity: requiredString(issue, "severity", context),
+        status: requiredString(issue, "status", context),
+        location: requiredString(issue, "location", context),
+        rationale: requiredString(issue, "rationale", context),
+      };
+    }),
+    verdict: requiredString(review, "verdict", "CodeRabbit review"),
+  };
+}
+
+export function validateLiveAcceptanceForShip(live: JsonRecord): void {
+  requirePass(live, "live acceptance");
+  const workspaceHash = requiredString(live, "workspaceHash", "live acceptance");
+  if (!/^sha256:[a-f0-9]{64}$/.test(workspaceHash)) {
+    throw new Error("Live acceptance workspaceHash must be an exact SHA-256 redaction.");
+  }
+  if (live.cleanup !== "archived") {
+    throw new Error("Live acceptance must archive its disposable workspace.");
+  }
+  if (!Array.isArray(live.steps)) {
+    throw new Error("Live acceptance is missing its steps array.");
+  }
+  const names = live.steps.map((step) => (isRecord(step) ? step.name : undefined));
+  if (JSON.stringify(names) !== JSON.stringify(LIVE_ACCEPTANCE_STEP_NAMES)) {
+    throw new Error("Live acceptance does not contain the exact required step set.");
+  }
+  if (live.steps.some((step) => !isRecord(step) || step.status !== "pass")) {
+    throw new Error("Every live acceptance step must pass.");
+  }
+}
+
+export function validateCodeRabbitForShip(review: JsonRecord, commit: string): void {
+  if (requiredString(review, "commit", "CodeRabbit review") !== commit) {
+    throw new Error("CodeRabbit review and provenance commits differ.");
+  }
+  requirePass(review, "CodeRabbit review");
+  if (!Array.isArray(review.issues)) {
+    throw new Error("CodeRabbit review is missing its issues array.");
+  }
+  const unresolved = review.issues.filter(
+    (issue) =>
+      !isRecord(issue) ||
+      (issue.status !== "resolved" && issue.status !== "not-reproduced"),
+  );
+  if (unresolved.length > 0) {
+    throw new Error("CodeRabbit review still has unresolved issues.");
+  }
 }
 
 function assertExactKeys(

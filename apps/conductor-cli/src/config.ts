@@ -25,25 +25,28 @@ export function loadRemoteConfig(
     );
   }
 
-  const baseUrl = normalizeBaseUrl(
+  const parsedBaseUrl = normalizeBaseUrl(
     options.apiUrl ?? env.CONDUCTOR_API_URL ?? DEFAULT_API_URL,
   );
-  const allowInsecureHttpForTests = env.CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS === "1";
-  if (!allowInsecureHttpForTests && !baseUrl.startsWith("https://")) {
+  const insecureOverride = env.CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS === "1";
+  const allowInsecureHttpForTests =
+    parsedBaseUrl.protocol === "http:" &&
+    insecureOverride &&
+    isLoopback(parsedBaseUrl.hostname);
+  if (parsedBaseUrl.protocol !== "https:" && !allowInsecureHttpForTests) {
     throw configurationError(
-      "CONDUCTOR_API_URL must use HTTPS.",
+      "CONDUCTOR_API_URL must use HTTPS (plain HTTP is allowed only for explicit loopback tests).",
       "insecure_conductor_api_url",
     );
   }
 
-  const requestTimeoutMs =
-    options.requestTimeoutMs ??
-    parseRequestTimeout(env.CONDUCTOR_REQUEST_TIMEOUT_MS) ??
-    DEFAULT_REQUEST_TIMEOUT_MS;
+  const requestTimeoutMs = parseRequestTimeout(
+    options.requestTimeoutMs ?? env.CONDUCTOR_REQUEST_TIMEOUT_MS,
+  );
   const sessionId = env.CONDUCTOR_SESSION_ID?.trim();
   return {
     apiKey,
-    baseUrl,
+    baseUrl: parsedBaseUrl.origin,
     requestTimeoutMs,
     allowInsecureHttpForTests,
     ...(sessionId === undefined || sessionId.length === 0 ? {} : { sessionId }),
@@ -60,7 +63,7 @@ export function publicRemoteConfig(config: RemoteConfig): PublicRemoteConfig {
   };
 }
 
-function normalizeBaseUrl(value: string): string {
+function normalizeBaseUrl(value: string): URL {
   const trimmed = value.trim().replace(/\/+$/, "");
   let parsed: URL;
   try {
@@ -74,12 +77,18 @@ function normalizeBaseUrl(value: string): string {
       "credentials_in_api_url",
     );
   }
-  return trimmed;
+  if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") {
+    throw configurationError(
+      "CONDUCTOR_API_URL must be an origin without path, query, or hash.",
+      "invalid_api_url",
+    );
+  }
+  return parsed;
 }
 
-function parseRequestTimeout(value: string | undefined): number | undefined {
+function parseRequestTimeout(value: string | number | undefined): number {
   if (value === undefined) {
-    return undefined;
+    return DEFAULT_REQUEST_TIMEOUT_MS;
   }
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
@@ -89,4 +98,13 @@ function parseRequestTimeout(value: string | undefined): number | undefined {
     );
   }
   return parsed;
+}
+
+function isLoopback(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
 }

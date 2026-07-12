@@ -1,3 +1,4 @@
+import { ConductorSchemaError } from "./errors.ts";
 import {
   type ConductorOperationInput,
   type ConductorOperationOutput,
@@ -163,12 +164,16 @@ export class ConductorClient {
         return messages;
       }
       if (page.data.length === 0) {
-        throw new Error("session.messages.list returned an empty non-terminal page.");
+        throw new ConductorSchemaError("session.messages.list", [
+          "data: received an empty page with hasMore=true",
+        ]);
       }
       offset += page.data.length;
     }
 
-    throw new Error(`session.messages.list exceeded ${PAGINATION_SAFETY_CAP} pages.`);
+    throw new ConductorSchemaError("session.messages.list", [
+      `pagination: exceeded the ${PAGINATION_SAFETY_CAP}-page safety cap`,
+    ]);
   }
 }
 

@@ -11,6 +11,7 @@ const DEFAULT_BASE_URL = "https://api.conductor.build";
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 250;
+const MAX_RETRY_DELAY_MS = 30_000;
 
 export type ConductorFetch = (
   input: string | URL | Request,
@@ -22,12 +23,14 @@ export type ConductorClientOptions = {
   readonly baseUrl?: string;
   readonly sessionId?: string;
   readonly requestTimeoutMs?: number;
+  /** Cancels in-flight fetches and retry waits. */
+  readonly signal?: AbortSignal;
   /** Allows plain HTTP only for loopback test doubles. */
   readonly allowInsecureHttpForTests?: boolean;
   /** Dependency injection for deterministic transport tests. */
   readonly fetch?: ConductorFetch;
   /** Dependency injection for deterministic retry tests. */
-  readonly sleep?: (milliseconds: number) => Promise<void>;
+  readonly sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
   /** Dependency injection for HTTP-date Retry-After tests. */
   readonly now?: () => number;
 };
@@ -94,8 +97,23 @@ function parseTimeout(value: number | undefined): number {
   return timeout;
 }
 
-function defaultSleep(milliseconds: number): Promise<void> {
-  return Bun.sleep(milliseconds);
+function defaultSleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function retryAfterMilliseconds(value: string | null, now: number): number | null {
@@ -209,8 +227,9 @@ export class ConductorTransport {
   readonly #apiKey: string;
   readonly #sessionId: string | null;
   readonly #requestTimeoutMs: number;
+  readonly #signal: AbortSignal | undefined;
   readonly #fetch: ConductorFetch;
-  readonly #sleep: (milliseconds: number) => Promise<void>;
+  readonly #sleep: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
   readonly #now: () => number;
 
   constructor(options: ConductorClientOptions) {
@@ -224,6 +243,7 @@ export class ConductorTransport {
         ? null
         : requireNonEmpty(options.sessionId, "Conductor session ID");
     this.#requestTimeoutMs = parseTimeout(options.requestTimeoutMs);
+    this.#signal = options.signal;
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#sleep = options.sleep ?? defaultSleep;
     this.#now = options.now ?? Date.now;
@@ -246,16 +266,26 @@ export class ConductorTransport {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       let response: Response;
       try {
+        const timeoutSignal = AbortSignal.timeout(this.#requestTimeoutMs);
         response = await this.#fetch(`${this.baseUrl}${request.path}`, {
           method: request.method,
           headers: this.#headers(request.body !== undefined),
           ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
-          signal: AbortSignal.timeout(this.#requestTimeoutMs),
+          signal:
+            this.#signal === undefined
+              ? timeoutSignal
+              : AbortSignal.any([this.#signal, timeoutSignal]),
         });
       } catch (error) {
+        if (this.#signal?.aborted === true) {
+          throw this.#signal.reason;
+        }
         const transportFailure = transportError(request, error, this.#requestTimeoutMs);
         if (mayAutomaticallyRetry(request) && attempt < MAX_ATTEMPTS) {
-          await this.#sleep(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1));
+          await this.#sleep(
+            Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS),
+            this.#signal,
+          );
           continue;
         }
         throw transportFailure;
@@ -269,7 +299,11 @@ export class ConductorTransport {
           attempt < MAX_ATTEMPTS
         ) {
           await this.#sleep(
-            apiError.retryAfterMs ?? BASE_RETRY_DELAY_MS * 2 ** (attempt - 1),
+            Math.min(
+              apiError.retryAfterMs ?? BASE_RETRY_DELAY_MS * 2 ** (attempt - 1),
+              MAX_RETRY_DELAY_MS,
+            ),
+            this.#signal,
           );
           continue;
         }

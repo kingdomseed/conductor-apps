@@ -1,8 +1,27 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { verifyErrorEnvelope } from "./compiled-invocation.ts";
 import { startFakeApi } from "./fake-api.ts";
-import { sanitizeLiveAcceptance, sanitizeReview } from "./finalize-proof.ts";
-import { firstTranscriptMessageId } from "./live-acceptance.ts";
+import {
+  sanitizeCodeRabbit,
+  sanitizeLiveAcceptance,
+  sanitizeReview,
+  validateCodeRabbitForShip,
+  validateLiveAcceptanceForShip,
+} from "./finalize-proof.ts";
+import { repoRoot, writeJson } from "./lib.ts";
+import {
+  credentialFreeRepositoryUrl,
+  firstTranscriptMessageId,
+  LIVE_ACCEPTANCE_STEP_NAMES,
+  liveChildEnvironment,
+  liveCleanupOutcome,
+  recoveryWorkspaceId,
+} from "./live-acceptance.ts";
 import { validateReleasePolicy } from "./release-policy.ts";
+import { findForbiddenProofValues, isRedactedProofValue } from "./secret-scan.ts";
 
 let stopFake: (() => void) | undefined;
 
@@ -55,7 +74,7 @@ describe("Conductor Cloud quality guards", () => {
 
   test("release policy rejects a workflow without a main guard", () => {
     expect(() => validateReleasePolicy("workflow_dispatch: {}", "main only")).toThrow(
-      "main-only guard",
+      "jobs mapping",
     );
   });
 
@@ -75,7 +94,251 @@ describe("Conductor Cloud quality guards", () => {
       }),
     ).toBe("transcript-event-id");
   });
+
+  test("compiled failure envelopes require a non-null object error", () => {
+    expect(() =>
+      verifyErrorEnvelope(JSON.stringify({ ok: false, error: null }), "null error"),
+    ).toThrow("did not emit one failure envelope");
+    expect(() =>
+      verifyErrorEnvelope(JSON.stringify({ ok: false, error: [] }), "array error"),
+    ).toThrow("did not emit one failure envelope");
+    expect(() =>
+      verifyErrorEnvelope(
+        JSON.stringify({ ok: false, error: { kind: "api" } }),
+        "object error",
+      ),
+    ).not.toThrow();
+  });
+
+  test("CI installs the frozen graph before loading shipcheck", async () => {
+    const workflow = await readFile(
+      new URL("../../.github/workflows/conductor-cloud-ci.yml", import.meta.url),
+      "utf8",
+    );
+    const install = workflow.indexOf("bun install --frozen-lockfile");
+    const shipcheck = workflow.indexOf("bun run cli:shipcheck");
+    expect(install).toBeGreaterThan(-1);
+    expect(shipcheck).toBeGreaterThan(-1);
+    expect(install).toBeLessThan(shipcheck);
+  });
+
+  test("secret proof fields are normalized and hashes are exact", () => {
+    expect(findForbiddenProofValues({ "RAW-Prompt": "secret" })).toEqual([
+      "$.RAW-Prompt",
+    ]);
+    expect(findForbiddenProofValues({ API_KEY: "secret" })).toEqual(["$.API_KEY"]);
+    expect(isRedactedProofValue(`sha256:${"a".repeat(64)}`)).toBe(true);
+    expect(isRedactedProofValue("sha256:not-a-hash")).toBe(false);
+    expect(isRedactedProofValue(`sha256:${"g".repeat(64)}`)).toBe(false);
+  });
+
+  test("live acceptance passes only Conductor credentials to child processes", () => {
+    expect(
+      liveChildEnvironment({
+        CONDUCTOR_API_KEY: "key",
+        CONDUCTOR_API_URL: "https://api.conductor.build",
+        CONDUCTOR_SESSION_ID: "session",
+        NPM_TOKEN: "must-not-leak",
+        AWS_SECRET_ACCESS_KEY: "must-not-leak",
+      }),
+    ).toEqual({
+      CONDUCTOR_API_KEY: "key",
+      CONDUCTOR_API_URL: "https://api.conductor.build",
+      CONDUCTOR_SESSION_ID: "session",
+    });
+  });
+
+  test("live acceptance normalizes Git SSH URLs and rejects credential-bearing URLs", () => {
+    expect(credentialFreeRepositoryUrl("git@github.com:owner/repo.git")).toBe(
+      "https://github.com/owner/repo.git",
+    );
+    expect(credentialFreeRepositoryUrl("ssh://git@github.com/owner/repo.git")).toBe(
+      "https://github.com/owner/repo.git",
+    );
+    expect(() =>
+      credentialFreeRepositoryUrl("https://token@github.com/owner/repo.git"),
+    ).toThrow("credential-free");
+    expect(() =>
+      credentialFreeRepositoryUrl("https://github.com/owner/repo.git?token=secret"),
+    ).toThrow("credentials or parameters");
+  });
+
+  test("ambiguous workspace creation can recover cleanup ownership", () => {
+    const response = {
+      data: [
+        { id: "other", name: "other-workspace" },
+        { id: "recovered", name: "unique-acceptance-name" },
+      ],
+    };
+    expect(recoveryWorkspaceId(response, "unique-acceptance-name")).toBe("recovered");
+    expect(
+      liveCleanupOutcome({
+        cleanupFailed: false,
+        workspaceId: "recovered",
+        workspaceCreationAmbiguous: true,
+      }),
+    ).toBe("archived");
+    expect(
+      liveCleanupOutcome({
+        cleanupFailed: false,
+        workspaceId: undefined,
+        workspaceCreationAmbiguous: true,
+      }),
+    ).toBe("unknown");
+    expect(() =>
+      recoveryWorkspaceId(
+        {
+          data: [
+            { id: "one", name: "same" },
+            { id: "two", name: "same" },
+          ],
+        },
+        "same",
+      ),
+    ).toThrow("multiple workspaces");
+  });
+
+  test("live acceptance finalization requires complete passing archived evidence", () => {
+    const live = completeLiveAcceptance();
+    expect(() => validateLiveAcceptanceForShip(live)).not.toThrow();
+    expect(() =>
+      validateLiveAcceptanceForShip({ ...live, steps: live.steps.slice(1) }),
+    ).toThrow("exact required step set");
+    expect(() =>
+      validateLiveAcceptanceForShip({
+        ...live,
+        steps: live.steps.map((step, index) =>
+          index === 0 ? { ...step, status: "fail" } : step,
+        ),
+      }),
+    ).toThrow("Every live acceptance step must pass");
+    expect(() =>
+      validateLiveAcceptanceForShip({ ...live, cleanup: "not-created" }),
+    ).toThrow("must archive");
+    expect(() =>
+      validateLiveAcceptanceForShip({ ...live, workspaceHash: "sha256:short" }),
+    ).toThrow("exact SHA-256");
+    expect(() => validateLiveAcceptanceForShip({ ...live, verdict: "fail" })).toThrow(
+      "did not pass",
+    );
+  });
+
+  test("CodeRabbit evidence is exact, passing, and resolved", () => {
+    const review = sanitizeCodeRabbit(completeCodeRabbitReview("resolved"));
+    expect(() => validateCodeRabbitForShip(review, "commit")).not.toThrow();
+    const unresolved = sanitizeCodeRabbit(completeCodeRabbitReview("open"));
+    expect(() => validateCodeRabbitForShip(unresolved, "commit")).toThrow(
+      "unresolved issues",
+    );
+    expect(() =>
+      sanitizeCodeRabbit({ ...completeCodeRabbitReview("resolved"), rawBody: "secret" }),
+    ).toThrow("forbidden fields: rawBody");
+    expect(findForbiddenProofValues(review)).toEqual([]);
+  });
+
+  test("writeJson restricts both new and existing proof files", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "conductor-cloud-proof-"));
+    const path = join(directory, "proof.json");
+    try {
+      await writeFile(path, "{}\n", { mode: 0o666 });
+      await chmod(path, 0o644);
+      await writeJson(path, { verdict: "pass" });
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("signing credentials use a private unique temporary directory", async () => {
+    const script = await readFile(
+      join(repoRoot, "scripts", "conductor-cloud", "sign-and-notarize-darwin.sh"),
+      "utf8",
+    );
+    expect(script).toContain(
+      'mktemp -d "$' +
+        "{RUNNER_TEMP:-$" +
+        '{TMPDIR:-/tmp}}/conductor-cloud-signing.XXXXXX"',
+    );
+    expect(script).toContain('chmod 700 "$' + '{signing_temp_directory}"');
+    expect(script).toContain('rm -rf "$' + '{signing_temp_directory}"');
+  });
+
+  test("shipcheck separates executable hashes from package artifact hashes", async () => {
+    const source = await readFile(
+      join(repoRoot, "scripts", "conductor-cloud", "shipcheck.ts"),
+      "utf8",
+    );
+    const executableSection = source.slice(
+      source.indexOf("executableHashes:"),
+      source.indexOf("artifactHashes:"),
+    );
+    const artifactSection = source.slice(
+      source.indexOf("artifactHashes:"),
+      source.indexOf("compiled-version-and-recursive-help"),
+    );
+    expect(executableSection).not.toContain("npmTarball");
+    expect(artifactSection).toContain("npmTarball");
+  });
+
+  test("release policy validates protected jobs independently and binds gh repo", async () => {
+    const [workflow, documentation] = await Promise.all([
+      readFile(
+        join(repoRoot, ".github", "workflows", "conductor-cloud-release.yml"),
+        "utf8",
+      ),
+      readFile(join(repoRoot, "docs", "conductor-cloud", "RELEASE.md"), "utf8"),
+    ]);
+    expect(() => validateReleasePolicy(workflow, documentation)).not.toThrow();
+    expect(() =>
+      validateReleasePolicy(
+        workflow.replace(
+          "    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'",
+          "    if: true",
+        ),
+        documentation,
+      ),
+    ).toThrow("sign-and-notarize job must set if");
+    expect(() =>
+      validateReleasePolicy(
+        workflow.replace("          GH_REPO: $" + "{{ github.repository }}\n", ""),
+        documentation,
+      ),
+    ).toThrow("bind gh to github.repository");
+  });
 });
+
+function completeLiveAcceptance() {
+  return {
+    commit: "commit",
+    binarySha256: "a".repeat(64),
+    workspaceHash: `sha256:${"b".repeat(64)}`,
+    steps: LIVE_ACCEPTANCE_STEP_NAMES.map((name) => ({
+      name,
+      status: "pass",
+      durationMs: 1,
+    })),
+    cleanup: "archived",
+    verdict: "pass",
+  };
+}
+
+function completeCodeRabbitReview(status: string) {
+  return {
+    commit: "commit",
+    tool: "coderabbit-cli",
+    version: "1.2.3",
+    issues: [
+      {
+        id: "CR-1",
+        severity: "high",
+        status,
+        location: "script.ts:1",
+        rationale: "Verified by a focused regression test.",
+      },
+    ],
+    verdict: "pass",
+  };
+}
 
 async function queryStatus(baseUrl: string, query: string): Promise<number> {
   const response = await fetch(`${baseUrl}/v0/sql`, {

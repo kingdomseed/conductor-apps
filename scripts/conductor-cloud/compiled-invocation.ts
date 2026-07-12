@@ -60,12 +60,11 @@ export function expectExit(result: Invocation, exitCode: number, context: string
 
 export function verifyErrorEnvelope(output: string, context: string): void {
   const parsed: unknown = JSON.parse(output);
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    Reflect.get(parsed, "ok") !== false ||
-    typeof Reflect.get(parsed, "error") !== "object"
-  ) {
+  if (!isRecord(parsed) || parsed.ok !== false || !isRecord(parsed.error)) {
     throw new Error(`${context} did not emit one failure envelope.`);
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -1,5 +1,6 @@
 import type { CloudClient, CloudClientFactory } from "./cloud.ts";
 import { loadRemoteConfig, type RemoteConfig } from "./config.ts";
+import { CLI_NAME } from "./constants.ts";
 import { normalizeError } from "./errors.ts";
 import { writeError, writeSuccess } from "./output.ts";
 import { RenderedCliError, writeableError } from "./runtime-errors.ts";
@@ -12,7 +13,7 @@ export class CliRuntime {
   readonly #globalOptions: () => GlobalOptions;
   #client: CloudClient | undefined;
   #config: RemoteConfig | undefined;
-  #activeCommand = "conductor-cloud";
+  #activeCommand = CLI_NAME;
 
   constructor(options: {
     io: CliIo;
@@ -50,7 +51,7 @@ export class CliRuntime {
 
   client(): CloudClient {
     if (this.#client === undefined) {
-      this.#client = this.#clientFactory(this.config());
+      this.#client = this.#clientFactory(this.config(), this.signal);
     }
     return this.#client;
   }
@@ -59,8 +60,7 @@ export class CliRuntime {
     fallbackPath: string,
     action: () => Promise<CommandExecution>,
   ): Promise<void> {
-    const path =
-      this.#activeCommand === "conductor-cloud" ? fallbackPath : this.#activeCommand;
+    const path = this.#activeCommand === CLI_NAME ? fallbackPath : this.#activeCommand;
     this.#activeCommand = path;
     const options = this.globalOptions();
     try {
@@ -74,8 +74,7 @@ export class CliRuntime {
   }
 
   async stream(fallbackPath: string, action: () => Promise<void>): Promise<void> {
-    const path =
-      this.#activeCommand === "conductor-cloud" ? fallbackPath : this.#activeCommand;
+    const path = this.#activeCommand === CLI_NAME ? fallbackPath : this.#activeCommand;
     this.#activeCommand = path;
     const options = this.globalOptions();
     try {

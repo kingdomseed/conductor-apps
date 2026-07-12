@@ -50,11 +50,16 @@ export function usageError(message: string, code = "invalid_input"): CliError {
   return new CliError(message, { kind: "usage", code, exitCode: EXIT_CODES.usage });
 }
 
-export function configurationError(message: string, code: string): CliError {
+export function configurationError(
+  message: string,
+  code: string,
+  cause?: unknown,
+): CliError {
   return new CliError(message, {
     kind: "configuration",
     code,
     exitCode: EXIT_CODES.configuration,
+    ...(cause === undefined ? {} : { cause }),
   });
 }
 
@@ -67,11 +72,12 @@ export function timeoutError(message: string): CliError {
   });
 }
 
-export function interruptedError(): CliError {
+export function interruptedError(cause?: unknown): CliError {
   return new CliError("Interrupted.", {
     kind: "interrupted",
     code: "interrupted",
     exitCode: EXIT_CODES.interrupted,
+    ...(cause === undefined ? {} : { cause }),
   });
 }
 
@@ -138,7 +144,7 @@ export function normalizeError(error: unknown): CliError {
     error instanceof Error &&
     (error.name === "AbortError" || error.message === "This operation was aborted")
   ) {
-    return interruptedError();
+    return interruptedError(error);
   }
   if (error instanceof ConductorSchemaError) {
     return new CliError("The Conductor API returned an unexpected response.", {
@@ -159,7 +165,13 @@ export function normalizeError(error: unknown): CliError {
     });
   }
   if (error instanceof ConductorConfigurationError) {
-    return configurationError(error.message, "invalid_configuration");
+    return new CliError(error.message, {
+      kind: "configuration",
+      code: "invalid_configuration",
+      exitCode: EXIT_CODES.configuration,
+      debugMessage: "configuration validation failed",
+      cause: error,
+    });
   }
   if (error instanceof ConductorApiError) {
     const classification: Pick<CliErrorOptions, "kind" | "exitCode"> =
@@ -191,6 +203,7 @@ export function normalizeError(error: unknown): CliError {
     kind: "internal",
     code: "internal_error",
     exitCode: EXIT_CODES.internal,
+    cause: error,
   });
 }
 

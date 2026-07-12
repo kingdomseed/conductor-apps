@@ -1,6 +1,7 @@
 import type { Command } from "@commander-js/extra-typings";
 import { withRecoveryDetails } from "../errors.ts";
-import { parseDuration, readEnvironmentFile } from "../input.ts";
+import { parseDuration, readEnvironmentFile, redactRequest } from "../input.ts";
+import { renderFields } from "../output.ts";
 import { listWithAll } from "../pagination.ts";
 import { waitForWorkspace } from "../polling.ts";
 import { examplesFor } from "../registry.ts";
@@ -99,7 +100,20 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
         });
         const client = runtime.client();
         if (options.dryRun === true) {
-          return dryRunResult("workspaces create", client, "workspace.create", input);
+          if (options.wait !== true) {
+            return dryRunResult("workspaces create", client, "workspace.create", input);
+          }
+          const requests = [
+            client.prepare("workspace.create", input),
+            client.prepare("workspace.status.get", {
+              workspaceId: "<created-workspace-id>",
+            }),
+          ].map((request) => redactRequest(request));
+          return {
+            command: "workspaces create",
+            data: { dryRun: true, requests },
+            human: `Dry run; no requests sent.\n${renderFields({ requests }, ["requests"])}`,
+          };
         }
         const created = await client.workspaces.create(input);
         if (options.wait !== true) {

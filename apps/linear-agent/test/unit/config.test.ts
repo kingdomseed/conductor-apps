@@ -30,6 +30,21 @@ describe("loadConfig", () => {
     expect(config.dbPath).toBe("./data/linear-agent.sqlite");
     expect(config.publicBaseUrl).toBe("https://agent.example.com");
     expect(config.conductorBranch).toBeUndefined();
+    expect(config.conductorAllowInsecureHttpForTests).toBeFalse();
+  });
+
+  test("requires an explicit test-only flag for insecure Conductor doubles", () => {
+    const base = loadConfig(
+      validEnv({ CONDUCTOR_API_BASE_URL: "http://127.0.0.1:4312" }),
+    );
+    expect(base.conductorAllowInsecureHttpForTests).toBeFalse();
+    const enabled = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "http://127.0.0.1:4312",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(enabled.conductorAllowInsecureHttpForTests).toBeTrue();
   });
 
   test("lists every missing required variable", () => {

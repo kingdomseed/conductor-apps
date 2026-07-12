@@ -1,6 +1,6 @@
 # Audited Skill Provenance
 
-The generic review skills were copied into `/Users/jasonholt/.agents/skills` from
+The generic review skills were copied into `~/.agents/skills` from
 `https://github.com/cursor/plugins.git` at commit
 `a29f5a8ca161b1de4ffc5484454958bebc04eaa5`. On 2026-07-12, each installed `SKILL.md`
 was byte-compared with the detached source checkout at `.context/vendor/cursor-plugins`.

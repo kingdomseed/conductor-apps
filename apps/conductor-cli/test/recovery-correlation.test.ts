@@ -259,7 +259,8 @@ describe("post-mutation recovery details", () => {
       workspaceCreate: async () => ({
         workspaceId: "workspace_recovery",
         sessionId: "session_recovery",
-        deepLink: "https://conductor.build/workspace_recovery",
+        deepLink:
+          "https://conductor.build/workspace_recovery?apiKey=private&sig=signature",
       }),
       workspaceStatus: async () => ({
         workspaceId: "workspace_recovery",
@@ -297,13 +298,16 @@ describe("post-mutation recovery details", () => {
           stage: "workspace-wait",
           workspaceId: "workspace_recovery",
           sessionId: "session_recovery",
-          deepLink: "https://conductor.build/workspace_recovery",
+          deepLink:
+            "https://conductor.build/workspace_recovery?apiKey=[REDACTED]&sig=[REDACTED]",
         },
         kind: "network",
       },
       ok: false,
     });
     expect(run.stdout).not.toContain("project_test");
+    expect(run.stdout).not.toContain("apiKey=private");
+    expect(run.stdout).not.toContain("sig=signature");
   });
 
   test("message send --wait retains receipt identifiers after timeout", async () => {
@@ -401,7 +405,8 @@ describe("post-mutation recovery details", () => {
       workspaceCreate: async () => ({
         workspaceId: "workspace_recovery",
         sessionId: "session_recovery",
-        deepLink: "https://conductor.build/workspace_recovery",
+        deepLink:
+          "https://conductor.build/workspace_recovery?apiKey=private&sig=signature",
       }),
       workspaceStatus: async () => {
         throw new ConductorSchemaError("workspace.status.get", ["status: required"]);
@@ -430,7 +435,8 @@ describe("post-mutation recovery details", () => {
       workspaceCreate: async () => ({
         workspaceId: "workspace_recovery",
         sessionId: "session_recovery",
-        deepLink: "https://conductor.build/workspace_recovery",
+        deepLink:
+          "https://conductor.build/workspace_recovery?apiKey=private&sig=signature",
       }),
       workspaceStatus: async () => ({
         workspaceId: "workspace_recovery",
@@ -590,7 +596,8 @@ describe("post-mutation recovery details", () => {
       workspaceCreate: async () => ({
         workspaceId: "workspace_recovery",
         sessionId: "session_recovery",
-        deepLink: "https://conductor.build/workspace_recovery",
+        deepLink:
+          "https://conductor.build/workspace_recovery?apiKey=private&sig=signature",
       }),
       workspaceStatus: async () => ({
         workspaceId: "workspace_recovery",
@@ -606,5 +613,7 @@ describe("post-mutation recovery details", () => {
     expect(run.stderr).toContain("Recovery: stage=workspace-wait");
     expect(run.stderr).toContain("workspaceId=workspace_recovery");
     expect(run.stderr).toContain("sessionId=session_recovery");
+    expect(run.stderr).not.toContain("apiKey=private");
+    expect(run.stderr).not.toContain("sig=signature");
   });
 });

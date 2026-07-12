@@ -1,5 +1,7 @@
+import cliPackage from "../package.json" with { type: "json" };
+
 export const CLI_NAME = "conductor-cloud";
-export const CLI_VERSION = "0.1.0";
+export const CLI_VERSION = cliPackage.version;
 export const DEFAULT_API_URL = "https://api.conductor.build";
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_WAIT_TIMEOUT_MS = 30 * 60 * 1_000;

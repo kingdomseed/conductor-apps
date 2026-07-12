@@ -24,13 +24,15 @@ done
 input_directory=$1
 output_directory=$2
 script_directory=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-certificate_path="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/conductor-cloud-signing.p12"
-keychain_path="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/conductor-cloud-signing.keychain-db"
+signing_temp_directory=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/conductor-cloud-signing.XXXXXX")
+chmod 700 "${signing_temp_directory}"
+certificate_path="${signing_temp_directory}/certificate.p12"
+keychain_path="${signing_temp_directory}/signing.keychain-db"
 keychain_password=$(openssl rand -hex 24)
 
 cleanup() {
   security delete-keychain "${keychain_path}" >/dev/null 2>&1 || true
-  rm -f "${certificate_path}"
+  rm -rf "${signing_temp_directory}"
 }
 trap cleanup EXIT
 

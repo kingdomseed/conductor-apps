@@ -80,4 +80,48 @@ describe("real remote-client adapter against a fake HTTP server", () => {
       ok: false,
     });
   });
+
+  test("SIGINT-style cancellation aborts an in-flight remote request", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: async () => {
+        await Bun.sleep(10_000);
+        return Response.json({ data: [], offset: 0, hasMore: false });
+      },
+    });
+    const controller = new AbortController();
+    const startedAt = performance.now();
+    const pending = runForTest(["--json", "projects", "list"], {
+      remote: true,
+      signal: controller.signal,
+      env: {
+        CONDUCTOR_API_KEY: "http_test_key",
+        CONDUCTOR_API_URL: `http://127.0.0.1:${server.port}`,
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      },
+    });
+    setTimeout(() => controller.abort(new DOMException("Interrupted", "AbortError")), 10);
+    const run = await pending;
+    expect(run.exitCode).toBe(130);
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+  });
+
+  test("openapi --raw intentionally bypasses the JSON envelope", async () => {
+    const raw = '{"openapi":"3.0.3","info":{"title":"Exact"},"paths":{}}';
+    server = Bun.serve({
+      port: 0,
+      fetch: () => new Response(raw, { headers: { "Content-Type": "application/json" } }),
+    });
+    const run = await runForTest(["--json", "openapi", "--raw"], {
+      remote: true,
+      env: {
+        CONDUCTOR_API_KEY: "http_test_key",
+        CONDUCTOR_API_URL: `http://127.0.0.1:${server.port}`,
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      },
+    });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toBe(raw);
+    expect(run.stderr).toBe("");
+  });
 });

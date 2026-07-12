@@ -37,11 +37,15 @@ its SHA-256 only in ignored quality proofs.
 5. **Review independently.** Follow
    [review-orchestration.md](references/review-orchestration.md). Correctness/security,
    maintainability, and CLI semantics are separate review lenses.
-6. **Prove fixes.** Invoke `verify-this` for each behavioral claim. Use the same baseline
+6. **Run the authenticated CodeRabbit gate.** After the independent reviews, run the
+   long-running CodeRabbit CLI review described in
+   [review-orchestration.md](references/review-orchestration.md). This is an explicit,
+   manual review gate; it is not part of offline shipcheck or CI.
+7. **Prove fixes.** Invoke `verify-this` for each behavioral claim. Use the same baseline
    and treatment surface and return its explicit verdict.
-7. **Run live acceptance.** Only after the offline gate is clean, and only with an
+8. **Run live acceptance.** Only after the offline gate is clean, and only with an
    explicitly provided hosted API key, follow [live-acceptance.md](references/live-acceptance.md).
-8. **Decide.** Store sanitized evidence as described in
+9. **Decide.** Store sanitized evidence as described in
    [artifacts.md](references/artifacts.md). The only final verdicts are `ship` and `hold`.
    Any unresolved correctness/security finding or presumptive maintainability blocker
    means `hold`.

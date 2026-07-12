@@ -53,6 +53,7 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 10,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
     ...overrides,

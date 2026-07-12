@@ -84,6 +84,36 @@ describe("Conductor transport", () => {
     expect(sleeps).toEqual([30_000]);
   });
 
+  test("honors structured retryability overrides for safe reads", async () => {
+    let suppressedAttempts = 0;
+    const suppressed = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        suppressedAttempts += 1;
+        return json({ userMessage: "Do not retry", retryable: false }, { status: 503 });
+      },
+      sleep: async () => {
+        throw new Error("retry should be suppressed");
+      },
+    });
+    await expect(suppressed.identity.get()).rejects.toMatchObject({ retryable: false });
+    expect(suppressedAttempts).toBe(1);
+
+    let enabledAttempts = 0;
+    const enabled = new ConductorClient({
+      apiKey: API_KEY,
+      fetch: async () => {
+        enabledAttempts += 1;
+        return enabledAttempts === 1
+          ? json({ userMessage: "Retry this failure", retryable: true }, { status: 500 })
+          : json(identity);
+      },
+      sleep: async () => undefined,
+    });
+    await enabled.identity.get();
+    expect(enabledAttempts).toBe(2);
+  });
+
   test("propagates caller cancellation through an in-flight fetch", async () => {
     const controller = new AbortController();
     const reason = new DOMException("Interrupted", "AbortError");

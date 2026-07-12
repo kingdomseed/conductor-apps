@@ -315,7 +315,7 @@ export class ConductorTransport {
         }
         if (
           mayAutomaticallyRetry(request) &&
-          isRetryableStatus(response.status) &&
+          apiError.retryable &&
           attempt < MAX_ATTEMPTS
         ) {
           await this.#sleep(

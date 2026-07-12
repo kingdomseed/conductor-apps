@@ -1,0 +1,173 @@
+scripts/conductor-cloud/sign-and-notarize-darwin.sh
+  s_10227804c48f8c::t_9f8967b39e8750 27-30,35
+apps/conductor-cli/src/errors.ts
+  s_10227804c48f8c::t_f3162b9d1b928b 53-57,62,75,80,147,168-174,206
+apps/linear-agent/test/unit/recovery-boot.test.ts
+  s_10227804c48f8c::t_4b02550d273e5b 63
+scripts/conductor-cloud/fake-acceptance.ts
+  s_10227804c48f8c::t_80690a8c33d030 241-243,373,379-402
+  s_10227804c48f8c::t_9c54b38208d912 403-404
+apps/linear-agent/src/config.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 83,111,173-174
+apps/linear-agent/src/index.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 92
+scripts/conductor-cloud/example-acceptance.ts
+  s_10227804c48f8c::t_c714dde5255d7a 23-24,26-28,30,45-83,85-90,92-137
+  s_10227804c48f8c::t_08633ff93426a3 84
+  s_10227804c48f8c::t_f0c5808a14db37 91
+  s_10227804c48f8c::t_d82ac423bb6b84 138
+apps/conductor-cli/src/commands/system.ts
+  s_10227804c48f8c::t_a9e22913f504d3 3,136
+scripts/conductor-cloud/finalize-proof.ts
+  s_10227804c48f8c::t_7ce7fedfa3e5a5 15,44-47,94,102-104,121-123,218-256,258-271,273,292
+  s_10227804c48f8c::t_5a6d9296221a0e 5,272,277
+  s_10227804c48f8c::t_4834b876501551 105,274-276,278-291,293
+  s_10227804c48f8c::t_afdc0fb379627b 257
+  s_10227804c48f8c::t_01caf14a3b8c0b 294
+apps/conductor-cli/src/client-adapter.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 7,13
+apps/conductor-cli/test/http-integration.test.ts
+  s_10227804c48f8c::t_7b928a8100017a 103
+  s_10227804c48f8c::t_bc9a54fb0b7123 83-102,104-126
+apps/conductor-cli/test/test-utils.ts
+  s_10227804c48f8c::t_907059455a0ebb 206-220,222-226
+  s_10227804c48f8c::t_f0c5808a14db37 221
+apps/conductor-cli/src/commands/messages.ts
+  s_10227804c48f8c::t_41b520eb0841ed 3-9,149-168
+apps/conductor-cli/src/constants.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 1-2,4
+apps/conductor-cli/src/commands/workspaces.ts
+  s_10227804c48f8c::t_41b520eb0841ed 3-4,103-116
+scripts/conductor-cloud/lib.ts
+  s_10227804c48f8c::t_9f8967b39e8750 2,85
+.agents/skills/conductor-cli-production/references/review-orchestration.md
+  s_10227804c48f8c::t_a935e2ae7ee693 29-44
+apps/conductor-cli/test/errors.test.ts
+  s_10227804c48f8c::t_870ab0a51085f1 1-17
+apps/linear-agent/test/unit/webhook-test-context.ts
+  s_10227804c48f8c::t_4b02550d273e5b 57
+apps/conductor-cli/test/input-output.test.ts
+  s_10227804c48f8c::t_7b928a8100017a 9
+  s_10227804c48f8c::t_d8ea697e725979 71-82
+  s_10227804c48f8c::t_e6952b4b5debb6 83-84
+apps/conductor-cli/tsconfig.json
+  s_10227804c48f8c::t_de248da6f980c0 11
+apps/conductor-cli/test/recovery-correlation.test.ts
+  s_10227804c48f8c::t_1cd4402f203794 301-302,438-439
+  s_10227804c48f8c::t_995cf7b2b5b48d 599-600
+  s_10227804c48f8c::t_3883192204dcd8 262-263,616-617
+  s_10227804c48f8c::t_1f3a2a48a1ff9e 309-310,408-409
+apps/conductor-cli/src/config.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 28,31-36,38,43-45,49,66,80-86,89,91,102-109
+  s_10227804c48f8c::t_25d0d7c67b4616 110
+apps/linear-agent/test/harness/env.ts
+  s_10227804c48f8c::t_4b02550d273e5b 70
+apps/conductor-cli/test/config-security.test.ts
+  s_10227804c48f8c::t_d8ea697e725979 1-45
+packages/conductor-client/src/client.ts
+  s_10227804c48f8c::t_f64122d907159d 167-169,174-176
+  s_10227804c48f8c::t_7b928a8100017a 1
+apps/linear-agent/test/unit/oauth-overrides.test.ts
+  s_10227804c48f8c::t_4b02550d273e5b 56
+scripts/conductor-cloud/live-acceptance.ts
+  s_10227804c48f8c::t_4834b876501551 190,192-205,489-493
+  s_10227804c48f8c::t_ca3f88dff34427 297-318,321-324,326-327,361
+  s_10227804c48f8c::t_64d81356d12792 319-320,325
+  s_10227804c48f8c::t_d3cd5784f96063 168
+  s_10227804c48f8c::t_872ac01fe7fdf7 19-42,130-138,140-159,163-167,169,173-189,239-242,262,267,273,285-287,291-293,344-360,362-368
+  s_10227804c48f8c::t_5a6d9296221a0e 139,160-162,170-172
+  s_10227804c48f8c::t_58ab5a82ff155b 191
+apps/conductor-cli/src/cloud.ts
+  s_10227804c48f8c::t_628d8d1d0b606e 28-31
+apps/conductor-cli/src/output.ts
+  s_10227804c48f8c::t_a9e22913f504d3 107
+  s_10227804c48f8c::t_7b928a8100017a 170
+  s_10227804c48f8c::t_1f3a2a48a1ff9e 42,46,57-83
+  s_10227804c48f8c::t_f3162b9d1b928b 168,172-173
+  s_38848e94e1202a::t_313a5cff3d3d10 84
+packages/conductor-client/test/client.test.ts
+  s_10227804c48f8c::t_870ab0a51085f1 204-227
+scripts/conductor-cloud/build-release.ts
+  s_10227804c48f8c::t_7b928a8100017a 206-208
+  s_10227804c48f8c::t_628d8d1d0b606e 14,40,197-205,209-211,254-256
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_f0ea627b70ddd2 2-4,7-13,15-22
+  s_10227804c48f8c::t_4af7ff9d82547b 258,260,262-263
+  s_10227804c48f8c::t_5a6d9296221a0e 14,24,155-157,190-195,259,303
+  s_10227804c48f8c::t_864359ae919589 5,97-122
+  s_10227804c48f8c::t_1f9870db964204 221-223
+  s_10227804c48f8c::t_afdc0fb379627b 236
+  s_10227804c48f8c::t_182ecfec336d29 77,123-154,158-189,196-220,224-235,237-257,261,264-302,304-307,310,312-321,323-341
+  s_10227804c48f8c::t_492ace404abf0a 311,322
+  s_10227804c48f8c::t_ac56b9252cf425 342
+scripts/conductor-cloud/compiled-invocation.ts
+  s_10227804c48f8c::t_f0c5808a14db37 63
+  s_10227804c48f8c::t_ad50094e4cf175 67-69
+  s_10227804c48f8c::t_142ec36437eb35 70
+scripts/conductor-cloud/shipcheck.ts
+  s_10227804c48f8c::t_9f8967b39e8750 168-169
+apps/conductor-cli/test/program.test.ts
+  s_10227804c48f8c::t_7b928a8100017a 5
+  s_10227804c48f8c::t_de248da6f980c0 286-289,339
+  s_10227804c48f8c::t_8b2e7d7c488986 9,11-20,25,30-38,43,45-57,205-218,220,223-224,282-285,290-338,340-343
+  s_10227804c48f8c::t_870ab0a51085f1 344,440-484
+  s_10227804c48f8c::t_4dc80e652ec660 345
+scripts/conductor-cloud/build-release.test.ts
+  s_10227804c48f8c::t_d8ea697e725979 1-17
+apps/linear-agent/test/unit/provision-target.test.ts
+  s_10227804c48f8c::t_4b02550d273e5b 59
+.github/workflows/conductor-cloud-release.yml
+  s_10227804c48f8c::t_9f8967b39e8750 126
+.agents/skills/conductor-cli-production/references/skill-provenance.md
+  s_10227804c48f8c::t_a935e2ae7ee693 3
+scripts/conductor-cloud/secret-scan.ts
+  s_10227804c48f8c::t_9f8967b39e8750 35,37,39,41-45,47,50-53,58,64-66,70-73,198-200
+  s_10227804c48f8c::t_5a6d9296221a0e 86
+.agents/skills/conductor-cli-production/SKILL.md
+  s_10227804c48f8c::t_a935e2ae7ee693 40-44,46,48
+.github/workflows/conductor-cloud-ci.yml
+  s_10227804c48f8c::t_864359ae919589 25
+apps/linear-agent/test/unit/config.test.ts
+  s_10227804c48f8c::t_e104a506f768e9 33-47
+apps/conductor-cli/src/runtime.ts
+  s_10227804c48f8c::t_7b928a8100017a 63,77
+  s_10227804c48f8c::t_628d8d1d0b606e 3,16,54
+packages/conductor-client/src/transport.ts
+  s_10227804c48f8c::t_f64122d907159d 14,26-27,33,100-116,230,232,246,269,274-277,280-282,285-288,302-306
+.agents/skills/conductor-cli-production/references/artifacts.md
+  s_10227804c48f8c::t_bfb30adc1c418c 19-20,39,44-46
+  s_10227804c48f8c::t_a935e2ae7ee693 26
+packages/conductor-client/test/transport.test.ts
+  s_10227804c48f8c::t_b5b6efe66c2715 104-110,116-118,121-127
+  s_10227804c48f8c::t_0dc855e1a00d23 111-115,119-120
+  s_10227804c48f8c::t_870ab0a51085f1 63-103
+scripts/conductor-cloud/release-policy.ts
+  s_10227804c48f8c::t_f5277ea71c3319 12,14,17,24-25,35,46,61-74
+  s_10227804c48f8c::t_48331dbc5e6b26 6-11,13,15,18-22,26,33-34,36-45,47-60,75-98
+  s_10227804c48f8c::t_5a6d9296221a0e 23
+  s_10227804c48f8c::t_b696430a2baee0 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "0c9d935f2ef746e270ba596b697aa3226baf93c8",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    },
+    "s_38848e94e1202a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f57d9-8914-78f1-a0ea-63ac37b35d37",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

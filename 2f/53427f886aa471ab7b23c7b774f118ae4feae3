@@ -1,0 +1,23 @@
+apps/conductor-cli/src/cloud.ts
+  s_10227804c48f8c::t_f148f7dc85a88f 2-3,10-11
+packages/conductor-client/src/operations.ts
+  s_10227804c48f8c::t_f148f7dc85a88f 46-48,50,70-71
+apps/conductor-cli/src/runtime-errors.ts
+  s_10227804c48f8c::t_f148f7dc85a88f 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "2f53427f886aa471ab7b23c7b774f118ae4feae3",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

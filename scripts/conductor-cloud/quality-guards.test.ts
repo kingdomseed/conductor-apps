@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { conductorOperations } from "../../packages/conductor-client/src/index.ts";
 import { verifyErrorEnvelope } from "./compiled-invocation.ts";
 import { startFakeApi } from "./fake-api.ts";
 import {
@@ -22,6 +23,7 @@ import {
   liveCleanupOutcome,
   recoveryWorkspaceId,
 } from "./live-acceptance.ts";
+import { createCoverageReport } from "./openapi-coverage.ts";
 import { validateReleasePolicy } from "./release-policy.ts";
 import {
   findForbiddenProofValues,
@@ -106,6 +108,26 @@ describe("Conductor Cloud quality guards", () => {
         { commit: "commit" },
       ),
     ).toThrow("Review 1 and provenance commits differ");
+  });
+
+  test("generated OpenAPI coverage binds to the finalizer commit", () => {
+    const paths: Record<string, Record<string, { operationId: string }>> = {};
+    for (const operation of Object.values(conductorOperations)) {
+      const path = paths[operation.pathTemplate] ?? {};
+      path[operation.method.toLowerCase()] = { operationId: operation.operationId };
+      paths[operation.pathTemplate] = path;
+    }
+    const report = createCoverageReport(
+      new TextEncoder().encode(JSON.stringify({ openapi: "3.0.3", paths })),
+      "https://example.invalid/openapi.json",
+      "commit",
+    );
+
+    expect(report.commit).toBe("commit");
+    expect(report.verdict).toBe("pass");
+    expect(() =>
+      validateEvidenceCommits("commit", report, [], undefined, undefined),
+    ).not.toThrow();
   });
 
   test("finalizer reports a missing --proofs argument before filesystem access", async () => {

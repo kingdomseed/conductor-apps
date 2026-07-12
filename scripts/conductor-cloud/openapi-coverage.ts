@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { conductorOperations } from "../../packages/conductor-client/src/index.ts";
-import { writeJson } from "./lib.ts";
+import { capture, writeJson } from "./lib.ts";
 
 const DEFAULT_OPENAPI_URL = "https://api.conductor.build/v0/openapi.json";
 const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
@@ -122,6 +122,32 @@ async function main(): Promise<void> {
   }
 
   const bytes = new Uint8Array(await response.arrayBuffer());
+  const report = createCoverageReport(
+    bytes,
+    sourceUrl,
+    (await capture(["git", "rev-parse", "HEAD"])).trim(),
+  );
+
+  if (values.output) {
+    await writeJson(values.output, report);
+  }
+  console.log(
+    `OpenAPI coverage: ${report.verdict.toUpperCase()} ` +
+      `(${report.clientOperationCount}/${report.specOperationCount}, ${report.sha256})`,
+  );
+  for (const mismatch of report.mismatches) {
+    console.error(`${mismatch.kind}: ${mismatch.operationId}`);
+  }
+  if (report.mismatches.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
+export function createCoverageReport(
+  bytes: Uint8Array,
+  sourceUrl: string,
+  commit: string,
+) {
   const parsed = parseSpecOperations(JSON.parse(new TextDecoder().decode(bytes)));
   const clientOperations = Object.values(conductorOperations)
     .map((operation) => ({
@@ -131,7 +157,8 @@ async function main(): Promise<void> {
     }))
     .sort((left, right) => left.operationId.localeCompare(right.operationId));
   const mismatches = compareOperations(parsed.operations, clientOperations);
-  const report = {
+  return {
+    commit,
     sourceUrl,
     fetchedAt: new Date().toISOString(),
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -142,20 +169,8 @@ async function main(): Promise<void> {
     mismatches,
     verdict: mismatches.length === 0 ? "pass" : "fail",
   };
-
-  if (values.output) {
-    await writeJson(values.output, report);
-  }
-  console.log(
-    `OpenAPI coverage: ${report.verdict.toUpperCase()} ` +
-      `(${report.clientOperationCount}/${report.specOperationCount}, ${report.sha256})`,
-  );
-  for (const mismatch of mismatches) {
-    console.error(`${mismatch.kind}: ${mismatch.operationId}`);
-  }
-  if (mismatches.length > 0) {
-    process.exitCode = 1;
-  }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

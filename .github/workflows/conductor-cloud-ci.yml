@@ -54,6 +54,6 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
-      - run: bun --cwd apps/conductor-cli run build:binary
+      - run: bun run --cwd apps/conductor-cli build:binary
       - run: apps/conductor-cli/dist/bin/conductor-cloud --version
       - run: apps/conductor-cli/dist/bin/conductor-cloud --help

@@ -143,7 +143,7 @@ async function main(): Promise<void> {
     ]);
   });
   await step("build-package-and-release-candidates", async () => {
-    await runOrThrow(["bun", "--cwd", "apps/conductor-cli", "run", "build"]);
+    await runOrThrow(["bun", "run", "--cwd", "apps/conductor-cli", "build"]);
     await runOrThrow([
       "bun",
       "run",

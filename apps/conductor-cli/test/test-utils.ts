@@ -1,10 +1,28 @@
-import { prepareConductorRequest } from "@conductor-apps/conductor-client";
+import {
+  conductorArchivedWorkspaceSchema,
+  conductorCanceledSessionSchema,
+  conductorCreatedWorkspaceSchema,
+  conductorIdentitySchema,
+  conductorMessageReceiptSchema,
+  conductorProjectSchema,
+  conductorProjectsPageSchema,
+  conductorSessionMessagesPageSchema,
+  conductorSessionSchema,
+  conductorSessionStatusSchema,
+  conductorSessionsPageSchema,
+  conductorTranscriptMessageSchema,
+  conductorTranscriptQueryResultSchema,
+  conductorWorkspaceSchema,
+  conductorWorkspaceStatusSchema,
+  conductorWorkspacesPageSchema,
+  prepareConductorRequest,
+} from "@conductor-apps/conductor-client";
 import type { CloudClient, CloudClientFactory } from "../src/cloud.ts";
 import { runCli } from "../src/program.ts";
 import type { CliIo } from "../src/types.ts";
 
-type Hook<T> = T extends (...arguments_: infer Arguments) => infer Result
-  ? (...arguments_: Arguments) => Result
+type Hook<T> = T extends (...arguments_: infer Arguments) => unknown
+  ? (...arguments_: Arguments) => Promise<unknown>
   : never;
 
 export type FakeHooks = {
@@ -30,64 +48,197 @@ export type FakeHooks = {
 };
 
 export function fakeCloudClient(hooks: FakeHooks = {}): CloudClient {
+  const now = "2026-07-12T00:00:00Z";
+  const messagesList: CloudClient["messages"]["list"] = async (input) =>
+    conductorSessionMessagesPageSchema.parse(
+      await (hooks.messagesList ?? (async () => page([])))(input),
+    );
   return {
     identity: {
-      get: hooks.identityGet ?? (async () => ({ userId: "user_test" })),
+      get: async () =>
+        conductorIdentitySchema.parse(
+          await (
+            hooks.identityGet ??
+            (async () => ({ userId: "user_test", authMethod: "api-key" }))
+          )(),
+        ),
     },
     projects: {
-      list: hooks.projectsList ?? (async () => page([])),
-      get: hooks.projectGet ?? (async ({ projectId }) => ({ id: projectId })),
+      list: async (input) =>
+        conductorProjectsPageSchema.parse(
+          await (hooks.projectsList ?? (async () => page([])))(input),
+        ),
+      get: async (input) =>
+        conductorProjectSchema.parse(
+          await (
+            hooks.projectGet ??
+            (async ({ projectId }) => ({
+              id: projectId,
+              name: "Test project",
+              gitRemote: "https://example.test/repository.git",
+            }))
+          )(input),
+        ),
     },
     workspaces: {
-      list: hooks.workspacesList ?? (async () => page([])),
-      create:
-        hooks.workspaceCreate ??
-        (async () => ({
-          workspaceId: "workspace_test",
-          sessionId: "session_test",
-          deepLink: "conductor://workspace/workspace_test",
-        })),
-      get: hooks.workspaceGet ?? (async ({ workspaceId }) => ({ id: workspaceId })),
-      rename:
-        hooks.workspaceRename ??
-        (async ({ workspaceId, name }) => ({ id: workspaceId, name })),
-      archive:
-        hooks.workspaceArchive ??
-        (async ({ workspaceId }) => ({ workspaceId, status: "archived" })),
-      status:
-        hooks.workspaceStatus ??
-        (async ({ workspaceId }) => ({ workspaceId, status: "ready" })),
+      list: async (input) =>
+        conductorWorkspacesPageSchema.parse(
+          await (hooks.workspacesList ?? (async () => page([])))(input),
+        ),
+      create: async (input) =>
+        conductorCreatedWorkspaceSchema.parse(
+          await (
+            hooks.workspaceCreate ??
+            (async () => ({
+              workspaceId: "workspace_test",
+              sessionId: "session_test",
+              deepLink: "conductor://workspace/workspace_test",
+            }))
+          )(input),
+        ),
+      get: async (input) =>
+        conductorWorkspaceSchema.parse(
+          await (
+            hooks.workspaceGet ??
+            (async ({ workspaceId }) => ({
+              id: workspaceId,
+              name: "Test workspace",
+              createdAt: now,
+              deepLink: `conductor://workspace/${workspaceId}`,
+            }))
+          )(input),
+        ),
+      rename: async (input) =>
+        conductorWorkspaceSchema.parse(
+          await (
+            hooks.workspaceRename ??
+            (async ({ workspaceId, name }) => ({
+              id: workspaceId,
+              name,
+              createdAt: now,
+              deepLink: `conductor://workspace/${workspaceId}`,
+            }))
+          )(input),
+        ),
+      archive: async (input) =>
+        conductorArchivedWorkspaceSchema.parse(
+          await (
+            hooks.workspaceArchive ??
+            (async ({ workspaceId }) => ({ workspaceId, status: "archived" }))
+          )(input),
+        ),
+      status: async (input) =>
+        conductorWorkspaceStatusSchema.parse(
+          await (
+            hooks.workspaceStatus ??
+            (async ({ workspaceId }) => ({
+              workspaceId,
+              status: "ready",
+              updatedAt: now,
+            }))
+          )(input),
+        ),
     },
     sessions: {
-      list: hooks.sessionsList ?? (async () => page([])),
-      create:
-        hooks.sessionCreate ??
-        (async ({ workspaceId, sessionId, name, agent }) => ({
-          id: sessionId ?? "session_test",
-          workspaceId,
-          name,
-          agent,
-        })),
-      get: hooks.sessionGet ?? (async ({ sessionId }) => ({ id: sessionId })),
-      rename:
-        hooks.sessionRename ?? (async ({ sessionId, name }) => ({ id: sessionId, name })),
-      status:
-        hooks.sessionStatus ?? (async ({ sessionId }) => ({ sessionId, status: "idle" })),
-      cancel:
-        hooks.sessionCancel ??
-        (async ({ sessionId }) => ({ sessionId, status: "canceled" })),
+      list: async (input) =>
+        conductorSessionsPageSchema.parse(
+          await (hooks.sessionsList ?? (async () => page([])))(input),
+        ),
+      create: async (input) =>
+        conductorSessionSchema.parse(
+          await (
+            hooks.sessionCreate ??
+            (async ({ sessionId, name }) => ({
+              id: sessionId ?? "session_test",
+              name,
+              deepLink: "conductor://session/session_test",
+            }))
+          )(input),
+        ),
+      get: async (input) =>
+        conductorSessionSchema.parse(
+          await (
+            hooks.sessionGet ??
+            (async ({ sessionId }) => ({
+              id: sessionId,
+              deepLink: `conductor://session/${sessionId}`,
+            }))
+          )(input),
+        ),
+      rename: async (input) =>
+        conductorSessionSchema.parse(
+          await (
+            hooks.sessionRename ??
+            (async ({ sessionId, name }) => ({
+              id: sessionId,
+              name,
+              deepLink: `conductor://session/${sessionId}`,
+            }))
+          )(input),
+        ),
+      status: async (input) =>
+        conductorSessionStatusSchema.parse(
+          await (
+            hooks.sessionStatus ??
+            (async ({ sessionId }) => ({
+              workspaceId: "workspace_test",
+              sessionId,
+              status: "idle",
+              updatedAt: now,
+            }))
+          )(input),
+        ),
+      cancel: async (input) =>
+        conductorCanceledSessionSchema.parse(
+          await (
+            hooks.sessionCancel ??
+            (async ({ sessionId }) => ({
+              workspaceId: "workspace_test",
+              sessionId,
+              status: "idle",
+              canceledQueuedMessages: 0,
+            }))
+          )(input),
+        ),
     },
     messages: {
-      list: hooks.messagesList ?? (async () => page([])),
-      create:
-        hooks.messageCreate ??
-        (async ({ messageId }) => ({ messageId, state: "queued" })),
-      get: hooks.messageGet ?? (async ({ messageId }) => ({ id: messageId })),
+      list: messagesList,
+      listAll: async ({ sessionId, limit }) =>
+        (await messagesList({ sessionId, ...(limit === undefined ? {} : { limit }) }))
+          .data,
+      create: async (input) =>
+        conductorMessageReceiptSchema.parse(
+          await (
+            hooks.messageCreate ??
+            (async ({ messageId }) => ({
+              messageId: messageId ?? "message_test",
+              state: "queued",
+            }))
+          )(input),
+        ),
+      get: async (input) =>
+        conductorTranscriptMessageSchema.parse(
+          await (
+            hooks.messageGet ??
+            (async ({ messageId }) => ({
+              id: messageId,
+              sessionId: "session_test",
+              sessionIndex: 0,
+              type: "user",
+              content: "test",
+              receivedAt: now,
+            }))
+          )(input),
+        ),
     },
     transcripts: {
-      query:
-        hooks.transcriptQuery ??
-        (async () => ({ columns: [], rows: [], rowCount: 0, truncated: false })),
+      query: async (input) =>
+        conductorTranscriptQueryResultSchema.parse(
+          await (
+            hooks.transcriptQuery ??
+            (async () => ({ rows: [], rowCount: 0, truncated: false }))
+          )(input),
+        ),
     },
     prepare: prepareConductorRequest,
   };

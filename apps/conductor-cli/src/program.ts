@@ -1,4 +1,8 @@
-import { Command, CommanderError } from "@commander-js/extra-typings";
+import {
+  Command,
+  CommanderError,
+  type CommandUnknownOpts,
+} from "@commander-js/extra-typings";
 import { createCloudClient } from "./client-adapter.ts";
 import type { CloudClientFactory } from "./cloud.ts";
 import { registerMessageCommands } from "./commands/messages.ts";
@@ -10,7 +14,12 @@ import { registerTranscriptCommands } from "./commands/transcripts.ts";
 import { registerWorkspaceCommands } from "./commands/workspaces.ts";
 import { CLI_NAME, CLI_VERSION } from "./constants.ts";
 import { parseDuration } from "./input.ts";
-import { writeError } from "./output.ts";
+import { writeError, writeSuccess } from "./output.ts";
+import {
+  configureRegisteredLeaves,
+  registeredCommandPath,
+  registeredHelp,
+} from "./registry.ts";
 import { CliRuntime, defaultIo } from "./runtime.ts";
 import { normalizeTopLevelError, RenderedCliError } from "./runtime-errors.ts";
 import type { CliIo, GlobalOptions } from "./types.ts";
@@ -29,10 +38,15 @@ export async function runCli(
   const signal = options.signal ?? new AbortController().signal;
   let program: Command | undefined;
   let runtime: CliRuntime | undefined;
+  let requestedCommand = CLI_NAME;
   try {
     const created = createProgram(io, signal, options.clientFactory ?? createCloudClient);
     program = created.program;
     runtime = created.runtime;
+    requestedCommand = commandPathFromArgv(program, argv) ?? CLI_NAME;
+    if (renderFrameworkRequest(program, io, argv)) {
+      return 0;
+    }
     await program.parseAsync([...argv], { from: "user" });
     return 0;
   } catch (error) {
@@ -46,7 +60,9 @@ export async function runCli(
     const global = runtime?.globalOptions() ?? optionsFromArgv(argv);
     writeError(
       io,
-      runtime?.activeCommand ?? CLI_NAME,
+      runtime?.activeCommand === CLI_NAME
+        ? requestedCommand
+        : (runtime?.activeCommand ?? requestedCommand),
       normalized,
       global.json,
       global.debug,
@@ -88,7 +104,106 @@ export function createProgram(
   registerMessageCommands(program, runtime);
   registerTranscriptCommands(program, runtime);
   registerRunCommand(program, runtime);
+  configureRegisteredLeaves(program);
+  program.hook("preAction", (_command, actionCommand) => {
+    const path = registeredCommandPath(actionCommand);
+    if (path !== undefined) {
+      runtime.activate(path);
+    }
+  });
   return { program, runtime };
+}
+
+function renderFrameworkRequest(
+  program: Command,
+  io: CliIo,
+  argv: readonly string[],
+): boolean {
+  const options = optionsFromArgv(argv);
+  const helpIndex = argv.findIndex((token) => token === "--help" || token === "-h");
+  const requested = commandFromTokens(program, argv);
+  const explicitHelpIndex = requested.path === "help" ? argv.indexOf("help") : -1;
+  if (helpIndex >= 0 || explicitHelpIndex >= 0) {
+    const explicit = explicitHelpIndex >= 0 && helpIndex < 0;
+    const target = explicit
+      ? exactCommandPath(program, argv.slice(explicitHelpIndex + 1))
+      : commandFromTokens(program, argv.slice(0, helpIndex));
+    if (target === undefined) {
+      return false;
+    }
+    const help = registeredHelp(target.command, target.path);
+    writeSuccess(
+      io,
+      {
+        command: explicit ? "help" : target.path || "help",
+        data: { help, target: target.path || CLI_NAME },
+        human: help,
+      },
+      options.json,
+    );
+    return true;
+  }
+  if (argv.includes("--version") || argv.includes("-V")) {
+    writeSuccess(
+      io,
+      { command: "version", data: { version: CLI_VERSION }, human: CLI_VERSION },
+      options.json,
+    );
+    return true;
+  }
+  return false;
+}
+
+function exactCommandPath(
+  program: CommandUnknownOpts,
+  tokens: readonly string[],
+): { command: CommandUnknownOpts; path: string } | undefined {
+  const names = tokens.filter((token) => !token.startsWith("-"));
+  let current: CommandUnknownOpts = program;
+  const path: string[] = [];
+  for (const name of names) {
+    const next = current.commands.find((candidate) => candidate.name() === name);
+    if (next === undefined) {
+      return undefined;
+    }
+    current = next;
+    path.push(name);
+  }
+  return { command: current, path: path.join(" ") };
+}
+
+function commandFromTokens(
+  program: CommandUnknownOpts,
+  tokens: readonly string[],
+): { command: CommandUnknownOpts; path: string } {
+  let current: CommandUnknownOpts = program;
+  const path: string[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token === "--api-url" || token === "--request-timeout") {
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-")) {
+      continue;
+    }
+    const next = current.commands.find((candidate) => candidate.name() === token);
+    if (next !== undefined) {
+      current = next;
+      path.push(token);
+    }
+  }
+  return { command: current, path: path.join(" ") };
+}
+
+function commandPathFromArgv(
+  program: CommandUnknownOpts,
+  argv: readonly string[],
+): string | undefined {
+  return commandFromTokens(program, argv).path || undefined;
 }
 
 function globalOptions(options: {

@@ -191,6 +191,15 @@ async function route(request: Request, state: MutableState): Promise<Response> {
     return found ? json(found) : apiError(404, "NOT_FOUND", "Message not found.");
   }
   if (request.method === "POST" && url.pathname === "/v0/sql") {
+    const body = await bodyRecord(request);
+    const query = stringField(body, "query");
+    if (query === undefined || !isBoundedTranscriptQuery(query)) {
+      return apiError(
+        400,
+        "INVALID_TRANSCRIPT_QUERY",
+        "Fake transcript SQL must be a bounded read-only query over session_transcripts_view.",
+      );
+    }
     return json({
       rows: [{ result: "ok", preserved: true }],
       rowCount: 1,
@@ -198,6 +207,28 @@ async function route(request: Request, state: MutableState): Promise<Response> {
     });
   }
   return apiError(404, "NOT_FOUND", "Route not found.");
+}
+
+function isBoundedTranscriptQuery(query: string): boolean {
+  const normalized = query.trim();
+  if (!/^select\b/i.test(normalized) || normalized.includes(";")) {
+    return false;
+  }
+  const relations = [
+    ...normalized.matchAll(/\b(?:from|join)\s+([A-Za-z_][A-Za-z0-9_.]*)/gi),
+  ].map((match) => match[1]?.toLowerCase());
+  if (
+    relations.length === 0 ||
+    relations.some((relation) => relation !== "session_transcripts_view")
+  ) {
+    return false;
+  }
+  const limit = /\blimit\s+([0-9]+)\b/i.exec(normalized)?.[1];
+  if (limit === undefined) {
+    return false;
+  }
+  const count = Number(limit);
+  return Number.isSafeInteger(count) && count > 0 && count <= 500;
 }
 
 async function specialResponse(

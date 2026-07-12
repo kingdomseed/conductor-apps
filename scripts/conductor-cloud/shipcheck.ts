@@ -178,6 +178,9 @@ async function main(): Promise<void> {
       });
     }
   });
+  await step("release-policy", async () => {
+    await runOrThrow(["bun", "run", "scripts/conductor-cloud/release-policy.ts"]);
+  });
   await step("live-openapi-coverage", async () => {
     await runOrThrow([
       "bun",

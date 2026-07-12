@@ -14,6 +14,13 @@ describe("command registry", () => {
     for (const contract of commandContracts) {
       expect(contract.description.endsWith(".")).toBe(true);
       expect(contract.examples.length).toBeGreaterThan(0);
+      expect(contract.acceptance.argv.length).toBeGreaterThan(0);
+      expect(contract.acceptance.argv.slice(0, contract.path.split(" ").length)).toEqual(
+        contract.path.split(" "),
+      );
+      if (contract.acceptance.dryRunArgv !== undefined) {
+        expect(contract.acceptance.dryRunArgv).toContain("--dry-run");
+      }
       for (const example of contract.examples) {
         expect(
           example.startsWith("conductor-cloud ") ||

@@ -1,4 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
+import { withRecoveryDetails } from "../errors.ts";
 import { parseDuration, readEnvironmentFile } from "../input.ts";
 import { listWithAll } from "../pagination.ts";
 import { waitForWorkspace } from "../polling.ts";
@@ -109,11 +110,23 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
           ]);
         }
         const workspaceId = requiredStringField(created, "workspaceId");
-        const status = await waitForWorkspace(client, workspaceId, runtime.io, {
-          timeoutMs: options.timeout,
-          intervalMs: options.interval,
-          signal: runtime.signal,
-        });
+        const sessionId = requiredStringField(created, "sessionId");
+        const deepLink = requiredStringField(created, "deepLink");
+        let status: unknown;
+        try {
+          status = await waitForWorkspace(client, workspaceId, runtime.io, {
+            timeoutMs: options.timeout,
+            intervalMs: options.interval,
+            signal: runtime.signal,
+          });
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "workspace-wait",
+            workspaceId,
+            sessionId,
+            deepLink,
+          });
+        }
         return result("workspaces create", { workspace: created, status }, [
           "workspace",
           "status",

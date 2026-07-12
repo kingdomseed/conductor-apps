@@ -9,6 +9,10 @@ The release workflow is manual and has two modes:
   `RELEASE conductor-cloud@VERSION` and passes the protected
   `conductor-cloud-release` environment.
 
+The `conductor-cloud-release` environment must also restrict deployment branches to
+`main` only. The workflow fails before checkout when dispatched from any other ref, and
+the signing and publication jobs repeat the `refs/heads/main` condition.
+
 The protected environment must require reviewers and provide:
 
 - `APPLE_CERTIFICATE_P12_BASE64`

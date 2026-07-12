@@ -44,10 +44,42 @@ export function writeError(
     io.stdout(stableJson(envelope));
   } else {
     io.stderr(`Error: ${error.message}\n`);
+    const recovery = recoverySummary(error.details);
+    if (recovery !== undefined) {
+      io.stderr(`Recovery: ${recovery}\n`);
+    }
   }
   if (debug && error.debugMessage !== undefined) {
     io.stderr(`Debug: ${redactDiagnostic(error.debugMessage)}\n`);
   }
+}
+
+function recoverySummary(details: unknown): string | undefined {
+  if (
+    typeof details !== "object" ||
+    details === null ||
+    Array.isArray(details) ||
+    Reflect.get(details, "recovery") !== true
+  ) {
+    return undefined;
+  }
+  const fields = [
+    "stage",
+    "workspaceId",
+    "sessionId",
+    "messageId",
+    "deepLink",
+    "status",
+    "messageStatus",
+  ];
+  const values: string[] = [];
+  for (const field of fields) {
+    const value = Reflect.get(details, field);
+    if (typeof value === "string" && value.length > 0) {
+      values.push(`${field}=${value}`);
+    }
+  }
+  return values.length === 0 ? undefined : values.join(" ");
 }
 
 export function renderValue(value: unknown): string {

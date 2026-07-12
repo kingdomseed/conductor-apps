@@ -4,7 +4,7 @@ import { CLI_VERSION } from "../constants.ts";
 import { CliError, usageError } from "../errors.ts";
 import { fetchOpenApi } from "../openapi.ts";
 import { renderFields } from "../output.ts";
-import { examplesFor } from "../registry.ts";
+import { examplesFor, registeredHelp } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import { result } from "./common.ts";
 
@@ -129,10 +129,14 @@ function registerHelp(program: Command, runtime: CliRuntime): void {
       if (command === undefined) {
         throw usageError(`Unknown command path: ${path.join(" ")}.`, "unknown_command");
       }
-      command.outputHelp();
-      return Promise.resolve();
+      const target = path.join(" ");
+      const help = registeredHelp(command, target);
+      return runtime.execute("help", async () => ({
+        command: "help",
+        data: { help, target: target || "conductor-cloud" },
+        human: help,
+      }));
     });
-  void runtime;
 }
 
 function findCommand(

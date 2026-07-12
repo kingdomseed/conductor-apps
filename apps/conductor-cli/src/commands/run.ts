@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Command } from "@commander-js/extra-typings";
 import type { CreateWorkspaceInput } from "../cloud.ts";
-import { timeoutError } from "../errors.ts";
+import { timeoutError, withRecoveryDetails } from "../errors.ts";
 import {
   parseDuration,
   readEnvironmentFile,
@@ -73,34 +73,87 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
         const workspace = await client.workspaces.create(workspaceInput);
         const workspaceId = requiredStringField(workspace, "workspaceId");
         const sessionId = requiredStringField(workspace, "sessionId");
-        const status = await waitForWorkspace(client, workspaceId, runtime.io, {
-          timeoutMs: remainingTime(deadline, runtime.io.now()),
-          intervalMs: options.interval,
-          signal: runtime.signal,
-        });
-        const baseline = await transcriptBaseline(client, sessionId);
-        const receipt = await client.messages.create({ sessionId, messageId, message });
-        const transcript = await waitForFinalAnswer(
-          client,
-          sessionId,
-          baseline,
-          runtime.io,
-          {
+        const deepLink = requiredStringField(workspace, "deepLink");
+        const workspaceRecovery = { workspaceId, sessionId, deepLink };
+        let status: unknown;
+        try {
+          status = await waitForWorkspace(client, workspaceId, runtime.io, {
             timeoutMs: remainingTime(deadline, runtime.io.now()),
             intervalMs: options.interval,
             signal: runtime.signal,
-          },
-        );
-        const archive =
-          options.archiveOnComplete === true
-            ? await client.workspaces.archive({ workspaceId })
-            : undefined;
+          });
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "workspace-wait",
+            ...workspaceRecovery,
+          });
+        }
+        const statusDetail = optionalStatus(status, "status");
+        let baseline: Awaited<ReturnType<typeof transcriptBaseline>>;
+        try {
+          baseline = await transcriptBaseline(client, sessionId);
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "transcript-baseline",
+            ...workspaceRecovery,
+            ...statusDetail,
+          });
+        }
+        let receipt: unknown;
+        try {
+          receipt = await client.messages.create({ sessionId, messageId, message });
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "message-send",
+            ...workspaceRecovery,
+            messageId,
+            ...statusDetail,
+          });
+        }
+        const messageStatus = optionalMessageStatus(receipt);
+        let transcript: Awaited<ReturnType<typeof waitForFinalAnswer>>;
+        try {
+          transcript = await waitForFinalAnswer(
+            client,
+            sessionId,
+            baseline,
+            messageId,
+            runtime.io,
+            {
+              timeoutMs: remainingTime(deadline, runtime.io.now()),
+              intervalMs: options.interval,
+              signal: runtime.signal,
+            },
+          );
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "message-wait",
+            ...workspaceRecovery,
+            messageId,
+            ...statusDetail,
+            ...messageStatus,
+          });
+        }
+        let archive: unknown;
+        if (options.archiveOnComplete === true) {
+          try {
+            archive = await client.workspaces.archive({ workspaceId });
+          } catch (error) {
+            throw withRecoveryDetails(error, {
+              stage: "workspace-archive",
+              ...workspaceRecovery,
+              messageId,
+              ...statusDetail,
+              ...messageStatus,
+            });
+          }
+        }
         const data = {
           workspace,
           workspaceId,
           sessionId,
           message: receipt,
-          deepLink: requiredStringField(workspace, "deepLink"),
+          deepLink,
           status,
           transcript,
           ...(archive === undefined ? {} : { archive }),
@@ -120,6 +173,22 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
         };
       });
     });
+}
+
+function optionalStatus(value: unknown, sourceKey: string): { status?: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const field = Reflect.get(value, sourceKey);
+  return typeof field === "string" && field.length > 0 ? { status: field } : {};
+}
+
+function optionalMessageStatus(value: unknown): { messageStatus?: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const field = Reflect.get(value, "state");
+  return typeof field === "string" && field.length > 0 ? { messageStatus: field } : {};
 }
 
 function workflowDryRun(

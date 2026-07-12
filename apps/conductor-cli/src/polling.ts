@@ -78,6 +78,7 @@ export async function waitForFinalAnswer(
   client: CloudClient,
   sessionId: string,
   baseline: TranscriptBaseline,
+  messageId: string,
   io: CliIo,
   options: PollOptions,
 ): Promise<{ text: string; sessionIndex: number; messages: unknown[] }> {
@@ -97,7 +98,30 @@ export async function waitForFinalAnswer(
       after = lastId;
     }
     const parsedMessages = parseTranscriptMessages(messages);
-    const completion = analyzeTranscriptCompletion(parsedMessages, baseline.sessionIndex);
+    const sentIndex = correlatedMessageIndex(parsedMessages, messageId);
+    if (sentIndex === undefined) {
+      const session = await client.sessions.status({ sessionId });
+      if (fieldString(session, "status") === "error") {
+        throw remoteTerminalError("Session", "error", session);
+      }
+      return { done: false };
+    }
+    const completion = analyzeTranscriptCompletion(parsedMessages, sentIndex);
+    const correlationCeiling =
+      completion.kind === "final-answer"
+        ? completion.sessionIndex
+        : Number.POSITIVE_INFINITY;
+    if (
+      parsedMessages.some(
+        (message) =>
+          message.type === "user" &&
+          message.id !== messageId &&
+          message.sessionIndex > sentIndex &&
+          message.sessionIndex <= correlationCeiling,
+      )
+    ) {
+      throw ambiguousCorrelation("another user turn followed the sent message");
+    }
     if (completion.kind === "final-answer") {
       return {
         done: true,
@@ -124,6 +148,29 @@ export async function waitForFinalAnswer(
       throw remoteTerminalError("Session", "error", session);
     }
     return { done: false };
+  });
+}
+
+function correlatedMessageIndex(
+  messages: readonly ConductorTranscriptMessage[],
+  messageId: string,
+): number | undefined {
+  const matches = messages.filter((message) => message.id === messageId);
+  if (matches.length === 0) {
+    return undefined;
+  }
+  if (matches.length !== 1 || matches[0]?.type !== "user") {
+    throw ambiguousCorrelation("the sent message ID was not a unique user turn");
+  }
+  return matches[0].sessionIndex;
+}
+
+function ambiguousCorrelation(debugMessage: string): CliError {
+  return new CliError("Could not correlate the final answer to the sent message.", {
+    kind: "api",
+    code: "ambiguous_message_correlation",
+    exitCode: 5,
+    debugMessage,
   });
 }
 

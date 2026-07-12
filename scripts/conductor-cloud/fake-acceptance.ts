@@ -109,6 +109,16 @@ function verifyRegistry(): void {
         throw new Error(`${contract.path} has a non-executable example.`);
       }
     }
+    const commandSegments = contract.path.split(" ");
+    if (
+      contract.acceptance.argv.slice(0, commandSegments.length).join(" ") !==
+      contract.path
+    ) {
+      throw new Error(`${contract.path} acceptance recipe invokes another command.`);
+    }
+    if (contract.effect !== "read" && contract.acceptance.dryRunArgv === undefined) {
+      throw new Error(`${contract.path} has no dry-run acceptance recipe.`);
+    }
   }
 }
 
@@ -137,78 +147,9 @@ async function verifyEveryLeaf(
   binary: string,
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
-  const calls: ReadonlyArray<readonly [string, readonly string[]]> = [
-    ["whoami", ["whoami"]],
-    ["doctor", ["doctor"]],
-    ["projects list", ["projects", "list", "--all"]],
-    ["projects get", ["projects", "get", "project_123"]],
-    ["workspaces list", ["workspaces", "list", "--project", "project_123", "--all"]],
-    ["workspaces create", ["workspaces", "create", "--project", "project_123"]],
-    ["workspaces get", ["workspaces", "get", "workspace_123"]],
-    ["workspaces rename", ["workspaces", "rename", "workspace_123", "--name", "renamed"]],
-    ["workspaces archive", ["workspaces", "archive", "workspace_123", "--yes"]],
-    ["workspaces status", ["workspaces", "status", "workspace_123"]],
-    ["workspaces wait", ["workspaces", "wait", "workspace_123", "--interval", "1ms"]],
-    ["sessions list", ["sessions", "list", "--workspace", "workspace_123", "--all"]],
-    [
-      "sessions create",
-      ["sessions", "create", "--workspace", "workspace_123", "--agent", "codex"],
-    ],
-    ["sessions get", ["sessions", "get", "session_123"]],
-    ["sessions rename", ["sessions", "rename", "session_123", "--name", "renamed"]],
-    ["sessions status", ["sessions", "status", "session_123"]],
-    ["sessions wait", ["sessions", "wait", "session_123", "--interval", "1ms"]],
-    ["sessions cancel", ["sessions", "cancel", "session_123", "--yes"]],
-    ["messages list", ["messages", "list", "--session", "session_123", "--all"]],
-    ["messages get", ["messages", "get", "message_0"]],
-    [
-      "messages send",
-      [
-        "messages",
-        "send",
-        "--session",
-        "session_123",
-        "--text",
-        "quality prompt",
-        "--wait",
-        "--interval",
-        "1ms",
-      ],
-    ],
-    [
-      "transcripts query",
-      ["transcripts", "query", "--query", "SELECT * FROM messages LIMIT 1"],
-    ],
-    [
-      "run",
-      [
-        "run",
-        "--project",
-        "project_123",
-        "--text",
-        "quality task",
-        "--agent",
-        "codex",
-        "--interval",
-        "1ms",
-        "--archive-on-complete",
-      ],
-    ],
-    ["openapi", ["openapi"]],
-    ["version", ["version"]],
-    ["help", ["help", "workspaces", "create"]],
-  ];
-  const seen = new Set<string>();
-  for (const [name, args] of calls) {
-    const result = await invoke(binary, ["--json", ...args], env);
-    await expectSuccess(result, name, name === "help");
-    seen.add(name);
-  }
-  const absent = commandContracts
-    .map((contract) => contract.path)
-    .filter((path) => !seen.has(path));
-  if (absent.length > 0) {
-    throw new Error(`No compiled invocation for: ${absent.join(", ")}`);
+  for (const contract of commandContracts) {
+    const result = await invoke(binary, ["--json", ...contract.acceptance.argv], env);
+    await expectSuccess(result, contract.path);
   }
 
   const after = await invoke(
@@ -233,50 +174,13 @@ async function verifyDryRuns(
   requests: readonly string[],
 ): Promise<void> {
   const before = requests.length;
-  const mutations: readonly (readonly string[])[] = [
-    [
-      "workspaces",
-      "create",
-      "--project",
-      "project_123",
-      "--env-file",
-      envFile,
-      "--dry-run",
-    ],
-    ["workspaces", "rename", "workspace_123", "--name", "secret-name", "--dry-run"],
-    ["workspaces", "archive", "workspace_123", "--dry-run"],
-    [
-      "sessions",
-      "create",
-      "--workspace",
-      "workspace_123",
-      "--agent",
-      "codex",
-      "--dry-run",
-    ],
-    ["sessions", "rename", "session_123", "--name", "secret-name", "--dry-run"],
-    ["sessions", "cancel", "session_123", "--dry-run"],
-    [
-      "messages",
-      "send",
-      "--session",
-      "session_123",
-      "--text",
-      "secret-prompt",
-      "--dry-run",
-    ],
-    [
-      "run",
-      "--project",
-      "project_123",
-      "--text",
-      "secret-prompt",
-      "--env-file",
-      envFile,
-      "--dry-run",
-    ],
-  ];
-  for (const args of mutations) {
+  const mutations = commandContracts.flatMap((contract) =>
+    contract.acceptance.dryRunArgv === undefined ? [] : [contract.acceptance.dryRunArgv],
+  );
+  for (const recipe of mutations) {
+    const args = recipe.map((argument) =>
+      argument === "<env-file>" ? envFile : argument,
+    );
     const result = await invoke(binary, ["--json", ...args], env);
     await expectSuccess(result, `dry-run ${args.slice(0, 2).join(" ")}`);
     if (

@@ -1,0 +1,483 @@
+import { describe, expect, test } from "bun:test";
+import { ConductorSchemaError } from "@conductor-apps/conductor-client";
+import { fakeCloudClient, page, parseEnvelope, runForTest } from "./test-utils.ts";
+
+const finalContent = {
+  rawPayload: {
+    event: {
+      item: {
+        type: "agentMessage",
+        phase: "final_answer",
+        text: "Finished safely.",
+      },
+    },
+  },
+};
+const now = "2026-07-12T10:00:00Z";
+
+function transcriptMessage(
+  id: string,
+  sessionIndex: number,
+  type: "user" | "agent",
+  content: unknown,
+): Record<string, unknown> {
+  return {
+    id,
+    sessionId: "session_recovery",
+    sessionIndex,
+    type,
+    content,
+    receivedAt: now,
+  };
+}
+
+describe("correlated send-and-wait", () => {
+  test("does not accept a final answer that arrives without the sent message", async () => {
+    let lists = 0;
+    let clock = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => {
+        lists += 1;
+        return lists === 1
+          ? page([])
+          : page([
+              transcriptMessage("answer_other", 7, "agent", {
+                rawPayload: {
+                  event: {
+                    item: {
+                      type: "agentMessage",
+                      phase: "final_answer",
+                      text: "Answer to somebody else.",
+                    },
+                  },
+                },
+              }),
+            ]);
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "our private task",
+        "--wait",
+        "--timeout",
+        "10ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        client,
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: { code: "timeout", kind: "network" },
+      ok: false,
+    });
+  });
+
+  test("fails loud when another user turn intervenes after the sent message", async () => {
+    let lists = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => {
+        lists += 1;
+        if (lists === 1) {
+          return page([]);
+        }
+        return page([
+          transcriptMessage("message_ours", 1, "user", { text: "ours" }),
+          transcriptMessage("message_other", 2, "user", { text: "other" }),
+          transcriptMessage("answer_other", 3, "agent", finalContent),
+        ]);
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_ours",
+        "--text",
+        "our private task",
+        "--wait",
+      ],
+      { client },
+    );
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: { code: "ambiguous_message_correlation", kind: "api" },
+      ok: false,
+    });
+  });
+});
+
+describe("post-mutation recovery details", () => {
+  test("workspace create --wait retains created identifiers after timeout", async () => {
+    let clock = 0;
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => ({
+        workspaceId: "workspace_recovery",
+        status: "initializing",
+        updatedAt: now,
+      }),
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "workspaces",
+        "create",
+        "--project",
+        "project_test",
+        "--wait",
+        "--timeout",
+        "10ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        client,
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "timeout",
+        details: {
+          recovery: true,
+          stage: "workspace-wait",
+          workspaceId: "workspace_recovery",
+          sessionId: "session_recovery",
+          deepLink: "https://conductor.build/workspace_recovery",
+        },
+        kind: "network",
+      },
+      ok: false,
+    });
+    expect(run.stdout).not.toContain("project_test");
+  });
+
+  test("message send --wait retains receipt identifiers after timeout", async () => {
+    let clock = 0;
+    const client = fakeCloudClient({
+      messagesList: async () => page([]),
+      messageCreate: async ({ messageId }) => ({ messageId, state: "queued" }),
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_recovery",
+        "--text",
+        "do not leak this prompt",
+        "--wait",
+        "--timeout",
+        "10ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        client,
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "timeout",
+        details: {
+          recovery: true,
+          stage: "message-wait",
+          sessionId: "session_recovery",
+          messageId: "message_recovery",
+          status: "queued",
+        },
+      },
+      ok: false,
+    });
+    expect(run.stdout).not.toContain("do not leak this prompt");
+  });
+
+  test("message send --wait retains receipt identifiers after interruption", async () => {
+    const controller = new AbortController();
+    const client = fakeCloudClient({
+      messagesList: async () => page([]),
+      messageCreate: async ({ messageId }) => ({ messageId, state: "queued" }),
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_recovery",
+        "--message-id",
+        "message_recovery",
+        "--text",
+        "do not leak this prompt",
+        "--wait",
+      ],
+      {
+        client,
+        signal: controller.signal,
+        sleep: async () => {
+          controller.abort(new DOMException("Interrupted", "AbortError"));
+          throw controller.signal.reason;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(130);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "interrupted",
+        details: {
+          recovery: true,
+          stage: "message-wait",
+          messageId: "message_recovery",
+        },
+      },
+      ok: false,
+    });
+  });
+
+  test("workspace create --wait retains identifiers after schema drift", async () => {
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => {
+        throw new ConductorSchemaError("workspace.status.get", ["status: required"]);
+      },
+    });
+    const run = await runForTest(
+      ["--json", "workspaces", "create", "--project", "project_test", "--wait"],
+      { client },
+    );
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "schema_drift",
+        details: {
+          recovery: true,
+          stage: "workspace-wait",
+          workspaceId: "workspace_recovery",
+        },
+      },
+      ok: false,
+    });
+  });
+
+  test("run retains identifiers and original terminal error during workspace wait", async () => {
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => ({
+        workspaceId: "workspace_recovery",
+        status: "archived",
+        updatedAt: now,
+      }),
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "run",
+        "--project",
+        "project_test",
+        "--message-id",
+        "message_recovery",
+        "--text",
+        "do not leak this task",
+      ],
+      { client },
+    );
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "workspace_terminal_status",
+        details: {
+          recovery: true,
+          stage: "workspace-wait",
+          workspaceId: "workspace_recovery",
+          sessionId: "session_recovery",
+        },
+        kind: "api",
+      },
+      ok: false,
+    });
+    expect(run.stdout).not.toContain("do not leak this task");
+  });
+
+  test("run retains workspace and message state during final-answer timeout", async () => {
+    let clock = 0;
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => ({
+        workspaceId: "workspace_recovery",
+        status: "ready",
+        updatedAt: now,
+      }),
+      messagesList: async () => page([]),
+      messageCreate: async ({ messageId }) => ({ messageId, state: "queued" }),
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "run",
+        "--project",
+        "project_test",
+        "--message-id",
+        "message_recovery",
+        "--text",
+        "do not leak this task",
+        "--timeout",
+        "10ms",
+        "--interval",
+        "10ms",
+      ],
+      {
+        client,
+        now: () => clock,
+        sleep: async (milliseconds) => {
+          clock += milliseconds;
+        },
+      },
+    );
+    expect(run.exitCode).toBe(8);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "timeout",
+        details: {
+          recovery: true,
+          stage: "message-wait",
+          workspaceId: "workspace_recovery",
+          sessionId: "session_recovery",
+          messageId: "message_recovery",
+          status: "ready",
+          messageStatus: "queued",
+        },
+      },
+      ok: false,
+    });
+    expect(run.stdout).not.toContain("do not leak this task");
+  });
+
+  test("run retains all identifiers and original failure during archive", async () => {
+    let lists = 0;
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => ({
+        workspaceId: "workspace_recovery",
+        status: "ready",
+        updatedAt: now,
+      }),
+      messagesList: async () => {
+        lists += 1;
+        return lists === 1
+          ? page([])
+          : page([
+              transcriptMessage("message_recovery", 1, "user", { text: "task" }),
+              transcriptMessage("answer_recovery", 2, "agent", finalContent),
+            ]);
+      },
+      workspaceArchive: async () => {
+        throw new Error("archive failed internally");
+      },
+    });
+    const run = await runForTest(
+      [
+        "--json",
+        "run",
+        "--project",
+        "project_test",
+        "--message-id",
+        "message_recovery",
+        "--text",
+        "do not leak this task",
+        "--archive-on-complete",
+      ],
+      { client },
+    );
+    expect(run.exitCode).toBe(1);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      error: {
+        code: "internal_error",
+        details: {
+          recovery: true,
+          stage: "workspace-archive",
+          workspaceId: "workspace_recovery",
+          sessionId: "session_recovery",
+          messageId: "message_recovery",
+          status: "ready",
+        },
+        kind: "internal",
+      },
+      ok: false,
+    });
+    expect(run.stdout).not.toContain("do not leak this task");
+  });
+
+  test("human errors print concise recovery identifiers", async () => {
+    const client = fakeCloudClient({
+      workspaceCreate: async () => ({
+        workspaceId: "workspace_recovery",
+        sessionId: "session_recovery",
+        deepLink: "https://conductor.build/workspace_recovery",
+      }),
+      workspaceStatus: async () => ({
+        workspaceId: "workspace_recovery",
+        status: "archived",
+        updatedAt: now,
+      }),
+    });
+    const run = await runForTest(
+      ["workspaces", "create", "--project", "project_test", "--wait"],
+      { client },
+    );
+    expect(run.exitCode).toBe(5);
+    expect(run.stderr).toContain("Recovery: stage=workspace-wait");
+    expect(run.stderr).toContain("workspaceId=workspace_recovery");
+    expect(run.stderr).toContain("sessionId=session_recovery");
+  });
+});

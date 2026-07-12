@@ -17,11 +17,7 @@ export const createCloudClient: CloudClientFactory = (config): CloudClient => {
     projects: client.projects,
     workspaces: client.workspaces,
     sessions: client.sessions,
-    messages: {
-      list: client.messages.list,
-      create: client.messages.create,
-      get: client.messages.get,
-    },
+    messages: client.messages,
     transcripts: client.transcripts,
     prepare: prepareConductorRequest,
   };

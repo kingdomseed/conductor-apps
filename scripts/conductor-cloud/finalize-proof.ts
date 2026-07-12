@@ -32,9 +32,13 @@ async function main(): Promise<void> {
   }
 
   const reviewPaths = values.review ?? [];
-  const reviews = await Promise.all(reviewPaths.map((path) => readObject(resolve(path))));
+  const reviews = (
+    await Promise.all(reviewPaths.map((path) => readObject(resolve(path))))
+  ).map(sanitizeReview);
   const live =
-    values.live === undefined ? undefined : await readObject(resolve(values.live));
+    values.live === undefined
+      ? undefined
+      : sanitizeLiveAcceptance(await readObject(resolve(values.live)));
   const blockingFindingIds = [...new Set(values.blocking ?? [])].sort();
 
   if (verdict === "ship") {
@@ -129,6 +133,88 @@ async function readOptionalObject(path: string): Promise<JsonRecord | undefined>
   }
 }
 
+export function sanitizeReview(review: JsonRecord, index: number): JsonRecord {
+  assertExactKeys(review, ["commit", "lens", "findings"], `review ${index + 1}`);
+  const findings = review.findings;
+  if (!Array.isArray(findings)) {
+    throw new Error(`review ${index + 1} is missing a findings array.`);
+  }
+  return {
+    commit: requiredString(review, "commit", `review ${index + 1}`),
+    lens: requiredString(review, "lens", `review ${index + 1}`),
+    findings: findings.map((finding, findingIndex) => {
+      if (!isRecord(finding)) {
+        throw new Error(`review ${index + 1} finding ${findingIndex + 1} is invalid.`);
+      }
+      const context = `review ${index + 1} finding ${findingIndex + 1}`;
+      assertExactKeys(
+        finding,
+        ["id", "severity", "status", "location", "rationale"],
+        context,
+      );
+      return {
+        id: requiredString(finding, "id", context),
+        severity: requiredString(finding, "severity", context),
+        status: requiredString(finding, "status", context),
+        location: requiredString(finding, "location", context),
+        rationale: requiredString(finding, "rationale", context),
+      };
+    }),
+  };
+}
+
+export function sanitizeLiveAcceptance(live: JsonRecord): JsonRecord {
+  assertExactKeys(
+    live,
+    ["commit", "binarySha256", "workspaceHash", "steps", "cleanup", "verdict"],
+    "live acceptance",
+  );
+  if (!Array.isArray(live.steps)) {
+    throw new Error("live acceptance is missing its steps array.");
+  }
+  const steps = live.steps.map((step, index) => {
+    if (!isRecord(step)) {
+      throw new Error(`live acceptance step ${index + 1} is invalid.`);
+    }
+    const context = `live acceptance step ${index + 1}`;
+    assertExactKeys(step, ["name", "status", "durationMs"], context);
+    if (typeof step.durationMs !== "number" || !Number.isFinite(step.durationMs)) {
+      throw new Error(`${context} is missing durationMs.`);
+    }
+    return {
+      name: requiredString(step, "name", context),
+      status: requiredString(step, "status", context),
+      durationMs: step.durationMs,
+    };
+  });
+  return {
+    commit: requiredString(live, "commit", "live acceptance"),
+    binarySha256: requiredString(live, "binarySha256", "live acceptance"),
+    ...(live.workspaceHash === undefined
+      ? {}
+      : {
+          workspaceHash: requiredString(live, "workspaceHash", "live acceptance"),
+        }),
+    steps,
+    cleanup: requiredString(live, "cleanup", "live acceptance"),
+    verdict: requiredString(live, "verdict", "live acceptance"),
+  };
+}
+
+function assertExactKeys(
+  value: JsonRecord,
+  allowed: readonly string[],
+  context: string,
+): void {
+  const allowedKeys = new Set(allowed);
+  const unexpected = Object.keys(value).filter((key) => !allowedKeys.has(key));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `${context} contains forbidden fields: ${unexpected.sort().join(", ")}.`,
+    );
+  }
+}
+
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -156,4 +242,6 @@ function verifyExecutableHash(provenance: JsonRecord, liveHash: string): void {
   }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

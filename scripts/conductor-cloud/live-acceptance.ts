@@ -265,7 +265,7 @@ async function main(): Promise<void> {
       "transcripts",
       "query",
       "--query",
-      "SELECT * FROM messages LIMIT 1",
+      "SELECT session_id FROM session_transcripts_view LIMIT 1",
     ]);
 
     const secondarySessionId = randomUUID();

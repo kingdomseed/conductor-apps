@@ -5,7 +5,7 @@ import {
   ConductorSchemaError,
 } from "@conductor-apps/conductor-client";
 import { EXIT_CODES } from "./constants.ts";
-import type { ErrorEnvelope, ErrorKind } from "./types.ts";
+import type { ErrorEnvelope, ErrorKind, RecoveryDetails } from "./types.ts";
 
 type CliErrorOptions = {
   kind: ErrorKind;
@@ -73,6 +73,45 @@ export function interruptedError(): CliError {
     code: "interrupted",
     exitCode: EXIT_CODES.interrupted,
   });
+}
+
+export function withRecoveryDetails(
+  error: unknown,
+  recovery: Omit<RecoveryDetails, "recovery" | "remote">,
+): CliError {
+  const normalized = normalizeError(error);
+  const knownStatus =
+    recovery.status === undefined ? statusFromDetails(normalized.details) : undefined;
+  const details: RecoveryDetails = {
+    recovery: true,
+    ...recovery,
+    ...(knownStatus === undefined ? {} : { status: knownStatus }),
+    ...(normalized.details === undefined ? {} : { remote: normalized.details }),
+  };
+  return new CliError(normalized.message, {
+    kind: normalized.kind,
+    code: normalized.code,
+    exitCode: normalized.exitCode,
+    status: normalized.status,
+    retryable: normalized.retryable,
+    details,
+    ...(normalized.requestId === undefined ? {} : { requestId: normalized.requestId }),
+    ...(normalized.retryAfterMs === undefined
+      ? {}
+      : { retryAfterMs: normalized.retryAfterMs }),
+    ...(normalized.debugMessage === undefined
+      ? {}
+      : { debugMessage: normalized.debugMessage }),
+    cause: error,
+  });
+}
+
+function statusFromDetails(details: unknown): string | undefined {
+  if (typeof details !== "object" || details === null || Array.isArray(details)) {
+    return undefined;
+  }
+  const status = Reflect.get(details, "status");
+  return typeof status === "string" && status.length > 0 ? status : undefined;
 }
 
 function statusKind(status: number | null): Pick<CliErrorOptions, "kind" | "exitCode"> {

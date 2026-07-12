@@ -30,6 +30,10 @@ export class CliRuntime {
     return this.#activeCommand;
   }
 
+  activate(command: string): void {
+    this.#activeCommand = command;
+  }
+
   globalOptions(): GlobalOptions {
     return this.#globalOptions();
   }
@@ -51,12 +55,17 @@ export class CliRuntime {
     return this.#client;
   }
 
-  async execute(path: string, action: () => Promise<CommandExecution>): Promise<void> {
+  async execute(
+    fallbackPath: string,
+    action: () => Promise<CommandExecution>,
+  ): Promise<void> {
+    const path =
+      this.#activeCommand === "conductor-cloud" ? fallbackPath : this.#activeCommand;
     this.#activeCommand = path;
     const options = this.globalOptions();
     try {
       const result = await action();
-      writeSuccess(this.io, result, options.json);
+      writeSuccess(this.io, { ...result, command: path }, options.json);
     } catch (error) {
       const normalized = normalizeError(error);
       writeError(this.io, path, normalized, options.json, options.debug);
@@ -64,7 +73,9 @@ export class CliRuntime {
     }
   }
 
-  async stream(path: string, action: () => Promise<void>): Promise<void> {
+  async stream(fallbackPath: string, action: () => Promise<void>): Promise<void> {
+    const path =
+      this.#activeCommand === "conductor-cloud" ? fallbackPath : this.#activeCommand;
     this.#activeCommand = path;
     const options = this.globalOptions();
     try {

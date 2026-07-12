@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Command } from "@commander-js/extra-typings";
-import { interruptedError, usageError } from "../errors.ts";
+import { interruptedError, usageError, withRecoveryDetails } from "../errors.ts";
 import { parseDuration, readExclusiveText } from "../input.ts";
 import { listData, stableJson } from "../output.ts";
 import { listWithAll, parsePage } from "../pagination.ts";
@@ -148,27 +148,55 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
           options.wait === true
             ? await transcriptBaseline(client, options.session)
             : undefined;
-        const receipt = await client.messages.create(input);
+        let receipt: unknown;
+        try {
+          receipt = await client.messages.create(input);
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "message-send",
+            sessionId: options.session,
+            messageId: input.messageId,
+          });
+        }
         if (baseline === undefined) {
           return result("messages send", receipt, ["messageId", "state"]);
         }
-        const completion = await waitForFinalAnswer(
-          client,
-          options.session,
-          baseline,
-          runtime.io,
-          {
-            timeoutMs: options.timeout,
-            intervalMs: options.interval,
-            signal: runtime.signal,
-          },
-        );
+        let completion: unknown;
+        try {
+          completion = await waitForFinalAnswer(
+            client,
+            options.session,
+            baseline,
+            input.messageId,
+            runtime.io,
+            {
+              timeoutMs: options.timeout,
+              intervalMs: options.interval,
+              signal: runtime.signal,
+            },
+          );
+        } catch (error) {
+          throw withRecoveryDetails(error, {
+            stage: "message-wait",
+            sessionId: options.session,
+            messageId: input.messageId,
+            ...optionalStatus(receipt),
+          });
+        }
         return result("messages send", { receipt, finalAnswer: completion }, [
           "receipt",
           "finalAnswer",
         ]);
       });
     });
+}
+
+function optionalStatus(value: unknown): { status?: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const status = Reflect.get(value, "state");
+  return typeof status === "string" && status.length > 0 ? { status } : {};
 }
 
 function validateListModes(options: {

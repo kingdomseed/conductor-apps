@@ -22,6 +22,14 @@ jobs:
     outputs:
       publish: ${{ steps.guard.outputs.publish }}
     steps:
+      - name: Require the protected main branch
+        env:
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          if [[ "${RELEASE_REF}" != "refs/heads/main" ]]; then
+            echo "Release preparation is allowed only from refs/heads/main." >&2
+            exit 2
+          fi
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
@@ -57,7 +65,7 @@ jobs:
           retention-days: 30
 
   sign-and-notarize:
-    if: needs.prepare.outputs.publish == 'true'
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'
     needs: prepare
     runs-on: macos-14
     timeout-minutes: 45
@@ -91,7 +99,7 @@ jobs:
           retention-days: 30
 
   publish:
-    if: needs.prepare.outputs.publish == 'true'
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'
     needs: [prepare, sign-and-notarize]
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -62,12 +62,60 @@ describe("framework and help contract", () => {
     });
   });
 
+  test.each([
+    [["--json", "--version"], "version"],
+    [["--json", "--help"], "help"],
+    [["--json", "projects", "list", "--help"], "projects list"],
+    [["--json", "help", "projects", "list"], "help"],
+  ])("envelopes framework output for %j", async (argv, command) => {
+    const run = await runForTest(argv);
+    expect(run.exitCode).toBe(0);
+    expect(run.stderr).toBe("");
+    expect(run.stdout.trim().split("\n")).toHaveLength(1);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      meta: { command },
+      ok: true,
+    });
+  });
+
+  test("does not mistake a message value named help for the help command", async () => {
+    const run = await runForTest([
+      "--json",
+      "messages",
+      "send",
+      "--session",
+      "session_test",
+      "--text",
+      "help",
+      "--dry-run",
+    ]);
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      data: { dryRun: true },
+      meta: { command: "messages send" },
+      ok: true,
+    });
+  });
+
+  test.each([
+    [["--json", "sessions", "list"], "sessions list"],
+    [["--json", "projects", "get"], "projects get"],
+  ])("attributes parser failures for %j to the requested leaf", async (argv, command) => {
+    const run = await runForTest(argv);
+    expect(run.exitCode).toBe(2);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      meta: { command },
+      ok: false,
+    });
+  });
+
   test("registers layered help and examples for every leaf", async () => {
     for (const contract of commandContracts) {
       const run = await runForTest(["help", ...contract.path.split(" ")]);
       expect(run.exitCode).toBe(0);
       expect(run.stderr).toBe("");
       expect(run.stdout).toContain("Examples:");
+      expect(run.stdout).toContain(contract.description);
       for (const example of contract.examples) {
         expect(run.stdout).toContain(example);
       }
@@ -107,10 +155,35 @@ describe("pagination and mutation safeguards", () => {
     const offsets: number[] = [];
     const client = fakeCloudClient({
       projectsList: async (input) => {
-        offsets.push(input.offset ?? 0);
-        return input.offset === 2
-          ? page([{ id: "three" }], 2, false)
-          : page([{ id: "one" }, { id: "two" }], 0, true);
+        offsets.push(input?.offset ?? 0);
+        return input?.offset === 2
+          ? page(
+              [
+                {
+                  id: "three",
+                  name: "Three",
+                  gitRemote: "https://example.test/three.git",
+                },
+              ],
+              2,
+              false,
+            )
+          : page(
+              [
+                {
+                  id: "one",
+                  name: "One",
+                  gitRemote: "https://example.test/one.git",
+                },
+                {
+                  id: "two",
+                  name: "Two",
+                  gitRemote: "https://example.test/two.git",
+                },
+              ],
+              0,
+              true,
+            );
       },
     });
     const run = await runForTest(["--json", "projects", "list", "--all"], {
@@ -318,7 +391,20 @@ describe("polling, follow, and composite workflows", () => {
     const client = fakeCloudClient({
       messagesList: async () => {
         calls += 1;
-        return page(calls === 1 ? [{ id: "message_one", type: "user" }] : []);
+        return page(
+          calls === 1
+            ? [
+                {
+                  id: "message_one",
+                  sessionId: "session_test",
+                  sessionIndex: 1,
+                  type: "user",
+                  content: "test",
+                  receivedAt: "2026-07-12T00:00:00Z",
+                },
+              ]
+            : [],
+        );
       },
     });
     const run = await runForTest(
@@ -349,10 +435,19 @@ describe("polling, follow, and composite workflows", () => {
     const client = fakeCloudClient({
       workspaceStatus: async ({ workspaceId }) => {
         workspaceChecks += 1;
-        return { workspaceId, status: workspaceChecks === 1 ? "creating" : "ready" };
+        return {
+          workspaceId,
+          status: workspaceChecks === 1 ? "initializing" : "ready",
+          updatedAt: "2026-07-12T00:00:00Z",
+        };
       },
       messagesList: async () => page([]),
-      sessionStatus: async ({ sessionId }) => ({ sessionId, status: "idle" }),
+      sessionStatus: async ({ sessionId }) => ({
+        workspaceId: "workspace_test",
+        sessionId,
+        status: "idle",
+        updatedAt: "2026-07-12T00:00:00Z",
+      }),
     });
     const run = await runForTest(
       [
@@ -399,7 +494,11 @@ describe("polling, follow, and composite workflows", () => {
       },
       workspaceStatus: async ({ workspaceId }) => {
         actions.push("workspace-ready");
-        return { workspaceId, status: "ready" };
+        return {
+          workspaceId,
+          status: "ready",
+          updatedAt: "2026-07-12T00:00:00Z",
+        };
       },
       messagesList: async () => {
         messageLists += 1;
@@ -418,11 +517,19 @@ describe("polling, follow, and composite workflows", () => {
         }
         return page([
           {
-            id: "final",
+            id: "message_test",
             sessionId: "session_test",
             sessionIndex: 6,
-            type: "agent",
+            type: "user",
             receivedAt: "2026-07-12T10:00:01Z",
+            content: { text: "inspect only" },
+          },
+          {
+            id: "final",
+            sessionId: "session_test",
+            sessionIndex: 7,
+            type: "agent",
+            receivedAt: "2026-07-12T10:00:02Z",
             content: {
               rawPayload: {
                 event: {
@@ -473,7 +580,7 @@ describe("polling, follow, and composite workflows", () => {
       data: {
         archive: { status: "archived" },
         message: { messageId: "message_test" },
-        transcript: { sessionIndex: 6, text: "Finished safely." },
+        transcript: { sessionIndex: 7, text: "Finished safely." },
         workspace: { serverField: "preserved" },
       },
       ok: true,
@@ -484,7 +591,11 @@ describe("polling, follow, and composite workflows", () => {
     let archives = 0;
     let clock = 0;
     const client = fakeCloudClient({
-      workspaceStatus: async ({ workspaceId }) => ({ workspaceId, status: "creating" }),
+      workspaceStatus: async ({ workspaceId }) => ({
+        workspaceId,
+        status: "initializing",
+        updatedAt: "2026-07-12T00:00:00Z",
+      }),
       workspaceArchive: async () => {
         archives += 1;
         return {};
@@ -526,11 +637,19 @@ describe("polling, follow, and composite workflows", () => {
         }
         return page([
           {
-            id: "message_final",
+            id: "message_test",
             sessionId: "session_test",
             sessionIndex: 1,
-            type: "agent",
+            type: "user",
             receivedAt: "2026-07-12T10:00:00Z",
+            content: { text: "inspect only" },
+          },
+          {
+            id: "message_final",
+            sessionId: "session_test",
+            sessionIndex: 2,
+            type: "agent",
+            receivedAt: "2026-07-12T10:00:01Z",
             content: {
               rawPayload: {
                 event: {
@@ -546,9 +665,9 @@ describe("polling, follow, and composite workflows", () => {
           {
             id: "message_unknown",
             sessionId: "session_test",
-            sessionIndex: 2,
+            sessionIndex: 3,
             type: "agent",
-            receivedAt: "2026-07-12T10:00:01Z",
+            receivedAt: "2026-07-12T10:00:02Z",
             content: { futureEvent: "unknown" },
           },
         ]);
@@ -563,6 +682,8 @@ describe("polling, follow, and composite workflows", () => {
         "session_test",
         "--text",
         "inspect only",
+        "--message-id",
+        "message_test",
         "--wait",
       ],
       { client },

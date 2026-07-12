@@ -51,6 +51,18 @@ export type ErrorEnvelope = {
   meta: { command: string };
 };
 
+export type RecoveryDetails = {
+  recovery: true;
+  stage: string;
+  workspaceId?: string;
+  sessionId?: string;
+  messageId?: string;
+  deepLink?: string;
+  status?: string;
+  messageStatus?: string;
+  remote?: unknown;
+};
+
 export type CommandExecution = {
   command: string;
   human: string;

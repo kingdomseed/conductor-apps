@@ -1,4 +1,12 @@
+import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
+import type { ConductorOperationId } from "@conductor-apps/conductor-client";
+
 export type CommandEffect = "read" | "write" | "destructive" | "workflow";
+
+export type AcceptanceRecipe = {
+  argv: readonly string[];
+  dryRunArgv?: readonly string[];
+};
 
 export type CommandContract = {
   path: string;
@@ -6,9 +14,10 @@ export type CommandContract = {
   examples: readonly string[];
   effect: CommandEffect;
   /** Operations this command can execute, including conditional workflow legs. */
-  operationIds: readonly string[];
+  operationIds: readonly ConductorOperationId[];
   /** Direct one-to-one API mapping, used for bidirectional OpenAPI coverage. */
-  primaryOperationId?: string;
+  primaryOperationId?: ConductorOperationId;
+  acceptance: AcceptanceRecipe;
 };
 
 export const commandContracts = [
@@ -19,6 +28,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["me.get"],
     primaryOperationId: "me.get",
+    acceptance: { argv: ["whoami"] },
   },
   {
     path: "doctor",
@@ -26,6 +36,7 @@ export const commandContracts = [
     examples: ["conductor-cloud doctor"],
     effect: "read",
     operationIds: ["me.get"],
+    acceptance: { argv: ["doctor"] },
   },
   {
     path: "projects list",
@@ -34,6 +45,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["projects.list"],
     primaryOperationId: "projects.list",
+    acceptance: { argv: ["projects", "list", "--all"] },
   },
   {
     path: "projects get",
@@ -42,6 +54,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["project.get"],
     primaryOperationId: "project.get",
+    acceptance: { argv: ["projects", "get", "project_123"] },
   },
   {
     path: "workspaces list",
@@ -50,6 +63,9 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["project.workspaces.list"],
     primaryOperationId: "project.workspaces.list",
+    acceptance: {
+      argv: ["workspaces", "list", "--project", "project_123", "--all"],
+    },
   },
   {
     path: "workspaces create",
@@ -61,6 +77,18 @@ export const commandContracts = [
     effect: "write",
     operationIds: ["workspace.create", "workspace.status.get"],
     primaryOperationId: "workspace.create",
+    acceptance: {
+      argv: ["workspaces", "create", "--project", "project_123"],
+      dryRunArgv: [
+        "workspaces",
+        "create",
+        "--project",
+        "project_123",
+        "--env-file",
+        "<env-file>",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "workspaces get",
@@ -69,6 +97,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["workspace.get"],
     primaryOperationId: "workspace.get",
+    acceptance: { argv: ["workspaces", "get", "workspace_123"] },
   },
   {
     path: "workspaces rename",
@@ -77,6 +106,17 @@ export const commandContracts = [
     effect: "write",
     operationIds: ["workspace.rename"],
     primaryOperationId: "workspace.rename",
+    acceptance: {
+      argv: ["workspaces", "rename", "workspace_123", "--name", "renamed"],
+      dryRunArgv: [
+        "workspaces",
+        "rename",
+        "workspace_123",
+        "--name",
+        "secret-name",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "workspaces archive",
@@ -85,6 +125,10 @@ export const commandContracts = [
     effect: "destructive",
     operationIds: ["workspace.archive"],
     primaryOperationId: "workspace.archive",
+    acceptance: {
+      argv: ["workspaces", "archive", "workspace_123", "--yes"],
+      dryRunArgv: ["workspaces", "archive", "workspace_123", "--dry-run"],
+    },
   },
   {
     path: "workspaces status",
@@ -93,6 +137,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["workspace.status.get"],
     primaryOperationId: "workspace.status.get",
+    acceptance: { argv: ["workspaces", "status", "workspace_123"] },
   },
   {
     path: "workspaces wait",
@@ -100,6 +145,9 @@ export const commandContracts = [
     examples: ["conductor-cloud workspaces wait workspace_123 --timeout 30m"],
     effect: "read",
     operationIds: ["workspace.status.get"],
+    acceptance: {
+      argv: ["workspaces", "wait", "workspace_123", "--interval", "1ms"],
+    },
   },
   {
     path: "sessions list",
@@ -108,6 +156,9 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["workspace.sessions.list"],
     primaryOperationId: "workspace.sessions.list",
+    acceptance: {
+      argv: ["sessions", "list", "--workspace", "workspace_123", "--all"],
+    },
   },
   {
     path: "sessions create",
@@ -116,6 +167,18 @@ export const commandContracts = [
     effect: "write",
     operationIds: ["session.create"],
     primaryOperationId: "session.create",
+    acceptance: {
+      argv: ["sessions", "create", "--workspace", "workspace_123", "--agent", "codex"],
+      dryRunArgv: [
+        "sessions",
+        "create",
+        "--workspace",
+        "workspace_123",
+        "--agent",
+        "codex",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "sessions get",
@@ -124,6 +187,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["session.get"],
     primaryOperationId: "session.get",
+    acceptance: { argv: ["sessions", "get", "session_123"] },
   },
   {
     path: "sessions rename",
@@ -132,6 +196,17 @@ export const commandContracts = [
     effect: "write",
     operationIds: ["session.rename"],
     primaryOperationId: "session.rename",
+    acceptance: {
+      argv: ["sessions", "rename", "session_123", "--name", "renamed"],
+      dryRunArgv: [
+        "sessions",
+        "rename",
+        "session_123",
+        "--name",
+        "secret-name",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "sessions status",
@@ -140,6 +215,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["session.status.get"],
     primaryOperationId: "session.status.get",
+    acceptance: { argv: ["sessions", "status", "session_123"] },
   },
   {
     path: "sessions wait",
@@ -147,6 +223,9 @@ export const commandContracts = [
     examples: ["conductor-cloud sessions wait session_123 --timeout 30m"],
     effect: "read",
     operationIds: ["session.status.get"],
+    acceptance: {
+      argv: ["sessions", "wait", "session_123", "--interval", "1ms"],
+    },
   },
   {
     path: "sessions cancel",
@@ -155,6 +234,10 @@ export const commandContracts = [
     effect: "destructive",
     operationIds: ["session.cancel"],
     primaryOperationId: "session.cancel",
+    acceptance: {
+      argv: ["sessions", "cancel", "session_123", "--yes"],
+      dryRunArgv: ["sessions", "cancel", "session_123", "--dry-run"],
+    },
   },
   {
     path: "messages list",
@@ -166,6 +249,9 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["session.messages.list"],
     primaryOperationId: "session.messages.list",
+    acceptance: {
+      argv: ["messages", "list", "--session", "session_123", "--all"],
+    },
   },
   {
     path: "messages get",
@@ -174,6 +260,7 @@ export const commandContracts = [
     effect: "read",
     operationIds: ["message.get"],
     primaryOperationId: "message.get",
+    acceptance: { argv: ["messages", "get", "message_0"] },
   },
   {
     path: "messages send",
@@ -185,16 +272,46 @@ export const commandContracts = [
     effect: "write",
     operationIds: ["session.messages.list", "message.create", "session.status.get"],
     primaryOperationId: "message.create",
+    acceptance: {
+      argv: [
+        "messages",
+        "send",
+        "--session",
+        "session_123",
+        "--text",
+        "quality prompt",
+        "--wait",
+        "--interval",
+        "1ms",
+      ],
+      dryRunArgv: [
+        "messages",
+        "send",
+        "--session",
+        "session_123",
+        "--text",
+        "secret-prompt",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "transcripts query",
     description: "Run read-only SQL against remote transcript data.",
     examples: [
-      'conductor-cloud transcripts query --query "SELECT * FROM messages LIMIT 10"',
+      'conductor-cloud transcripts query --query "SELECT * FROM session_transcripts_view LIMIT 10"',
     ],
     effect: "read",
     operationIds: ["sql.query"],
     primaryOperationId: "sql.query",
+    acceptance: {
+      argv: [
+        "transcripts",
+        "query",
+        "--query",
+        "SELECT * FROM session_transcripts_view LIMIT 10",
+      ],
+    },
   },
   {
     path: "run",
@@ -211,6 +328,30 @@ export const commandContracts = [
       "session.status.get",
       "workspace.archive",
     ],
+    acceptance: {
+      argv: [
+        "run",
+        "--project",
+        "project_123",
+        "--text",
+        "quality task",
+        "--agent",
+        "codex",
+        "--interval",
+        "1ms",
+        "--archive-on-complete",
+      ],
+      dryRunArgv: [
+        "run",
+        "--project",
+        "project_123",
+        "--text",
+        "secret-prompt",
+        "--env-file",
+        "<env-file>",
+        "--dry-run",
+      ],
+    },
   },
   {
     path: "openapi",
@@ -218,6 +359,7 @@ export const commandContracts = [
     examples: ["conductor-cloud openapi", "conductor-cloud openapi --raw > openapi.json"],
     effect: "read",
     operationIds: [],
+    acceptance: { argv: ["openapi"] },
   },
   {
     path: "version",
@@ -225,6 +367,7 @@ export const commandContracts = [
     examples: ["conductor-cloud version"],
     effect: "read",
     operationIds: [],
+    acceptance: { argv: ["version"] },
   },
   {
     path: "help",
@@ -232,8 +375,80 @@ export const commandContracts = [
     examples: ["conductor-cloud help", "conductor-cloud help workspaces create"],
     effect: "read",
     operationIds: [],
+    acceptance: {
+      argv: ["help", "workspaces", "create"],
+    },
   },
 ] satisfies readonly CommandContract[];
+
+const registeredPaths = new WeakMap<object, string>();
+
+export function configureRegisteredLeaves(program: Command): void {
+  const configured = new Set<string>();
+  for (const contract of commandContracts) {
+    const command = findRegisteredCommand(program, contract.path.split(" "));
+    if (command === undefined) {
+      throw new Error(`Command contract has no registered leaf: ${contract.path}.`);
+    }
+    if (command.commands.length > 0) {
+      throw new Error(`Command contract points to a command group: ${contract.path}.`);
+    }
+    command.description(contract.description);
+    registeredPaths.set(command, contract.path);
+    configured.add(contract.path);
+  }
+
+  const unconfigured = collectLeafPaths(program).filter((path) => !configured.has(path));
+  if (unconfigured.length > 0) {
+    throw new Error(
+      `Registered leaves lack command contracts: ${unconfigured.join(", ")}.`,
+    );
+  }
+}
+
+export function registeredCommandPath(command: CommandUnknownOpts): string | undefined {
+  return registeredPaths.get(command);
+}
+
+export function registeredHelp(command: CommandUnknownOpts, path: string): string {
+  const base = command.helpInformation();
+  const contract = commandContracts.find((candidate) => candidate.path === path);
+  if (contract === undefined) {
+    return base;
+  }
+  return `${base.trimEnd()}\n\nExamples:\n${examplesFor(path)}\n`;
+}
+
+function findRegisteredCommand(
+  program: CommandUnknownOpts,
+  path: readonly string[],
+): CommandUnknownOpts | undefined {
+  let current = program;
+  for (const segment of path) {
+    const next = current.commands.find((candidate) => candidate.name() === segment);
+    if (next === undefined) {
+      return undefined;
+    }
+    current = next;
+  }
+  return current;
+}
+
+function collectLeafPaths(
+  command: CommandUnknownOpts,
+  parents: readonly string[] = [],
+): string[] {
+  const leaves: string[] = [];
+  for (const child of command.commands) {
+    const path = [...parents, child.name()];
+    if (child.commands.length === 0) {
+      leaves.push(path.join(" "));
+    } else {
+      leaves.push(...collectLeafPaths(child, path));
+    }
+  }
+  return leaves;
+}
 
 export function commandContract(path: string): CommandContract {
   const contract = commandContracts.find((candidate) => candidate.path === path);

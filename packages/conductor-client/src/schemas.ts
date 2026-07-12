@@ -150,13 +150,6 @@ export const conductorWorkspaceStatusSchema = z
   })
   .passthrough();
 
-export const conductorCancelSessionResultSchema = z.object({
-  workspaceId: z.string().min(1),
-  sessionId: z.string().min(1),
-  status: z.enum(["idle", "working", "error"]),
-  canceledQueuedMessages: z.number().finite(),
-});
-
 export const conductorSessionStatusValueSchema = z.enum(["idle", "working", "error"]);
 
 export const conductorSessionStatusSchema = z

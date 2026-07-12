@@ -1,103 +1,40 @@
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { conductorOperations } from "../../packages/conductor-client/src/index.ts";
+import {
+  type ApiOperationShape,
+  compareOperationCoverage,
+  conductorOperations,
+  parseOpenApiOperationShapes,
+} from "../../packages/conductor-client/src/index.ts";
 import { capture, writeJson } from "./lib.ts";
 
 const DEFAULT_OPENAPI_URL = "https://api.conductor.build/v0/openapi.json";
-const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
-
-interface OperationShape {
-  readonly operationId: string;
-  readonly method: string;
-  readonly path: string;
-}
 
 interface CoverageMismatch {
-  readonly kind: "missing-from-client" | "missing-from-spec" | "contract-mismatch";
+  readonly kind:
+    | "missing-from-client"
+    | "missing-from-spec"
+    | "duplicate-operation"
+    | "contract-mismatch";
   readonly operationId: string;
   readonly expected?: string;
   readonly actual?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function parseSpecOperations(document: unknown): {
   readonly openapi: string;
-  readonly operations: readonly OperationShape[];
+  readonly operations: readonly ApiOperationShape[];
 } {
-  if (!isRecord(document) || typeof document.openapi !== "string") {
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    Array.isArray(document) ||
+    !("openapi" in document) ||
+    typeof document.openapi !== "string"
+  ) {
     throw new Error("OpenAPI document is missing its version field.");
   }
-  if (!isRecord(document.paths)) {
-    throw new Error("OpenAPI document is missing its paths object.");
-  }
-
-  const operations: OperationShape[] = [];
-  for (const [path, pathItem] of Object.entries(document.paths)) {
-    if (!isRecord(pathItem)) {
-      continue;
-    }
-    for (const [methodName, operation] of Object.entries(pathItem)) {
-      const method = methodName.toUpperCase();
-      if (!HTTP_METHODS.has(method) || !isRecord(operation)) {
-        continue;
-      }
-      if (
-        typeof operation.operationId !== "string" ||
-        operation.operationId.length === 0
-      ) {
-        throw new Error(`OpenAPI operation ${method} ${path} has no operationId.`);
-      }
-      operations.push({ operationId: operation.operationId, method, path });
-    }
-  }
-  operations.sort((left, right) => left.operationId.localeCompare(right.operationId));
-  return { openapi: document.openapi, operations };
-}
-
-function compareOperations(
-  specOperations: readonly OperationShape[],
-  clientOperations: readonly OperationShape[],
-): readonly CoverageMismatch[] {
-  const specById = new Map(
-    specOperations.map((operation) => [operation.operationId, operation]),
-  );
-  const clientById = new Map(
-    clientOperations.map((operation) => [operation.operationId, operation]),
-  );
-  const mismatches: CoverageMismatch[] = [];
-
-  for (const operation of specOperations) {
-    const client = clientById.get(operation.operationId);
-    if (!client) {
-      mismatches.push({
-        kind: "missing-from-client",
-        operationId: operation.operationId,
-      });
-      continue;
-    }
-    const expected = `${operation.method} ${operation.path}`;
-    const actual = `${client.method} ${client.path}`;
-    if (expected !== actual) {
-      mismatches.push({
-        kind: "contract-mismatch",
-        operationId: operation.operationId,
-        expected,
-        actual,
-      });
-    }
-  }
-
-  for (const operation of clientOperations) {
-    if (!specById.has(operation.operationId)) {
-      mismatches.push({ kind: "missing-from-spec", operationId: operation.operationId });
-    }
-  }
-  return mismatches.sort((left, right) =>
-    left.operationId.localeCompare(right.operationId),
-  );
+  return { openapi: document.openapi, operations: parseOpenApiOperationShapes(document) };
 }
 
 async function main(): Promise<void> {
@@ -156,7 +93,38 @@ export function createCoverageReport(
       path: operation.pathTemplate,
     }))
     .sort((left, right) => left.operationId.localeCompare(right.operationId));
-  const mismatches = compareOperations(parsed.operations, clientOperations);
+  const coverage = compareOperationCoverage(clientOperations, parsed.operations);
+  const mismatches: CoverageMismatch[] = [
+    ...coverage.missing.map(
+      (operationId): CoverageMismatch => ({
+        kind: "missing-from-client",
+        operationId,
+      }),
+    ),
+    ...coverage.extra.map(
+      (operationId): CoverageMismatch => ({
+        kind: "missing-from-spec",
+        operationId,
+      }),
+    ),
+    ...coverage.duplicates.map(
+      (operationId): CoverageMismatch => ({
+        kind: "duplicate-operation",
+        operationId,
+      }),
+    ),
+    ...coverage.mismatches.map(
+      (mismatch): CoverageMismatch => ({
+        kind: "contract-mismatch",
+        operationId: mismatch.operationId,
+        expected: mismatch.actual,
+        actual: mismatch.expected,
+      }),
+    ),
+  ].sort((left, right) => {
+    const byId = left.operationId.localeCompare(right.operationId);
+    return byId === 0 ? left.kind.localeCompare(right.kind) : byId;
+  });
   return {
     commit,
     sourceUrl,

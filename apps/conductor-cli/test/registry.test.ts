@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
+  type ApiOperationShape,
+  compareOperationCoverage,
   conductorOperationIds,
   conductorOperations,
 } from "@conductor-apps/conductor-client";
 import {
   apiOperationIds,
+  apiOperationShapes,
   commandContracts,
-  compareOperationCoverage,
   referencedOperationIds,
 } from "../src/registry.ts";
 
@@ -37,16 +39,18 @@ describe("command registry", () => {
     expect(apiOperationIds().sort()).toEqual([...conductorOperationIds].sort());
     expect(new Set(apiOperationIds()).size).toBe(conductorOperationIds.length);
     expect(referencedOperationIds()).toEqual([...conductorOperationIds].sort());
-    expect(compareOperationCoverage(canonicalOperations())).toEqual({
-      duplicates: [],
-      extra: [],
-      missing: [],
-      mismatches: [],
-    });
+    expect(compareOperationCoverage(apiOperationShapes(), canonicalOperations())).toEqual(
+      {
+        duplicates: [],
+        extra: [],
+        missing: [],
+        mismatches: [],
+      },
+    );
   });
 
   test("reports missing, extra, and duplicate operations", () => {
-    const coverage = compareOperationCoverage([
+    const coverage = compareOperationCoverage(apiOperationShapes(), [
       canonicalOperation("projects.list"),
       { operationId: "future.operation", method: "GET", path: "/v0/future" },
     ]);
@@ -56,13 +60,13 @@ describe("command registry", () => {
   });
 
   test("reports method and path drift even when operation IDs match", () => {
-    const operations = canonicalOperations().map((operation) =>
+    const operations: ApiOperationShape[] = canonicalOperations().map((operation) =>
       operation.operationId === "projects.list"
         ? { ...operation, method: "POST", path: "/v0/renamed-projects" }
         : operation,
     );
 
-    expect(compareOperationCoverage(operations)).toEqual({
+    expect(compareOperationCoverage(apiOperationShapes(), operations)).toEqual({
       duplicates: [],
       extra: [],
       missing: [],

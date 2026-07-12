@@ -79,6 +79,34 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     });
   });
 
+  test("doctor rejects an empty operation ID", async () => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        new URL(request.url).pathname === "/me"
+          ? Response.json({ userId: "user_test", authMethod: "api-key" })
+          : Response.json(
+              openApiDocument({
+                operationId: "projects.list",
+                emittedOperationId: "",
+                method: "GET",
+                path: "/v0/projects",
+              }),
+            ),
+    });
+
+    const run = await runForTest(["--json", "doctor"], {
+      remote: true,
+      env: remoteEnvironment(server.port),
+    });
+
+    expect(run.exitCode).toBe(5);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_openapi_document" },
+    });
+  });
+
   test("forwards env-only credentials and preserves unknown success fields", async () => {
     let requestHeaders: Headers | undefined;
     server = Bun.serve({
@@ -345,6 +373,7 @@ function remoteEnvironment(port: number | undefined): Record<string, string> {
 
 function openApiDocument(replacement?: {
   operationId: string;
+  emittedOperationId?: string;
   method: string;
   path: string;
 }): Record<string, unknown> {
@@ -355,7 +384,10 @@ function openApiDocument(replacement?: {
     const path = "path" in operationShape ? operationShape.path : operation.pathTemplate;
     const pathItem = paths[path] ?? {};
     pathItem[operationShape.method.toLowerCase()] = {
-      operationId: operation.operationId,
+      operationId:
+        "emittedOperationId" in operationShape
+          ? operationShape.emittedOperationId
+          : operation.operationId,
     };
     paths[path] = pathItem;
   }

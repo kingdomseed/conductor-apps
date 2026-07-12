@@ -1,22 +1,14 @@
 import { createHash } from "node:crypto";
-import { CliError, interruptedError } from "./errors.ts";
-import { isRecord } from "./output.ts";
 import {
   type ApiOperationShape,
   compareOperationCoverage,
+  OpenApiOperationShapeError,
   type OperationContractMismatch,
-} from "./registry.ts";
-
-const HTTP_METHODS = new Set([
-  "GET",
-  "POST",
-  "PUT",
-  "PATCH",
-  "DELETE",
-  "HEAD",
-  "OPTIONS",
-  "TRACE",
-]);
+  parseOpenApiOperationShapes,
+} from "@conductor-apps/conductor-client";
+import { CliError, interruptedError } from "./errors.ts";
+import { isRecord } from "./output.ts";
+import { apiOperationShapes } from "./registry.ts";
 
 export type OpenApiSummary = {
   title: string;
@@ -80,7 +72,15 @@ export async function fetchOpenApi(
       cause: error,
     });
   }
-  const operations = extractOperations(parsed);
+  let operations: ApiOperationShape[];
+  try {
+    operations = parseOpenApiOperationShapes(parsed);
+  } catch (error) {
+    if (error instanceof OpenApiOperationShapeError) {
+      throw invalidOpenApi(error.message);
+    }
+    throw error;
+  }
   return {
     raw,
     summary: {
@@ -89,39 +89,9 @@ export async function fetchOpenApi(
       sha256: createHash("sha256").update(raw).digest("hex"),
       operationIds: operations.map((operation) => operation.operationId),
       operations,
-      coverage: compareOperationCoverage(operations),
+      coverage: compareOperationCoverage(apiOperationShapes(), operations),
     },
   };
-}
-
-function extractOperations(document: unknown): ApiOperationShape[] {
-  if (!isRecord(document) || !isRecord(document.paths)) {
-    throw invalidOpenApi("missing paths object");
-  }
-  const operations: ApiOperationShape[] = [];
-  for (const [path, pathItem] of Object.entries(document.paths)) {
-    if (!isRecord(pathItem)) {
-      continue;
-    }
-    for (const [methodName, operation] of Object.entries(pathItem)) {
-      const method = methodName.toUpperCase();
-      if (
-        HTTP_METHODS.has(method) &&
-        isRecord(operation) &&
-        typeof operation.operationId === "string"
-      ) {
-        operations.push({ operationId: operation.operationId, method, path });
-      }
-    }
-  }
-  return operations.sort((left, right) => {
-    const byId = left.operationId.localeCompare(right.operationId);
-    if (byId !== 0) {
-      return byId;
-    }
-    const byPath = left.path.localeCompare(right.path);
-    return byPath === 0 ? left.method.localeCompare(right.method) : byPath;
-  });
 }
 
 function nestedString(value: unknown, parent: string, child: string): string | undefined {

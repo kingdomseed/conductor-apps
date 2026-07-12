@@ -1,5 +1,6 @@
 import type { Command, CommandUnknownOpts } from "@commander-js/extra-typings";
 import {
+  type ApiOperationShape,
   type ConductorOperationId,
   conductorOperations,
 } from "@conductor-apps/conductor-client";
@@ -461,7 +462,7 @@ export function commandContract(path: string): CommandContract {
   return contract;
 }
 
-export function apiOperationIds(): string[] {
+export function apiOperationIds(): ConductorOperationId[] {
   return commandContracts.flatMap((contract) =>
     contract.primaryOperationId === undefined ? [] : [contract.primaryOperationId],
   );
@@ -473,59 +474,17 @@ export function referencedOperationIds(): string[] {
   ].sort();
 }
 
-export type ApiOperationShape = {
-  operationId: string;
-  method: string;
-  path: string;
-};
-
-export type OperationContractMismatch = {
-  operationId: string;
-  expected: string;
-  actual: string;
-};
-
-export function compareOperationCoverage(liveOperations: readonly ApiOperationShape[]): {
-  missing: string[];
-  extra: string[];
-  duplicates: string[];
-  mismatches: OperationContractMismatch[];
-} {
-  const registered = apiOperationIds();
-  const liveIds = liveOperations.map((operation) => operation.operationId);
-  const live = new Set(liveIds);
-  const registeredSet = new Set(registered);
-  const duplicateIds = [registered, liveIds].flatMap((ids) =>
-    ids.filter((id, index) => ids.indexOf(id) !== index),
-  );
-  const canonicalById: ReadonlyMap<
-    string,
-    (typeof conductorOperations)[ConductorOperationId]
-  > = new Map(
-    Object.values(conductorOperations).map((operation) => [
-      operation.operationId,
-      operation,
-    ]),
-  );
-  const mismatches = liveOperations.flatMap((operation) => {
-    const expectedOperation = canonicalById.get(operation.operationId);
-    if (expectedOperation === undefined) {
-      return [];
-    }
-    const expected = `${expectedOperation.method} ${expectedOperation.pathTemplate}`;
-    const actual = `${operation.method} ${operation.path}`;
-    return expected === actual
-      ? []
-      : [{ operationId: operation.operationId, expected, actual }];
-  });
-  return {
-    missing: [...live].filter((id) => !registeredSet.has(id)).sort(),
-    extra: [...registeredSet].filter((id) => !live.has(id)).sort(),
-    duplicates: [...new Set(duplicateIds)].sort(),
-    mismatches: mismatches.sort((left, right) =>
-      left.operationId.localeCompare(right.operationId),
-    ),
-  };
+export function apiOperationShapes(): ApiOperationShape[] {
+  return apiOperationIds()
+    .map((operationId) => {
+      const operation = conductorOperations[operationId];
+      return {
+        operationId,
+        method: operation.method,
+        path: operation.pathTemplate,
+      };
+    })
+    .sort((left, right) => left.operationId.localeCompare(right.operationId));
 }
 
 export function examplesFor(path: string): string {

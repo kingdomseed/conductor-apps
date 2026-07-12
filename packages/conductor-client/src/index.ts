@@ -12,6 +12,15 @@ export {
   ConductorSchemaError,
 } from "./errors.ts";
 export {
+  type ApiOperationShape,
+  compareOperationCoverage,
+  type OpenApiHttpMethod,
+  OpenApiOperationShapeError,
+  type OperationContractMismatch,
+  type OperationCoverage,
+  parseOpenApiOperationShapes,
+} from "./openapi.ts";
+export {
   type ConductorEffect,
   type ConductorHttpMethod,
   type ConductorOperationId,

@@ -130,6 +130,50 @@ describe("Conductor Cloud quality guards", () => {
     ).not.toThrow();
   });
 
+  test("OpenAPI shipcheck rejects an empty operation ID", () => {
+    const bytes = new TextEncoder().encode(
+      JSON.stringify({
+        openapi: "3.0.3",
+        paths: { "/v0/projects": { get: { operationId: "" } } },
+      }),
+    );
+
+    expect(() =>
+      createCoverageReport(bytes, "https://example.invalid/openapi.json", "commit"),
+    ).toThrow("operation GET /v0/projects has no operationId");
+  });
+
+  test("OpenAPI shipcheck reports method and path drift", () => {
+    const paths: Record<string, Record<string, { operationId: string }>> = {};
+    for (const operation of Object.values(conductorOperations)) {
+      const path =
+        operation.operationId === "projects.list"
+          ? "/v0/renamed-projects"
+          : operation.pathTemplate;
+      const method =
+        operation.operationId === "projects.list"
+          ? "post"
+          : operation.method.toLowerCase();
+      const pathItem = paths[path] ?? {};
+      pathItem[method] = { operationId: operation.operationId };
+      paths[path] = pathItem;
+    }
+
+    const report = createCoverageReport(
+      new TextEncoder().encode(JSON.stringify({ openapi: "3.0.3", paths })),
+      "https://example.invalid/openapi.json",
+      "commit",
+    );
+
+    expect(report.verdict).toBe("fail");
+    expect(report.mismatches).toContainEqual({
+      kind: "contract-mismatch",
+      operationId: "projects.list",
+      expected: "POST /v0/renamed-projects",
+      actual: "GET /v0/projects",
+    });
+  });
+
   test("finalizer reports a missing --proofs argument before filesystem access", async () => {
     const child = Bun.spawn(
       [

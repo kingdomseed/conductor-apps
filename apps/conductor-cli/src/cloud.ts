@@ -1,12 +1,14 @@
 import type {
+  ConductorAgent,
+  ConductorChannel,
   ConductorOperationId,
   ConductorOperationInput,
   ConductorPreparedRequest,
 } from "@conductor-apps/conductor-client";
 import type { RemoteConfig } from "./config.ts";
 
-export type Channel = "prod" | "alpha" | "alpha-chromium" | "beta" | "patch" | "dev";
-export type Agent = "claude" | "codex" | "cursor" | "acp";
+export type Channel = ConductorChannel;
+export type Agent = ConductorAgent;
 
 export type PageInput = { limit?: number; offset?: number };
 export type ChannelInput = { channel?: Channel };

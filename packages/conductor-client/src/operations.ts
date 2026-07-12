@@ -43,28 +43,11 @@ import {
   conductorWorkspacesPageSchema,
 } from "./schemas.ts";
 
-export type ConductorOperationId =
-  | "projects.list"
-  | "project.get"
-  | "project.workspaces.list"
-  | "workspace.create"
-  | "workspace.get"
-  | "workspace.rename"
-  | "workspace.archive"
-  | "workspace.sessions.list"
-  | "session.create"
-  | "session.get"
-  | "session.rename"
-  | "session.messages.list"
-  | "message.create"
-  | "message.get"
-  | "workspace.status.get"
-  | "session.status.get"
-  | "session.cancel"
-  | "sql.query"
-  | "me.get";
+function literalTuple<const Values extends readonly string[]>(...values: Values): Values {
+  return values;
+}
 
-export const conductorOperationIds = [
+export const conductorOperationIds = literalTuple(
   "projects.list",
   "project.get",
   "project.workspaces.list",
@@ -84,7 +67,8 @@ export const conductorOperationIds = [
   "session.cancel",
   "sql.query",
   "me.get",
-] satisfies readonly ConductorOperationId[];
+);
+export type ConductorOperationId = (typeof conductorOperationIds)[number];
 export type ConductorHttpMethod = "GET" | "POST";
 export type ConductorEffect = "read" | "write" | "destructive";
 export type ConductorRetrySafety = "safe" | "idempotent" | "unsafe";

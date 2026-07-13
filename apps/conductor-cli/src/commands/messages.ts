@@ -41,7 +41,11 @@ function registerList(messages: Command, runtime: CliRuntime): void {
     .action(async (options) => {
       validateListModes(options);
       if (options.follow === true) {
-        await runtime.stream("messages list", () => followMessages(runtime, options));
+        await runtime.stream(
+          "messages list",
+          () => followMessages(runtime, options),
+          "json",
+        );
         return;
       }
       await runtime.execute("messages list", async () => {

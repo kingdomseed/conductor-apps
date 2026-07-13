@@ -347,6 +347,31 @@ describe("real remote-client adapter against a fake HTTP server", () => {
     expect(run.stdout).toBe(raw);
     expect(run.stderr).toBe("");
   });
+
+  test("openapi --raw routes failures through the selected error format", async () => {
+    server = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
+    const environment = remoteEnvironment(server.port);
+
+    const human = await runForTest(["openapi", "--raw"], {
+      remote: true,
+      env: environment,
+    });
+    expect(human.exitCode).toBe(5);
+    expect(human.stdout).toBe("");
+    expect(human.stderr).toBe("Error: OpenAPI request failed with HTTP 503.\n");
+
+    const json = await runForTest(["--json", "openapi", "--raw"], {
+      remote: true,
+      env: environment,
+    });
+    expect(json.exitCode).toBe(5);
+    expect(json.stderr).toBe("");
+    expect(parseEnvelope(json.stdout)).toMatchObject({
+      ok: false,
+      error: { kind: "api", status: 503 },
+      meta: { command: "openapi" },
+    });
+  });
 });
 
 function stalledJsonResponse(): Response {

@@ -99,7 +99,11 @@ export class CliRuntime {
     }
   }
 
-  async stream(fallbackPath: string, action: () => Promise<void>): Promise<void> {
+  async stream(
+    fallbackPath: string,
+    action: () => Promise<void>,
+    errorFormat: "global" | "json" = "global",
+  ): Promise<void> {
     const path = this.#activeCommand === CLI_NAME ? fallbackPath : this.#activeCommand;
     this.#activeCommand = path;
     const options = this.globalOptions();
@@ -108,7 +112,13 @@ export class CliRuntime {
     } catch (error) {
       const normalized = normalizeError(error);
       if (normalized.kind !== "interrupted") {
-        writeError(this.io, path, normalized, true, options.debug);
+        writeError(
+          this.io,
+          path,
+          normalized,
+          errorFormat === "json" || options.json,
+          options.debug,
+        );
       }
       throw new RenderedCliError(normalized);
     }

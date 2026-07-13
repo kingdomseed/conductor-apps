@@ -1,0 +1,19 @@
+apps/conductor-cli/README.md
+  s_14a6fb0d9f19b1::t_0b245e1cc41190 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "14e785bf47792b2f0a4e97aef235fa889659a5c2",
+  "prompts": {},
+  "sessions": {
+    "s_14a6fb0d9f19b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f5a00-61f3-7d42-9bf7-647458db7241",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

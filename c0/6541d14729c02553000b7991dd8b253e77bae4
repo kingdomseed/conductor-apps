@@ -1,0 +1,59 @@
+apps/conductor-cli/src/commands/run.ts
+  s_10227804c48f8c::t_f48565d26c6420 67,74,200
+apps/conductor-cli/src/runtime.ts
+  s_10227804c48f8c::t_b8033b5599f127 1-4,6-7,48-58
+  s_10227804c48f8c::t_546bd9b9848cd3 5
+  s_10227804c48f8c::t_9cadaa981f5420 59
+apps/conductor-cli/test/program.test.ts
+  s_10227804c48f8c::t_1c9688c19f58c5 10-23,252-253
+  s_10227804c48f8c::t_0306f91b1eb084 309-328
+  s_10227804c48f8c::t_810ce5a128a41d 191-198
+  s_10227804c48f8c::t_30a8d712e2602b 167-190,248-249
+  s_10227804c48f8c::t_d464863937caaa 538-549,560-573
+  s_10227804c48f8c::t_cef82c02261546 297
+  s_10227804c48f8c::t_c6075496a8bd69 250-251,254-257,259
+scripts/conductor-cloud/shipcheck.ts
+  s_10227804c48f8c::t_7c874246b3f7db 117-120
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_adef4357ef7db5 185-186,263-269,273-278
+  s_10227804c48f8c::t_30a8d712e2602b 270-272
+  s_10227804c48f8c::t_ad67be8a947af9 279-280
+apps/conductor-cli/src/commands/messages.ts
+  s_10227804c48f8c::t_90e57cb6bded18 149,151,154,158-159,163,171
+apps/conductor-cli/src/commands/system.ts
+  s_10227804c48f8c::t_66f5f3e38353dd 7
+apps/conductor-cli/src/cloud.ts
+  s_10227804c48f8c::t_b8033b5599f127 18,25-27
+  s_10227804c48f8c::t_30a8d712e2602b 28-29
+  s_10227804c48f8c::t_e5931e0ba5213f 30
+apps/conductor-cli/src/commands/common.ts
+  s_10227804c48f8c::t_b8033b5599f127 70,74
+  s_10227804c48f8c::t_30a8d712e2602b 5
+apps/conductor-cli/src/program.ts
+  s_10227804c48f8c::t_2f26f62066fc14 5-6,108-115,171,199-222
+  s_10227804c48f8c::t_ca11a4b6c9590e 223-224
+apps/conductor-cli/src/commands/workspaces.ts
+  s_10227804c48f8c::t_30a8d712e2602b 187-192
+  s_10227804c48f8c::t_580e2149da3dfd 99,101,104-105,115,186,193-198,214-226
+apps/conductor-cli/src/commands/sessions.ts
+  s_10227804c48f8c::t_30a8d712e2602b 85-90,139-144,208-213
+  s_10227804c48f8c::t_335167a51c3176 84,91-98,138,145-150,207,214-220
+scripts/conductor-cloud/openapi-coverage.ts
+  s_10227804c48f8c::t_7c874246b3f7db 120-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "c06541d14729c02553000b7991dd8b253e77bae4",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

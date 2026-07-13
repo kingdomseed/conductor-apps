@@ -2,10 +2,43 @@ import { describe, expect, test } from "bun:test";
 import { access, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { assertSafeOutputDirectory } from "./build-release.ts";
+import {
+  assertFreshInstallIsolation,
+  assertSafeOutputDirectory,
+} from "./build-release.ts";
 import { repoRoot } from "./lib.ts";
 
 describe("release output boundary", () => {
+  test("distinguishes missing credentials from loaded dotenv configuration", () => {
+    const missingKey = JSON.stringify({
+      ok: false,
+      error: { kind: "configuration", code: "missing_conductor_api_key" },
+    });
+    expect(() =>
+      assertFreshInstallIsolation({ exitCode: 10, stdout: missingKey, stderr: "" }),
+    ).not.toThrow();
+    expect(() =>
+      assertFreshInstallIsolation({
+        exitCode: 10,
+        stdout: JSON.stringify({
+          ok: false,
+          error: { kind: "configuration", code: "insecure_conductor_api_url" },
+        }),
+        stderr: "",
+      }),
+    ).toThrow("did not prove dotenv isolation");
+    expect(() =>
+      assertFreshInstallIsolation({ exitCode: 10, stdout: "not json", stderr: "" }),
+    ).toThrow("invalid JSON");
+    expect(() =>
+      assertFreshInstallIsolation({
+        exitCode: 10,
+        stdout: missingKey,
+        stderr: "unexpected",
+      }),
+    ).toThrow("did not prove dotenv isolation");
+  });
+
   test("accepts only dedicated descendants of repository dist", async () => {
     await expect(
       assertSafeOutputDirectory(join(repoRoot, "dist", "conductor-cloud-release")),

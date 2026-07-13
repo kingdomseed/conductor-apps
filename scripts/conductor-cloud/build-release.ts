@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { capture, repoRoot, run, runOrThrow, sha256File, writeJson } from "./lib.ts";
+import { capture, repoRoot, runOrThrow, sha256File, writeJson } from "./lib.ts";
 
 const TARGETS: readonly string[] = [
   "bun-darwin-arm64",
@@ -146,17 +146,23 @@ async function main(): Promise<void> {
       join(smokeDirectory, "forbidden-preload.ts"),
       'await Bun.write(".bunfig-was-loaded", "loaded");\n',
     );
-    const isolated = await run([installedBinary, "--json", "whoami"], {
+    const isolated = Bun.spawn([installedBinary, "--json", "whoami"], {
       cwd: smokeDirectory,
-      env: { CONDUCTOR_API_KEY: undefined, CONDUCTOR_API_URL: undefined },
-      label: "prove npm binary ignores cwd .env and bunfig.toml",
-      quiet: true,
+      env: {
+        ...process.env,
+        CONDUCTOR_API_KEY: undefined,
+        CONDUCTOR_API_URL: undefined,
+      },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
     });
-    if (isolated.exitCode !== 10) {
-      throw new Error(
-        `Fresh-install isolation smoke exited ${isolated.exitCode}; expected 10.`,
-      );
-    }
+    const [exitCode, stdout, stderr] = await Promise.all([
+      isolated.exited,
+      new Response(isolated.stdout).text(),
+      new Response(isolated.stderr).text(),
+    ]);
+    assertFreshInstallIsolation({ exitCode, stdout, stderr });
     const preloadMarker = await access(join(smokeDirectory, ".bunfig-was-loaded"))
       .then(() => true)
       .catch(() => false);
@@ -193,6 +199,32 @@ async function main(): Promise<void> {
     artifacts,
   });
   console.log(`Prepared ${artifacts.length} unsigned artifacts in ${outputDirectory}`);
+}
+
+export function assertFreshInstallIsolation(result: {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}): void {
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(result.stdout);
+  } catch (error) {
+    throw new Error("Fresh-install isolation smoke emitted invalid JSON.", {
+      cause: error,
+    });
+  }
+  if (
+    result.exitCode !== 10 ||
+    result.stderr !== "" ||
+    !isRecord(envelope) ||
+    envelope.ok !== false ||
+    !isRecord(envelope.error) ||
+    envelope.error.kind !== "configuration" ||
+    envelope.error.code !== "missing_conductor_api_key"
+  ) {
+    throw new Error("Fresh-install isolation smoke did not prove dotenv isolation.");
+  }
 }
 
 export async function assertSafeOutputDirectory(outputDirectory: string): Promise<void> {

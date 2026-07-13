@@ -106,6 +106,32 @@ describe("framework and help contract", () => {
     });
   });
 
+  test("rejects an unknown nested command before rendering flag help", async () => {
+    const human = await runForTest(["projects", "typo", "--help"]);
+    expect(human.exitCode).toBe(2);
+    expect(human.stdout).toBe("");
+    expect(human.stderr).toBe("Error: Unknown command path: projects typo.\n");
+
+    const json = await runForTest(["--json", "projects", "typo", "--help"]);
+    expect(json.exitCode).toBe(2);
+    expect(json.stderr).toBe("");
+    expect(parseEnvelope(json.stdout)).toMatchObject({
+      ok: false,
+      error: { kind: "usage", code: "unknown_command" },
+      meta: { command: "projects" },
+    });
+  });
+
+  test("renders leaf help when its positional argument is present", async () => {
+    const run = await runForTest(["--json", "projects", "get", "project_123", "--help"]);
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: true,
+      data: { target: "projects get" },
+      meta: { command: "projects get" },
+    });
+  });
+
   test("source executable disables Bun dotenv and bunfig autoload", async () => {
     const source = await Bun.file(join(import.meta.dir, "../src/bin.ts")).text();
     expect(source.split("\n")[0]).toBe(

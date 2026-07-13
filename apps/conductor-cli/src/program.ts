@@ -13,6 +13,7 @@ import { registerSystemCommands } from "./commands/system.ts";
 import { registerTranscriptCommands } from "./commands/transcripts.ts";
 import { registerWorkspaceCommands } from "./commands/workspaces.ts";
 import { CLI_NAME, CLI_VERSION } from "./constants.ts";
+import { usageError } from "./errors.ts";
 import { parseDuration } from "./input.ts";
 import { writeError, writeSuccess } from "./output.ts";
 import {
@@ -28,6 +29,12 @@ export type RunCliOptions = {
   io?: CliIo;
   signal?: AbortSignal;
   clientFactory?: CloudClientFactory;
+};
+
+type CommandResolution = {
+  command: CommandUnknownOpts;
+  path: string;
+  unknownPath?: string;
 };
 
 export async function runCli(
@@ -57,7 +64,13 @@ export async function runCli(
       return 0;
     }
     const normalized = normalizeTopLevelError(error);
-    const global = runtime?.globalOptions() ?? optionsFromArgv(argv);
+    const argvOptions = optionsFromArgv(argv);
+    const runtimeOptions = runtime?.globalOptions();
+    const global: GlobalOptions = {
+      ...runtimeOptions,
+      json: runtimeOptions?.json === true || argvOptions.json,
+      debug: runtimeOptions?.debug === true || argvOptions.debug,
+    };
     writeError(
       io,
       runtime?.activeCommand === CLI_NAME
@@ -130,6 +143,9 @@ function renderFrameworkRequest(
       : commandFromTokens(program, argv.slice(0, helpIndex));
     if (target === undefined) {
       return false;
+    }
+    if (target.unknownPath !== undefined) {
+      throw usageError(`Unknown command path: ${target.unknownPath}.`, "unknown_command");
     }
     const help = registeredHelp(target.command, target.path);
     writeSuccess(
@@ -214,7 +230,7 @@ function invocationCommandNames(argv: readonly string[]): readonly string[] | un
 function exactCommandPath(
   program: CommandUnknownOpts,
   tokens: readonly string[],
-): { command: CommandUnknownOpts; path: string } | undefined {
+): CommandResolution | undefined {
   const names = tokens.filter((token) => !token.startsWith("-"));
   let current: CommandUnknownOpts = program;
   const path: string[] = [];
@@ -232,7 +248,7 @@ function exactCommandPath(
 function commandFromTokens(
   program: CommandUnknownOpts,
   tokens: readonly string[],
-): { command: CommandUnknownOpts; path: string } {
+): CommandResolution {
   let current: CommandUnknownOpts = program;
   const path: string[] = [];
   for (let index = 0; index < tokens.length; index += 1) {
@@ -248,10 +264,18 @@ function commandFromTokens(
       continue;
     }
     const next = current.commands.find((candidate) => candidate.name() === token);
-    if (next !== undefined) {
-      current = next;
-      path.push(token);
+    if (next === undefined) {
+      if (current.commands.length > 0) {
+        return {
+          command: current,
+          path: path.join(" "),
+          unknownPath: [...path, token].join(" "),
+        };
+      }
+      continue;
     }
+    current = next;
+    path.push(token);
   }
   return { command: current, path: path.join(" ") };
 }

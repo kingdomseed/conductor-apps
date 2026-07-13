@@ -5,7 +5,7 @@ import { isRecord } from "./output.ts";
 export type ParsedPage = {
   data: unknown[];
   hasMore: boolean;
-  offset: number;
+  offset?: number;
   raw: Record<string, unknown>;
 };
 
@@ -23,8 +23,16 @@ export function parsePage(value: unknown): ParsedPage {
   ) {
     throw invalidPage("expected data array and hasMore boolean");
   }
-  const offset = typeof value.offset === "number" ? value.offset : 0;
-  return { data: value.data, hasMore: value.hasMore, offset, raw: value };
+  const offset = value.offset;
+  if (offset !== undefined && (typeof offset !== "number" || !Number.isFinite(offset))) {
+    throw invalidPage("offset must be a finite number when present");
+  }
+  return {
+    data: value.data,
+    hasMore: value.hasMore,
+    raw: value,
+    ...(offset === undefined ? {} : { offset }),
+  };
 }
 
 export async function listWithAll(

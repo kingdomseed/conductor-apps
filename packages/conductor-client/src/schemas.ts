@@ -107,21 +107,37 @@ export const conductorTranscriptMessageSchema = z
   })
   .passthrough();
 
-function pageSchema<Item extends z.ZodType>(itemSchema: Item) {
+function pageSchema<Item extends z.ZodType, Offset extends z.ZodType>(
+  itemSchema: Item,
+  offsetSchema: Offset,
+) {
   return z
     .object({
       data: z.array(itemSchema),
-      offset: z.number().finite(),
+      offset: offsetSchema,
       hasMore: z.boolean(),
     })
     .passthrough();
 }
 
-export const conductorProjectsPageSchema = pageSchema(conductorProjectSchema);
-export const conductorWorkspacesPageSchema = pageSchema(conductorWorkspaceSchema);
-export const conductorSessionsPageSchema = pageSchema(conductorSessionSchema);
+const requiredPageOffsetSchema = z.number().finite();
+
+export const conductorProjectsPageSchema = pageSchema(
+  conductorProjectSchema,
+  requiredPageOffsetSchema,
+);
+export const conductorWorkspacesPageSchema = pageSchema(
+  conductorWorkspaceSchema,
+  requiredPageOffsetSchema,
+);
+export const conductorSessionsPageSchema = pageSchema(
+  conductorSessionSchema,
+  requiredPageOffsetSchema,
+);
+// Cursor-based transcript pages have historically omitted offset.
 export const conductorSessionMessagesPageSchema = pageSchema(
   conductorTranscriptMessageSchema,
+  requiredPageOffsetSchema.optional(),
 );
 
 export const conductorWorkspaceStatusValueSchema = z.enum([

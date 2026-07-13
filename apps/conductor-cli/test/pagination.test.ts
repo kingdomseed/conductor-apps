@@ -3,6 +3,18 @@ import { MAX_ALL_ITEMS } from "../src/constants.ts";
 import { listWithAll, parsePage } from "../src/pagination.ts";
 
 describe("bounded --all pagination", () => {
+  test("preserves an omitted offset and rejects invalid offsets", () => {
+    const withoutOffset = { data: [], hasMore: false };
+    const parsed = parsePage(withoutOffset);
+    expect(parsed).toEqual({ data: [], hasMore: false, raw: withoutOffset });
+    expect(Object.hasOwn(parsed, "offset")).toBeFalse();
+    for (const offset of ["0", Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => parsePage({ data: [], hasMore: false, offset })).toThrow(
+        "invalid pagination response",
+      );
+    }
+  });
+
   test("allows a small page limit to traverse more than 100 pages", async () => {
     let calls = 0;
     const result = await listWithAll({ all: true, limit: 1 }, async ({ offset }) => {

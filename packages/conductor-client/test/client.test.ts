@@ -7,6 +7,12 @@ import {
   sessionIdSchema,
   workspaceIdSchema,
 } from "../src/index.ts";
+import {
+  conductorProjectsPageSchema,
+  conductorSessionMessagesPageSchema,
+  conductorSessionsPageSchema,
+  conductorWorkspacesPageSchema,
+} from "../src/schemas.ts";
 
 const API_KEY = "test-conductor-api-key";
 const SESSION_ID = sessionIdSchema.parse("sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
@@ -51,6 +57,18 @@ describe("ConductorClient", () => {
   afterAll(() => {
     for (const stop of doubles) {
       stop();
+    }
+  });
+
+  test("only transcript pages tolerate an omitted offset", () => {
+    const input = { data: [], hasMore: false, future: true };
+    expect(conductorSessionMessagesPageSchema.parse(input)).toEqual(input);
+    for (const schema of [
+      conductorProjectsPageSchema,
+      conductorWorkspacesPageSchema,
+      conductorSessionsPageSchema,
+    ]) {
+      expect(schema.safeParse(input).success).toBeFalse();
     }
   });
 
@@ -148,12 +166,14 @@ describe("ConductorClient", () => {
   });
 
   test("listSessionMessages paginates until hasMore is false", async () => {
+    const requestedOffsets: number[] = [];
     const double = startDouble({
       "GET /v0/sessions/sess-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/messages": (
         _request,
         url,
       ) => {
         const offset = Number(url.searchParams.get("offset") ?? "0");
+        requestedOffsets.push(offset);
         if (offset === 0) {
           return json({
             data: [
@@ -166,7 +186,6 @@ describe("ConductorClient", () => {
                 receivedAt: "2026-07-10T00:00:00.000Z",
               },
             ],
-            offset: 0,
             hasMore: true,
           });
         }
@@ -181,7 +200,6 @@ describe("ConductorClient", () => {
               receivedAt: "2026-07-10T00:00:01.000Z",
             },
           ],
-          offset: 1,
           hasMore: false,
         });
       },
@@ -199,6 +217,7 @@ describe("ConductorClient", () => {
     expect(messages).toHaveLength(2);
     expect(messages[0]?.sessionIndex).toBe(0);
     expect(messages[1]?.sessionIndex).toBe(1);
+    expect(requestedOffsets).toEqual([0, 1]);
   });
 
   test("listAll reports malformed pagination as a structured schema error", async () => {

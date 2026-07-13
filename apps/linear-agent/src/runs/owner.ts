@@ -8,7 +8,7 @@ export type OwnerCheckResult =
 
 /**
  * Deployment-level owner gate: only LINEAR_OWNER_USER_ID in LINEAR_ORGANIZATION_ID
- * may create sessions (SPEC §7 single-owner).
+ * may create sessions in the current self-hosted implementation.
  */
 export function isDeployerOwner(
   config: Pick<AppConfig, "linearOrganizationId" | "linearOwnerUserId">,
@@ -24,7 +24,7 @@ export function isDeployerOwner(
 
 /**
  * Run-level owner binding: prompted activities must come from the run's owner
- * (SPEC §6.5). The run owner is always the deployer in v1.
+ * The run owner is always the configured deployer in the current implementation.
  */
 export function checkRunOwner(
   run: Run,

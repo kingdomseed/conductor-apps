@@ -1,4 +1,4 @@
-# conductor-cloud-cli
+# Conductor Cloud CLI
 
 `conductor-cloud` is a non-interactive CLI for the hosted Conductor Cloud API. It creates
 and controls remote workspaces, sessions, messages, and transcripts from scripts, agents,
@@ -9,13 +9,17 @@ or fall back to local state.
 
 ## Requirements
 
-- Bun 1.3 or newer for source and npm-tarball use
+- Bun 1.3 or newer for the packaged CLI
+- Bun 1.3.14 for repository development and release verification
 - a Conductor Cloud API key in `CONDUCTOR_API_KEY`
 - HTTPS access to `https://api.conductor.build`
 
 ## Install
 
-After publication, install the package with Bun:
+The npm package is not currently published. Build and install a local candidate using the
+instructions below.
+
+After npm publication, install the package with Bun:
 
 ```sh
 bun add --global conductor-cloud
@@ -75,7 +79,8 @@ The repository also builds Darwin x64, Linux arm64, and baseline Linux x64 candi
 | `CONDUCTOR_SESSION_ID` | Optional value forwarded as `X-Conductor-Session-Id`. |
 | `CONDUCTOR_REQUEST_TIMEOUT_MS` | Positive per-request timeout in milliseconds. Default: `30000`. |
 
-There are no profiles, prompts, Keychain entries, local daemons, or local job databases.
+The CLI never prompts interactively. There are no profiles, Keychain entries, local
+daemons, or local job databases.
 
 ## Find and run commands
 
@@ -175,9 +180,10 @@ bun run cli:shipcheck
 ```
 
 `cli:shipcheck` builds fresh artifacts, runs every leaf command against a stateful fake
-hosted API, checks the live OpenAPI operation inventory, executes documented examples, and
+hosted API, checks the live OpenAPI operation inventory, executes registered help examples, and
 scans artifacts and sanitized proofs for secrets. It never publishes or updates goldens.
 
-See the [full operational contract](https://github.com/kingdomseed/conductor-apps/blob/main/docs/conductor-cloud/README.md)
-and [release preparation guide](https://github.com/kingdomseed/conductor-apps/blob/main/docs/conductor-cloud/RELEASE.md)
-in the repository.
+See the live [API guide](https://api.conductor.build/v0/),
+[OpenAPI document](https://api.conductor.build/v0/openapi.json),
+[development and verification guide](../../docs/conductor-cloud/README.md), and
+[release preparation guide](../../docs/conductor-cloud/RELEASE.md).

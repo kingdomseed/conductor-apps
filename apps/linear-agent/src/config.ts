@@ -142,7 +142,7 @@ function formatIssuePath(path: ReadonlyArray<PropertyKey>): string {
 
 /**
  * Parse process env once at startup. Collects every missing/invalid variable
- * into a single ConfigError (SPEC §7 — fail fast on ALL required secrets).
+ * into a single ConfigError so startup reports all configuration problems together.
  */
 export function loadConfig(
   env: Record<string, string | undefined> = process.env,

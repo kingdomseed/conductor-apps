@@ -1,4 +1,4 @@
--- Initial schema for Linear Agent v1 (SPEC §5).
+-- Initial schema for the self-hosted Linear Agent baseline.
 
 CREATE TABLE installations (
   organization_id TEXT PRIMARY KEY,

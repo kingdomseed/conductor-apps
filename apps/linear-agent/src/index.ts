@@ -57,7 +57,7 @@ export type RunningApp = {
 
 /**
  * Boot the Linear Agent: config → db → workers → HTTP. Validates the Conductor
- * API key via GET /me before accepting traffic (SPEC §7).
+ * API key via GET /me before accepting traffic.
  */
 export async function startApp(
   env: Record<string, string | undefined> = process.env,

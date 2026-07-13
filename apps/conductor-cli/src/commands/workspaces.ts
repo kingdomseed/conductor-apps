@@ -15,7 +15,6 @@ import {
   optionalChannel,
   optionalPageOptions,
   positiveInteger,
-  requiredStringField,
   result,
   workspaceCreationInput,
 } from "./common.ts";
@@ -121,10 +120,8 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
             "deepLink",
           ]);
         }
-        const workspaceId = requiredStringField(created, "workspaceId");
-        const sessionId = requiredStringField(created, "sessionId");
-        const deepLink = requiredStringField(created, "deepLink");
-        let status: unknown;
+        const { workspaceId, sessionId, deepLink } = created;
+        let status: Awaited<ReturnType<typeof waitForWorkspace>>;
         try {
           status = await waitForWorkspace(client, workspaceId, runtime.io, {
             timeoutMs: options.timeout,

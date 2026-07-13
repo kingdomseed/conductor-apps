@@ -13,6 +13,17 @@ or fall back to local state.
 - a Conductor Cloud API key in `CONDUCTOR_API_KEY`
 - HTTPS access to `https://api.conductor.build`
 
+## Install
+
+Install the published package with Bun:
+
+```sh
+bun add --global conductor-cloud
+conductor-cloud --version
+conductor-cloud whoami
+conductor-cloud projects list --all
+```
+
 ## Run from source
 
 From the repository root:
@@ -167,6 +178,6 @@ bun run cli:shipcheck
 hosted API, checks the live OpenAPI operation inventory, executes documented examples, and
 scans artifacts and sanitized proofs for secrets. It never publishes or updates goldens.
 
-See [`../../docs/conductor-cloud/README.md`](../../docs/conductor-cloud/README.md) for the
-full operational contract and [`../../docs/conductor-cloud/RELEASE.md`](../../docs/conductor-cloud/RELEASE.md)
-for release preparation.
+See the [full operational contract](https://github.com/kingdomseed/conductor-apps/blob/main/docs/conductor-cloud/README.md)
+and [release preparation guide](https://github.com/kingdomseed/conductor-apps/blob/main/docs/conductor-cloud/RELEASE.md)
+in the repository.

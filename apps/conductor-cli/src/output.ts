@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { type CliError, errorEnvelope } from "./errors.ts";
 import { isSensitiveContainerKey, isSensitiveKey } from "./redaction.ts";
 import type { CliIo, CommandExecution, ErrorEnvelope, SuccessEnvelope } from "./types.ts";
@@ -22,7 +23,7 @@ function sortJson(value: unknown): unknown {
 
 export function writeSuccess(io: CliIo, result: CommandExecution, json: boolean): void {
   if (!json) {
-    io.stdout(ensureTrailingNewline(result.human));
+    io.stdout(ensureTrailingNewline(terminalText(result.human, true)));
     return;
   }
   const envelope: SuccessEnvelope = {
@@ -44,14 +45,14 @@ export function writeError(
   if (json) {
     io.stdout(stableJson(envelope));
   } else {
-    io.stderr(`Error: ${redactDiagnostic(error.message)}\n`);
+    io.stderr(`Error: ${terminalDiagnostic(error.message)}\n`);
     const recovery = recoverySummary(error.details);
     if (recovery !== undefined) {
-      io.stderr(`Recovery: ${recovery}\n`);
+      io.stderr(`Recovery: ${terminalDiagnostic(recovery)}\n`);
     }
   }
   if (debug && error.debugMessage !== undefined) {
-    io.stderr(`Debug: ${redactDiagnostic(error.debugMessage)}\n`);
+    io.stderr(`Debug: ${terminalDiagnostic(error.debugMessage)}\n`);
   }
 }
 
@@ -126,7 +127,7 @@ function recoverySummary(details: unknown): string | undefined {
   for (const field of fields) {
     const value = Reflect.get(details, field);
     if (typeof value === "string" && value.length > 0) {
-      values.push(`${field}=${redactDiagnostic(value)}`);
+      values.push(`${field}=${value}`);
     }
   }
   return values.length === 0 ? undefined : values.join(" ");
@@ -134,7 +135,7 @@ function recoverySummary(details: unknown): string | undefined {
 
 export function renderValue(value: unknown): string {
   if (typeof value === "string") {
-    return value;
+    return terminalText(value, false);
   }
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
@@ -185,6 +186,23 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 function ensureTrailingNewline(value: string): string {
   return value.endsWith("\n") ? value : `${value}\n`;
+}
+
+function terminalDiagnostic(value: string): string {
+  return redactDiagnostic(terminalText(value, false));
+}
+
+function terminalText(value: string, preserveLineFeeds: boolean): string {
+  let safe = "";
+  for (const character of stripVTControlCharacters(value)) {
+    const code = character.charCodeAt(0);
+    const isControl = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+    safe +=
+      !isControl || (preserveLineFeeds && character === "\n")
+        ? character
+        : `\\u${code.toString(16).padStart(4, "0")}`;
+  }
+  return safe;
 }
 
 export function redactDiagnostic(value: string): string {

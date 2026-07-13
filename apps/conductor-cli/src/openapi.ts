@@ -33,6 +33,14 @@ export async function fetchOpenApi(
   let raw: string;
   try {
     const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+    const throwIfAborted = (): void => {
+      if (callerSignal?.aborted === true) {
+        throw callerSignal.reason;
+      }
+      if (timeoutSignal.aborted) {
+        throw timeoutSignal.reason;
+      }
+    };
     response = await fetch(`${baseUrl}/v0/openapi.json`, {
       headers: { Accept: "application/json" },
       signal:
@@ -40,7 +48,9 @@ export async function fetchOpenApi(
           ? timeoutSignal
           : AbortSignal.any([callerSignal, timeoutSignal]),
     });
+    throwIfAborted();
     raw = await response.text();
+    throwIfAborted();
   } catch (error) {
     if (callerSignal?.aborted === true) {
       throw interruptedError(error);

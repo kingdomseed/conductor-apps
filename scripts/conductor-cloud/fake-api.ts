@@ -18,6 +18,12 @@ type MutableState = {
 };
 
 const now = "2026-07-12T12:00:00.000Z";
+export const TERMINAL_CONTROL_PROJECT_ID = "terminal_control";
+export const TERMINAL_CONTROL_PROJECT_NAME =
+  "visible-before\u001b]52;c;YXR0YWNr\u0007visible-after\nforged-row";
+export const TERMINAL_CONTROL_ERROR_ID = "terminal_error";
+export const TERMINAL_CONTROL_ERROR_MESSAGE =
+  "failure-before\u001b]52;c;YXR0YWNr\u0007failure-after\nforged-error";
 
 export function startFakeApi(): FakeApi {
   const state: MutableState = {
@@ -273,6 +279,12 @@ async function specialResponse(
   }
   if (id === "schema_drift") {
     return json({ id: "schema_drift" });
+  }
+  if (id === TERMINAL_CONTROL_PROJECT_ID) {
+    return json({ ...project(), id, name: TERMINAL_CONTROL_PROJECT_NAME });
+  }
+  if (id === TERMINAL_CONTROL_ERROR_ID) {
+    return apiError(400, "TERMINAL_ERROR", TERMINAL_CONTROL_ERROR_MESSAGE);
   }
   if (id?.startsWith("retry_") === true) {
     const retryStatus = Number(id.slice("retry_".length));

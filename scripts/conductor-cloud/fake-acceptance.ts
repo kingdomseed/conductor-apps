@@ -14,7 +14,12 @@ import {
   verifyErrorEnvelope,
 } from "./compiled-invocation.ts";
 import { verifyDocumentedExamples } from "./example-acceptance.ts";
-import { startFakeApi } from "./fake-api.ts";
+import {
+  startFakeApi,
+  TERMINAL_CONTROL_ERROR_ID,
+  TERMINAL_CONTROL_PROJECT_ID,
+  TERMINAL_CONTROL_PROJECT_NAME,
+} from "./fake-api.ts";
 import { repoRoot } from "./lib.ts";
 
 const expectedErrorExits: Readonly<Record<string, number>> = {
@@ -195,6 +200,42 @@ async function verifyEveryLeaf(
   if (humanA.stdout !== humanB.stdout || humanA.stderr !== humanB.stderr) {
     throw new Error("Human output changed across identical non-TTY invocations.");
   }
+
+  const hostileHuman = await invoke(
+    binary,
+    ["projects", "get", TERMINAL_CONTROL_PROJECT_ID],
+    env,
+  );
+  await expectSuccess(hostileHuman, "terminal-safe human output", true);
+  if (
+    hasUnsafeTerminalControl(hostileHuman.stdout) ||
+    hostileHuman.stdout.includes("\u001b]52;")
+  ) {
+    throw new Error("Human output preserved a hosted terminal control sequence.");
+  }
+  const hostileJson = await invoke(
+    binary,
+    ["--json", "projects", "get", TERMINAL_CONTROL_PROJECT_ID],
+    env,
+  );
+  await expectSuccess(hostileJson, "lossless terminal-control JSON");
+  if (
+    !hostileJson.stdout.includes(
+      JSON.stringify(TERMINAL_CONTROL_PROJECT_NAME).slice(1, -1),
+    )
+  ) {
+    throw new Error("JSON output did not preserve the hosted terminal-control string.");
+  }
+}
+
+function hasUnsafeTerminalControl(value: string): boolean {
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (character !== "\n" && (code <= 0x1f || (code >= 0x7f && code <= 0x9f))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function verifyDryRuns(
@@ -252,6 +293,18 @@ async function verifyFailures(
     const result = await invoke(binary, ["--json", "projects", "get", id], env);
     await expectExit(result, exitCode, id);
     verifyErrorEnvelope(result.stdout, id);
+  }
+  const hostileError = await invoke(
+    binary,
+    ["projects", "get", TERMINAL_CONTROL_ERROR_ID],
+    env,
+  );
+  await expectExit(hostileError, 5, "terminal-safe human error");
+  if (
+    hasUnsafeTerminalControl(hostileError.stderr) ||
+    hostileError.stderr.includes("\u001b]52;")
+  ) {
+    throw new Error("Human error output preserved a hosted terminal control sequence.");
   }
   for (const status of [429, 502, 503, 504]) {
     const id = `retry_${status}`;

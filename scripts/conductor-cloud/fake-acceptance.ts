@@ -219,10 +219,15 @@ async function verifyEveryLeaf(
     env,
   );
   await expectSuccess(hostileJson, "lossless terminal-control JSON");
+  const hostileEnvelope: unknown = JSON.parse(hostileJson.stdout);
+  const hostileData =
+    typeof hostileEnvelope === "object" && hostileEnvelope !== null
+      ? Reflect.get(hostileEnvelope, "data")
+      : undefined;
   if (
-    !hostileJson.stdout.includes(
-      JSON.stringify(TERMINAL_CONTROL_PROJECT_NAME).slice(1, -1),
-    )
+    typeof hostileData !== "object" ||
+    hostileData === null ||
+    Reflect.get(hostileData, "name") !== TERMINAL_CONTROL_PROJECT_NAME
   ) {
     throw new Error("JSON output did not preserve the hosted terminal-control string.");
   }

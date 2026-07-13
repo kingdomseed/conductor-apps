@@ -189,7 +189,7 @@ function ensureTrailingNewline(value: string): string {
 }
 
 function terminalDiagnostic(value: string): string {
-  return redactDiagnostic(terminalText(value, false));
+  return terminalText(redactDiagnostic(stripVTControlCharacters(value)), false);
 }
 
 function terminalText(value: string, preserveLineFeeds: boolean): string {

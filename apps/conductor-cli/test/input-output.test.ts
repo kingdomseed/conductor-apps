@@ -211,6 +211,31 @@ describe("diagnostic redaction", () => {
     });
     expect(hasUnsafeTerminalControl(jsonDebug.join(""))).toBeFalse();
   });
+
+  test("redacts diagnostics before escaping control whitespace", () => {
+    const stderr: string[] = [];
+    const error = new CliError("Authorization:\nConductor auth-secret", {
+      kind: "api",
+      code: "remote_failure",
+      exitCode: 5,
+      details: {
+        recovery: true,
+        stage: "Bearer\tstage-secret",
+      },
+      debugMessage: "Bearer\ndebug-secret",
+    });
+
+    writeError(testIo([], stderr), "workspaces create", error, false, true);
+
+    const rendered = stderr.join("");
+    expect(rendered).not.toContain("auth-secret");
+    expect(rendered).not.toContain("stage-secret");
+    expect(rendered).not.toContain("debug-secret");
+    expect(rendered).toContain("Authorization:\\u000aConductor [REDACTED]");
+    expect(rendered).toContain("stage=Bearer [REDACTED]");
+    expect(rendered).toContain("Debug: Bearer [REDACTED]");
+    expect(hasUnsafeTerminalControl(rendered)).toBeFalse();
+  });
 });
 
 function testIo(stdout: string[], stderr: string[]): CliIo {

@@ -52,7 +52,6 @@ conductor-cloud --help
 ```
 
 The repository also builds Darwin x64, Linux arm64, and baseline Linux x64 candidates.
-These artifacts are unsigned until the protected release workflow is separately approved.
 
 ## Configuration
 

@@ -12,6 +12,18 @@ function isLoopbackHostname(hostname: string): boolean {
   );
 }
 
+export function isLoopbackHttpUrl(value: string | undefined): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && isLoopbackHostname(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const nonEmptyString = z.string().trim().min(1);
 
 const secretAtLeast32Bytes = nonEmptyString.superRefine((value, ctx) => {
@@ -80,6 +92,7 @@ const envSchema = z.object({
   OUTBOX_POLL_MS: positiveInt.default(1_000),
   /** Override Conductor API origin (tests / local doubles). */
   CONDUCTOR_API_BASE_URL: nonEmptyString.optional(),
+  CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: z.literal("1").optional(),
   /** Override Linear GraphQL endpoint (tests / local doubles). */
   LINEAR_GRAPHQL_URL: nonEmptyString.optional(),
   /** Override Linear OAuth token endpoint (tests / local doubles). */
@@ -107,6 +120,7 @@ export type AppConfig = {
   conductorBranch: string | undefined;
   outboxPollMs: number;
   conductorApiBaseUrl: string | undefined;
+  conductorAllowInsecureHttpForTests: boolean;
   linearGraphqlUrl: string | undefined;
   linearOauthTokenUrl: string | undefined;
 };
@@ -168,6 +182,9 @@ export function loadConfig(
     conductorBranch: raw.CONDUCTOR_BRANCH,
     outboxPollMs: raw.OUTBOX_POLL_MS,
     conductorApiBaseUrl: raw.CONDUCTOR_API_BASE_URL,
+    conductorAllowInsecureHttpForTests:
+      raw.CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS === "1" &&
+      isLoopbackHttpUrl(raw.CONDUCTOR_API_BASE_URL),
     linearGraphqlUrl: raw.LINEAR_GRAPHQL_URL,
     linearOauthTokenUrl: raw.LINEAR_OAUTH_TOKEN_URL,
   };

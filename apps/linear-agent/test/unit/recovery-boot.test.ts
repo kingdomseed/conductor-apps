@@ -1,6 +1,9 @@
 import type { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
-import { ConductorClient } from "@conductor-apps/conductor-client";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  ConductorClient,
+  conductorMessageReceiptSchema,
+} from "@conductor-apps/conductor-client";
 import type { AppConfig } from "../../src/config.ts";
 import {
   InstallationsRepository,
@@ -57,6 +60,7 @@ function stubConfig(): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 1000,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
   };
@@ -171,12 +175,15 @@ describe("recoverOnBoot", () => {
     });
 
     let dispatched = false;
-    ctx.conductor.listSessionMessages = async () => [];
-    ctx.conductor.createMessage = async (input) => {
+    spyOn(ctx.conductor.messages, "listAll").mockResolvedValue([]);
+    spyOn(ctx.conductor.messages, "create").mockImplementation(async (input) => {
       dispatched = true;
       expect(input.messageId).toBe("follow-1");
-      return { messageId: input.messageId, state: "queued" };
-    };
+      return conductorMessageReceiptSchema.parse({
+        messageId: input.messageId,
+        state: "queued",
+      });
+    });
 
     const result = recoverOnBoot(ctx);
     expect(result.resumed).toBeGreaterThanOrEqual(1);

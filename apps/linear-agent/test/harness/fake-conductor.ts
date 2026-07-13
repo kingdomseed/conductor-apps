@@ -100,6 +100,8 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       ) {
         return Response.json({
           id: identity.workspaceId,
+          name: "linear/scenario",
+          createdAt: "2026-07-10T00:00:00.000Z",
           deepLink: identity.deepLink,
         });
       }
@@ -254,6 +256,7 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
                 receivedAt: new Date().toISOString(),
               },
             ],
+            offset: 0,
             hasMore: false,
           });
         }
@@ -264,7 +267,7 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
             Math.min(transcriptReadIndex, pageSnapshots.length - 1)
           ] ?? { data: [], hasMore: false };
           transcriptReadIndex += 1;
-          return Response.json(page);
+          return Response.json({ ...page, offset: 0 });
         }
 
         const snapshots = script.transcriptSnapshots;
@@ -272,11 +275,11 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
           const snapshot =
             snapshots[Math.min(transcriptReadIndex, snapshots.length - 1)] ?? [];
           transcriptReadIndex += 1;
-          return Response.json({ data: snapshot, hasMore: false });
+          return Response.json({ data: snapshot, offset: 0, hasMore: false });
         }
 
         const fromScript = script.transcript ?? transcript;
-        return Response.json({ data: fromScript, hasMore: false });
+        return Response.json({ data: fromScript, offset: 0, hasMore: false });
       }
 
       return Response.json({ error: "not found" }, { status: 404 });

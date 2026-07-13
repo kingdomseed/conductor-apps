@@ -2,6 +2,8 @@ import {
   ConductorApiError,
   type ConductorTranscriptMessage,
   highestSessionIndex,
+  messageIdSchema,
+  sessionIdSchema,
 } from "@conductor-apps/conductor-client";
 import type { Run, Turn } from "../domain/types.ts";
 import { hasInflightProvision } from "./provision.ts";
@@ -171,9 +173,9 @@ export class RunControlWorker {
 
     try {
       if (current.cancellationSentAt === null) {
-        const result = await this.#ctx.conductor.cancelSession(
-          current.conductorSessionId,
-        );
+        const result = await this.#ctx.conductor.sessions.cancel({
+          sessionId: sessionIdSchema.parse(current.conductorSessionId),
+        });
         if (this.#ctx.shuttingDown) {
           return;
         }
@@ -203,9 +205,9 @@ export class RunControlWorker {
         return;
       }
 
-      const status = await this.#ctx.conductor.getSessionStatus(
-        current.conductorSessionId,
-      );
+      const status = await this.#ctx.conductor.sessions.status({
+        sessionId: sessionIdSchema.parse(current.conductorSessionId),
+      });
       if (this.#ctx.shuttingDown) {
         return;
       }
@@ -247,7 +249,9 @@ export class RunControlWorker {
     }
 
     try {
-      const existing = await this.#ctx.conductor.getMessage(turn.messageId);
+      const existing = await this.#ctx.conductor.messages.get({
+        messageId: messageIdSchema.parse(turn.messageId),
+      });
       if (this.#ctx.shuttingDown) {
         return;
       }
@@ -291,7 +295,9 @@ export class RunControlWorker {
     // transcript activity during downtime must not satisfy the recovered turn.
     let messages: ConductorTranscriptMessage[];
     try {
-      messages = await this.#ctx.conductor.listSessionMessages(run.conductorSessionId);
+      messages = await this.#ctx.conductor.messages.listAll({
+        sessionId: sessionIdSchema.parse(run.conductorSessionId),
+      });
       if (this.#ctx.shuttingDown) {
         return;
       }

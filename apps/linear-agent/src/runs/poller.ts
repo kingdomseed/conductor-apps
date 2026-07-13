@@ -1,4 +1,7 @@
-import { analyzeTranscriptCompletion } from "@conductor-apps/conductor-client";
+import {
+  analyzeTranscriptCompletion,
+  sessionIdSchema,
+} from "@conductor-apps/conductor-client";
 import type { Run, Turn } from "../domain/types.ts";
 import { isRetryableConductorReadError } from "./conductor-errors.ts";
 import { dispatchPendingTurn, routingUrlForRun } from "./provision.ts";
@@ -149,7 +152,9 @@ export class SessionPoller {
     }
 
     try {
-      const status = await this.#ctx.conductor.getSessionStatus(run.conductorSessionId);
+      const status = await this.#ctx.conductor.sessions.status({
+        sessionId: sessionIdSchema.parse(run.conductorSessionId),
+      });
       if (this.#ctx.shuttingDown) {
         return;
       }
@@ -215,9 +220,9 @@ export class SessionPoller {
       return;
     }
 
-    const messages = await this.#ctx.conductor.listSessionMessages(
-      run.conductorSessionId,
-    );
+    const messages = await this.#ctx.conductor.messages.listAll({
+      sessionId: sessionIdSchema.parse(run.conductorSessionId),
+    });
     if (this.#ctx.shuttingDown) {
       return;
     }

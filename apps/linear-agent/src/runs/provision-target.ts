@@ -15,19 +15,20 @@ export async function applyLinearWorkspaceName(
   workspaceId: string,
 ): Promise<void> {
   try {
-    const workspace = await ctx.conductor.getWorkspace(workspaceId);
-    if (workspace.name === null) {
+    const workspace = await ctx.conductor.workspaces.get({ workspaceId });
+    const workspaceName = workspace.name;
+    if (workspaceName === null || workspaceName === undefined) {
       return;
     }
-    const baseName = workspace.name.split("/").at(-1)?.trim();
+    const baseName = workspaceName.split("/").at(-1)?.trim();
     if (baseName === undefined || baseName === "") {
       return;
     }
     const desiredName = `${WORKSPACE_NAME_PREFIX}/${baseName}`;
-    if (workspace.name === desiredName) {
+    if (workspaceName === desiredName) {
       return;
     }
-    await ctx.conductor.renameWorkspace(workspaceId, desiredName);
+    await ctx.conductor.workspaces.rename({ workspaceId, name: desiredName });
   } catch (error) {
     console.error("[runs/provision] workspace rename failed", error);
   }
@@ -45,9 +46,9 @@ export async function waitForWorkspaceReady(
     if (ctx.shuttingDown || ctx.databaseClosed) {
       return "failed";
     }
-    let status: Awaited<ReturnType<typeof ctx.conductor.getWorkspaceStatus>>;
+    let status: Awaited<ReturnType<typeof ctx.conductor.workspaces.status>>;
     try {
-      status = await ctx.conductor.getWorkspaceStatus(workspaceId);
+      status = await ctx.conductor.workspaces.status({ workspaceId });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       if (!isRetryableConductorReadError(error)) {
@@ -69,7 +70,7 @@ export async function waitForWorkspaceReady(
     }
     lastStatus = status.status;
 
-    if (status.errorMessage !== null) {
+    if (status.errorMessage !== null && status.errorMessage !== undefined) {
       failRunVisible(ctx, run.organizationId, run.agentSessionId, status.errorMessage);
       return "failed";
     }

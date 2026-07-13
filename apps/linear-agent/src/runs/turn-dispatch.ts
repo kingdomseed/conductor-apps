@@ -2,6 +2,7 @@ import {
   ConductorApiError,
   ConductorSchemaError,
   highestSessionIndex,
+  sessionIdSchema,
 } from "@conductor-apps/conductor-client";
 import type { Run } from "../domain/types.ts";
 import { isTerminalPhase } from "./owner.ts";
@@ -110,15 +111,15 @@ async function postDispatchingTurn(
     return;
   }
 
-  let message: Awaited<ReturnType<typeof ctx.conductor.createMessage>>;
+  let message: Awaited<ReturnType<typeof ctx.conductor.messages.create>>;
   let posts = inflightMessagePosts.get(ctx);
   if (posts === undefined) {
     posts = new Map();
     inflightMessagePosts.set(ctx, posts);
   }
   const key = runKeyString(runKey);
-  const request = ctx.conductor.createMessage({
-    sessionId,
+  const request = ctx.conductor.messages.create({
+    sessionId: sessionIdSchema.parse(sessionId),
     messageId,
     message: body,
   });
@@ -165,7 +166,9 @@ async function sendTurnPromptExclusive(
   if (marked.kind === "aborted") {
     return;
   }
-  const messages = await ctx.conductor.listSessionMessages(sessionId);
+  const messages = await ctx.conductor.messages.listAll({
+    sessionId: sessionIdSchema.parse(sessionId),
+  });
   if (ctx.shuttingDown) {
     return;
   }

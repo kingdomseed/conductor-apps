@@ -67,6 +67,7 @@ export function buildTestEnv(input: {
     PORT: String(input.port),
     DB_PATH: input.dbPath,
     CONDUCTOR_API_BASE_URL: input.conductorBaseUrl,
+    CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
     LINEAR_GRAPHQL_URL: input.linearGraphqlUrl,
     LINEAR_OAUTH_TOKEN_URL: input.linearOauthTokenUrl,
     CONDUCTOR_STATUS_POLL_MS: "5",

@@ -4,7 +4,6 @@ import { parseDuration, readEnvironmentFile, redactRequest } from "../input.ts";
 import { renderFields } from "../output.ts";
 import { listWithAll } from "../pagination.ts";
 import { waitForWorkspace } from "../polling.ts";
-import { examplesFor } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import {
   agentValue,
@@ -43,7 +42,6 @@ function registerList(workspaces: Command, runtime: CliRuntime): void {
     .option("--offset <count>", "Zero-based result offset.", nonNegativeInteger)
     .option("--all", "Fetch all pages, bounded to 10,000 items.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces list")}`)
     .action(async (options) => {
       await runtime.execute("workspaces list", async () => {
         const data = await listWithAll(optionalPageOptions(options), (page) =>
@@ -81,7 +79,6 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
     .option("--timeout <duration>", "Wait timeout.", durationValue, 1_800_000)
     .option("--interval <duration>", "Polling interval.", durationValue, 2_000)
     .option("--dry-run", "Preview the redacted request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces create")}`)
     .action(async (options) => {
       await runtime.execute("workspaces create", async () => {
         const env = await readEnvironmentFile(options.envFile);
@@ -98,14 +95,14 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
           ...(options.channel === undefined ? {} : { channel: options.channel }),
           env,
         });
-        const client = runtime.client();
         if (options.dryRun === true) {
+          const preview = runtime.preview();
           if (options.wait !== true) {
-            return dryRunResult("workspaces create", client, "workspace.create", input);
+            return dryRunResult("workspaces create", preview, "workspace.create", input);
           }
           const requests = [
-            client.prepare("workspace.create", input),
-            client.prepare("workspace.status.get", {
+            preview.prepare("workspace.create", input),
+            preview.prepare("workspace.status.get", {
               workspaceId: "<created-workspace-id>",
             }),
           ].map((request) => redactRequest(request));
@@ -115,6 +112,7 @@ function registerCreate(workspaces: Command, runtime: CliRuntime): void {
             human: `Dry run; no requests sent.\n${renderFields({ requests }, ["requests"])}`,
           };
         }
+        const client = runtime.client();
         const created = await client.workspaces.create(input);
         if (options.wait !== true) {
           return result("workspaces create", created, [
@@ -156,7 +154,6 @@ function registerGet(workspaces: Command, runtime: CliRuntime): void {
     .description("Get a remote workspace.")
     .argument("<workspace-id>", "Workspace ID.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces get")}`)
     .action(async (workspaceId, options) => {
       await runtime.execute("workspaces get", async () =>
         result(
@@ -179,7 +176,6 @@ function registerRename(workspaces: Command, runtime: CliRuntime): void {
     .requiredOption("--name <name>", "New workspace name.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
     .option("--dry-run", "Preview the request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces rename")}`)
     .action(async (workspaceId, options) => {
       await runtime.execute("workspaces rename", async () => {
         const input = {
@@ -187,14 +183,19 @@ function registerRename(workspaces: Command, runtime: CliRuntime): void {
           name: options.name,
           ...optionalChannel(options.channel),
         };
-        const client = runtime.client();
-        return options.dryRun === true
-          ? dryRunResult("workspaces rename", client, "workspace.rename", input)
-          : result("workspaces rename", await client.workspaces.rename(input), [
-              "id",
-              "name",
-              "deepLink",
-            ]);
+        if (options.dryRun === true) {
+          return dryRunResult(
+            "workspaces rename",
+            runtime.preview(),
+            "workspace.rename",
+            input,
+          );
+        }
+        return result(
+          "workspaces rename",
+          await runtime.client().workspaces.rename(input),
+          ["id", "name", "deepLink"],
+        );
       });
     });
 }
@@ -206,18 +207,23 @@ function registerArchive(workspaces: Command, runtime: CliRuntime): void {
     .argument("<workspace-id>", "Workspace ID.")
     .option("--yes", "Confirm the destructive action.")
     .option("--dry-run", "Preview the request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces archive")}`)
     .action(async (workspaceId, options) => {
       await runtime.execute("workspaces archive", async () => {
         assertYesOrDryRun(options);
         const input = { workspaceId };
-        const client = runtime.client();
-        return options.dryRun === true
-          ? dryRunResult("workspaces archive", client, "workspace.archive", input)
-          : result("workspaces archive", await client.workspaces.archive(input), [
-              "workspaceId",
-              "status",
-            ]);
+        if (options.dryRun === true) {
+          return dryRunResult(
+            "workspaces archive",
+            runtime.preview(),
+            "workspace.archive",
+            input,
+          );
+        }
+        return result(
+          "workspaces archive",
+          await runtime.client().workspaces.archive(input),
+          ["workspaceId", "status"],
+        );
       });
     });
 }
@@ -227,7 +233,6 @@ function registerStatus(workspaces: Command, runtime: CliRuntime): void {
     .command("status")
     .description("Get remote workspace lifecycle status.")
     .argument("<workspace-id>", "Workspace ID.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces status")}`)
     .action(async (workspaceId) => {
       await runtime.execute("workspaces status", async () =>
         result(
@@ -246,7 +251,6 @@ function registerWait(workspaces: Command, runtime: CliRuntime): void {
     .argument("<workspace-id>", "Workspace ID.")
     .option("--timeout <duration>", "Wait timeout.", durationValue, 1_800_000)
     .option("--interval <duration>", "Polling interval.", durationValue, 2_000)
-    .addHelpText("after", `\nExamples:\n${examplesFor("workspaces wait")}`)
     .action(async (workspaceId, options) => {
       await runtime.execute("workspaces wait", async () =>
         result(

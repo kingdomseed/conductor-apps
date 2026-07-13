@@ -1,6 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
 import { readExclusiveText } from "../input.ts";
-import { examplesFor } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import { result } from "./common.ts";
 
@@ -15,7 +14,6 @@ export function registerTranscriptCommands(program: Command, runtime: CliRuntime
     .option("--query <sql>", "SQL query text.")
     .option("--file <path>", "Read SQL from a file.")
     .option("--stdin", "Read SQL from stdin.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("transcripts query")}`)
     .action(async (options) => {
       await runtime.execute("transcripts query", async () => {
         const query = await readExclusiveText(

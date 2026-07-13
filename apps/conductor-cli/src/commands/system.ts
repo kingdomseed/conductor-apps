@@ -4,7 +4,7 @@ import { CLI_NAME, CLI_VERSION } from "../constants.ts";
 import { CliError, usageError } from "../errors.ts";
 import { fetchOpenApi } from "../openapi.ts";
 import { renderFields } from "../output.ts";
-import { examplesFor, registeredHelp } from "../registry.ts";
+import { registeredHelp } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import { result } from "./common.ts";
 
@@ -20,7 +20,6 @@ function registerWhoami(program: Command, runtime: CliRuntime): void {
   program
     .command("whoami")
     .description("Show the authenticated Conductor Cloud identity.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("whoami")}`)
     .action(async () => {
       await runtime.execute("whoami", async () =>
         result("whoami", await runtime.client().identity.get(), [
@@ -37,7 +36,6 @@ function registerDoctor(program: Command, runtime: CliRuntime): void {
   program
     .command("doctor")
     .description("Check remote configuration, API reachability, and authentication.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("doctor")}`)
     .action(async () => {
       await runtime.execute("doctor", async () => {
         const config = runtime.config();
@@ -87,7 +85,6 @@ function registerOpenApi(program: Command, runtime: CliRuntime): void {
     .command("openapi")
     .description("Inspect the live Conductor Cloud OpenAPI document.")
     .option("--raw", "Stream the exact remote OpenAPI document.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("openapi")}`)
     .action(async (options) => {
       const config = runtime.config(false);
       if (options.raw === true) {
@@ -122,7 +119,6 @@ function registerVersion(program: Command, runtime: CliRuntime): void {
   program
     .command("version")
     .description("Print the conductor-cloud version.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("version")}`)
     .action(async () => {
       await runtime.execute("version", async () => ({
         command: "version",
@@ -136,7 +132,6 @@ function registerHelp(program: Command, runtime: CliRuntime): void {
   program
     .command("help [command...]")
     .description("Show help for the CLI or a nested command.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("help")}`)
     .action((path) => {
       const command = findCommand(program, path);
       if (command === undefined) {

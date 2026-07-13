@@ -7,6 +7,20 @@ import { commandContracts } from "../src/registry.ts";
 import { fakeCloudClient, page, parseEnvelope, runForTest } from "./test-utils.ts";
 
 const maliciousDryRunValue = '<script data-secret="lane-c">alert(1)</script>';
+
+function helpFromEnvelope(output: string): string {
+  const data = parseEnvelope(output).data;
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    Array.isArray(data) ||
+    !("help" in data) ||
+    typeof data.help !== "string"
+  ) {
+    throw new Error("Expected a help string in the CLI envelope.");
+  }
+  return data.help;
+}
 const mutationDryRuns: readonly (readonly string[])[] = [
   ["workspaces", "create", "--project", maliciousDryRunValue, "--dry-run"],
   [
@@ -151,6 +165,38 @@ describe("framework and help contract", () => {
   });
 
   test.each([
+    "-V",
+    "--version",
+  ])("does not consume %s when it is a leaf option payload", async (text) => {
+    const run = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_test",
+        "--text",
+        text,
+        "--dry-run",
+      ],
+      { env: {} },
+    );
+    expect(run.exitCode).toBe(0);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: true,
+      data: { dryRun: true },
+      meta: { command: "messages send" },
+    });
+  });
+
+  test("keeps the root version option discoverable in help", async () => {
+    const run = await runForTest(["--json", "--help"]);
+    expect(parseEnvelope(run.stdout).data).toMatchObject({
+      help: expect.stringContaining("-V, --version"),
+    });
+  });
+
+  test.each([
     [["--json", "--version"], "version"],
     [["--json", "--help"], "help"],
     [["--json", "projects", "list", "--help"], "projects list"],
@@ -199,13 +245,18 @@ describe("framework and help contract", () => {
 
   test("registers layered help and examples for every leaf", async () => {
     for (const contract of commandContracts) {
-      const run = await runForTest(["help", ...contract.path.split(" ")]);
-      expect(run.exitCode).toBe(0);
-      expect(run.stderr).toBe("");
-      expect(run.stdout).toContain("Examples:");
-      expect(run.stdout).toContain(contract.description);
+      const explicit = await runForTest(["--json", "help", ...contract.path.split(" ")]);
+      const flag = await runForTest(["--json", ...contract.path.split(" "), "--help"]);
+      expect(explicit.exitCode).toBe(0);
+      expect(flag.exitCode).toBe(0);
+      const explicitHelp = helpFromEnvelope(explicit.stdout);
+      const flagHelp = helpFromEnvelope(flag.stdout);
+      expect(flagHelp).toBe(explicitHelp);
+      const lines = flagHelp.trimEnd().split("\n");
+      expect(lines.filter((line) => line === "Examples:")).toHaveLength(1);
+      expect(flagHelp).toContain(contract.description);
       for (const example of contract.examples) {
-        expect(run.stdout).toContain(example);
+        expect(lines.filter((line) => line === `  $ ${example}`)).toHaveLength(1);
       }
     }
   });
@@ -243,7 +294,7 @@ describe("pagination and mutation safeguards", () => {
       messageCreate: unexpectedMutation,
     });
     for (const arguments_ of mutationDryRuns) {
-      const run = await runForTest(["--json", ...arguments_], { client });
+      const run = await runForTest(["--json", ...arguments_], { client, env: {} });
       expect(run.exitCode).toBe(0);
       expect(run.stderr).toBe("");
       expect(mutationCalls).toBe(0);
@@ -253,6 +304,26 @@ describe("pagination and mutation safeguards", () => {
         ok: true,
       });
     }
+  });
+
+  test("dry-runs still validate non-credential configuration", async () => {
+    const run = await runForTest(
+      [
+        "--json",
+        "--api-url",
+        "http://api.example.com",
+        "sessions",
+        "cancel",
+        "session_test",
+        "--dry-run",
+      ],
+      { env: {} },
+    );
+    expect(run.exitCode).toBe(10);
+    expect(parseEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { kind: "configuration", code: "insecure_conductor_api_url" },
+    });
   });
 
   test("fetches bounded pages for --all and preserves the page envelope", async () => {
@@ -464,15 +535,18 @@ describe("pagination and mutation safeguards", () => {
   });
 
   test("includes selected wait legs in mutation dry-run previews", async () => {
-    const workspace = await runForTest([
-      "--json",
-      "workspaces",
-      "create",
-      "--project",
-      "project_test",
-      "--wait",
-      "--dry-run",
-    ]);
+    const workspace = await runForTest(
+      [
+        "--json",
+        "workspaces",
+        "create",
+        "--project",
+        "project_test",
+        "--wait",
+        "--dry-run",
+      ],
+      { env: {} },
+    );
     expect(parseEnvelope(workspace.stdout)).toMatchObject({
       data: {
         requests: [
@@ -483,17 +557,20 @@ describe("pagination and mutation safeguards", () => {
       ok: true,
     });
 
-    const message = await runForTest([
-      "--json",
-      "messages",
-      "send",
-      "--session",
-      "session_test",
-      "--text",
-      "redacted task",
-      "--wait",
-      "--dry-run",
-    ]);
+    const message = await runForTest(
+      [
+        "--json",
+        "messages",
+        "send",
+        "--session",
+        "session_test",
+        "--text",
+        "redacted task",
+        "--wait",
+        "--dry-run",
+      ],
+      { env: {} },
+    );
     expect(parseEnvelope(message.stdout)).toMatchObject({
       data: {
         requests: [

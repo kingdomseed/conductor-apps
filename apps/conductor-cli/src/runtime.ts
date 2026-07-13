@@ -1,4 +1,10 @@
-import type { CloudClient, CloudClientFactory } from "./cloud.ts";
+import {
+  type ConductorOperationId,
+  type ConductorOperationInput,
+  type ConductorPreparedRequest,
+  prepareConductorRequest,
+} from "@conductor-apps/conductor-client";
+import type { CloudClient, CloudClientFactory, RequestPreparer } from "./cloud.ts";
 import { loadRemoteConfig, type RemoteConfig } from "./config.ts";
 import { CLI_NAME } from "./constants.ts";
 import { normalizeError } from "./errors.ts";
@@ -37,6 +43,18 @@ export class CliRuntime {
 
   globalOptions(): GlobalOptions {
     return this.#globalOptions();
+  }
+
+  prepare<Id extends ConductorOperationId>(
+    operationId: Id,
+    input: ConductorOperationInput<Id>,
+  ): ConductorPreparedRequest {
+    this.config(false);
+    return prepareConductorRequest(operationId, input);
+  }
+
+  preview(): RequestPreparer {
+    return this;
   }
 
   config(requireApiKey = true): RemoteConfig {

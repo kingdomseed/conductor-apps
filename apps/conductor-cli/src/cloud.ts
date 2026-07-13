@@ -15,15 +15,18 @@ export type CreateWorkspaceInput = ConductorOperationInput<"workspace.create">;
 
 export type PreparedRequest = ConductorPreparedRequest;
 
-export type CloudClient = Pick<
-  ConductorClient,
-  "identity" | "projects" | "workspaces" | "sessions" | "messages" | "transcripts"
-> & {
+export type RequestPreparer = {
   prepare: <Id extends ConductorOperationId>(
     operationId: Id,
     input: ConductorOperationInput<Id>,
   ) => PreparedRequest;
 };
+
+export type CloudClient = Pick<
+  ConductorClient,
+  "identity" | "projects" | "workspaces" | "sessions" | "messages" | "transcripts"
+> &
+  RequestPreparer;
 
 export type CloudClientFactory = (
   config: RemoteConfig,

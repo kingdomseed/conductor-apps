@@ -117,8 +117,8 @@ export function createCoverageReport(
       (mismatch): CoverageMismatch => ({
         kind: "contract-mismatch",
         operationId: mismatch.operationId,
-        expected: mismatch.actual,
-        actual: mismatch.expected,
+        expected: mismatch.expected,
+        actual: mismatch.actual,
       }),
     ),
   ].sort((left, right) => {

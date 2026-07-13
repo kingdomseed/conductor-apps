@@ -2,6 +2,8 @@ import {
   Command,
   CommanderError,
   type CommandUnknownOpts,
+  Help,
+  Option,
 } from "@commander-js/extra-typings";
 import { createCloudClient } from "./client-adapter.ts";
 import type { CloudClientFactory } from "./cloud.ts";
@@ -92,7 +94,6 @@ export function createProgram(
   const program = new Command()
     .name(CLI_NAME)
     .description("Control remote Conductor Cloud workspaces through the hosted API.")
-    .version(CLI_VERSION)
     .option("--json", "Emit one lossless JSON envelope.")
     .option("--debug", "Write redacted diagnostics to stderr.")
     .option("--api-url <url>", "Override CONDUCTOR_API_URL.")
@@ -104,6 +105,14 @@ export function createProgram(
       writeOut: io.stdout,
       writeErr: () => {},
     });
+  const defaultHelp = new Help();
+  const versionHelpOption = new Option("-V, --version", "output the version number");
+  program.configureHelp({
+    visibleOptions: (command) => {
+      const options = defaultHelp.visibleOptions(command);
+      return command === program ? [versionHelpOption, ...options] : options;
+    },
+  });
   const runtime = new CliRuntime({
     io,
     signal,
@@ -159,7 +168,7 @@ function renderFrameworkRequest(
     );
     return true;
   }
-  if (argv.includes("--version") || argv.includes("-V")) {
+  if (isRootVersionRequest(argv)) {
     writeSuccess(
       io,
       { command: "version", data: { version: CLI_VERSION }, human: CLI_VERSION },
@@ -185,6 +194,32 @@ function renderFrameworkRequest(
     return true;
   }
   return false;
+}
+
+function isRootVersionRequest(argv: readonly string[]): boolean {
+  let versionTokens = 0;
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index];
+    if (token === "--json" || token === "--debug") {
+      continue;
+    }
+    if (token === "--api-url" || token === "--request-timeout") {
+      if (argv[index + 1] === undefined) {
+        return false;
+      }
+      index += 1;
+      continue;
+    }
+    if (token?.startsWith("--api-url=") || token?.startsWith("--request-timeout=")) {
+      continue;
+    }
+    if (token === "-V" || token === "--version") {
+      versionTokens += 1;
+      continue;
+    }
+    return false;
+  }
+  return versionTokens === 1;
 }
 
 function commandGroupFromExactInvocation(

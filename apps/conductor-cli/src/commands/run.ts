@@ -10,7 +10,6 @@ import {
 } from "../input.ts";
 import { renderFields } from "../output.ts";
 import { transcriptBaseline, waitForFinalAnswer, waitForWorkspace } from "../polling.ts";
-import { examplesFor } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import {
   agentValue,
@@ -40,7 +39,6 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
     .option("--interval <duration>", "Polling interval.", durationValue, 2_000)
     .option("--archive-on-complete", "Archive the workspace after the workflow.")
     .option("--dry-run", "Preview redacted workflow requests without sending them.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("run")}`)
     .action(async (options) => {
       await runtime.execute("run", async () => {
         const message = await readExclusiveText(
@@ -64,16 +62,16 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
           env,
         });
         const messageId = resolveMessageId(options.messageId, options.dryRun === true);
-        const client = runtime.client();
         if (options.dryRun === true) {
           return workflowDryRun(
-            client,
+            runtime.preview(),
             workspaceInput,
             messageId,
             message,
             options.archiveOnComplete === true,
           );
         }
+        const client = runtime.client();
         const deadline = runtime.io.now() + options.timeout;
         const workspace = await client.workspaces.create(workspaceInput);
         const workspaceId = requiredStringField(workspace, "workspaceId");
@@ -199,7 +197,7 @@ function optionalMessageStatus(value: unknown): { messageStatus?: string } {
 }
 
 function workflowDryRun(
-  client: ReturnType<CliRuntime["client"]>,
+  client: ReturnType<CliRuntime["preview"]>,
   workspaceInput: CreateWorkspaceInput,
   messageId: string,
   message: string,

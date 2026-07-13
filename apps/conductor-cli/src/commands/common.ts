@@ -2,7 +2,7 @@ import type {
   ConductorOperationId,
   ConductorOperationInput,
 } from "@conductor-apps/conductor-client";
-import type { Agent, Channel, CloudClient, CreateWorkspaceInput } from "../cloud.ts";
+import type { Agent, Channel, CreateWorkspaceInput, RequestPreparer } from "../cloud.ts";
 import { usageError } from "../errors.ts";
 import {
   parseNonNegativeInteger,
@@ -67,11 +67,11 @@ export function listResult(
 
 export function dryRunResult<Id extends ConductorOperationId>(
   command: string,
-  client: CloudClient,
+  preparer: RequestPreparer,
   operationId: Id,
   input: ConductorOperationInput<Id>,
 ): CommandExecution {
-  const request = redactRequest(client.prepare(operationId, input));
+  const request = redactRequest(preparer.prepare(operationId, input));
   return {
     command,
     data: { dryRun: true, request },

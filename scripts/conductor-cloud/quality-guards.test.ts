@@ -182,8 +182,8 @@ describe("Conductor Cloud quality guards", () => {
     expect(report.mismatches).toContainEqual({
       kind: "contract-mismatch",
       operationId: "projects.list",
-      expected: "POST /v0/renamed-projects",
-      actual: "GET /v0/projects",
+      expected: "GET /v0/projects",
+      actual: "POST /v0/renamed-projects",
     });
   });
 
@@ -258,6 +258,24 @@ describe("Conductor Cloud quality guards", () => {
     expect(install).toBeGreaterThan(-1);
     expect(shipcheck).toBeGreaterThan(-1);
     expect(install).toBeLessThan(shipcheck);
+  });
+
+  test("shipcheck defers dependency-bearing imports until after frozen install", async () => {
+    const source = await readFile(
+      join(repoRoot, "scripts", "conductor-cloud", "shipcheck.ts"),
+      "utf8",
+    );
+    expect(source).not.toMatch(/^import .*\.\.\/\.\.\/(?:apps|packages)\//m);
+    const install = source.indexOf('await step("frozen-toolchain-and-audit"');
+    const cliImport = source.indexOf(
+      'import("../../apps/conductor-cli/src/registry.ts")',
+    );
+    const clientImport = source.indexOf(
+      'import("../../packages/conductor-client/src/index.ts")',
+    );
+    expect(install).toBeGreaterThan(-1);
+    expect(cliImport).toBeGreaterThan(install);
+    expect(clientImport).toBeGreaterThan(install);
   });
 
   test("secret proof fields are normalized and hashes are exact", () => {

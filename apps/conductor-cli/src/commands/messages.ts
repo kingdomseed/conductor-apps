@@ -9,7 +9,6 @@ import {
 import { listData, renderFields, stableJson } from "../output.ts";
 import { listWithAll, parsePage } from "../pagination.ts";
 import { transcriptBaseline, waitForFinalAnswer } from "../polling.ts";
-import { examplesFor } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import type { SuccessEnvelope } from "../types.ts";
 import {
@@ -39,7 +38,6 @@ function registerList(messages: Command, runtime: CliRuntime): void {
     .option("--all", "Fetch all pages, bounded to 10,000 items.")
     .option("--follow", "Poll continuously and emit NDJSON.")
     .option("--interval <duration>", "Follow polling interval.", durationValue, 2_000)
-    .addHelpText("after", `\nExamples:\n${examplesFor("messages list")}`)
     .action(async (options) => {
       validateListModes(options);
       if (options.follow === true) {
@@ -107,7 +105,6 @@ function registerGet(messages: Command, runtime: CliRuntime): void {
     .command("get")
     .description("Get one remote transcript message.")
     .argument("<message-id>", "Message ID.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("messages get")}`)
     .action(async (messageId) => {
       await runtime.execute("messages get", async () =>
         result("messages get", await runtime.client().messages.get({ messageId }), [
@@ -135,7 +132,6 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
     .option("--timeout <duration>", "Wait timeout.", durationValue, 1_800_000)
     .option("--interval <duration>", "Polling interval.", durationValue, 2_000)
     .option("--dry-run", "Preview the redacted request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("messages send")}`)
     .action(async (options) => {
       await runtime.execute("messages send", async () => {
         const message = await readExclusiveText(
@@ -149,22 +145,22 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
           messageId: resolveMessageId(options.messageId, options.dryRun === true),
           message,
         };
-        const client = runtime.client();
         if (options.dryRun === true) {
+          const preview = runtime.preview();
           if (options.wait !== true) {
-            return dryRunResult("messages send", client, "message.create", input);
+            return dryRunResult("messages send", preview, "message.create", input);
           }
           const requests = [
-            client.prepare("session.messages.list", {
+            preview.prepare("session.messages.list", {
               sessionId: options.session,
               limit: 100,
             }),
-            client.prepare("message.create", input),
-            client.prepare("session.messages.list", {
+            preview.prepare("message.create", input),
+            preview.prepare("session.messages.list", {
               sessionId: options.session,
               limit: 100,
             }),
-            client.prepare("session.status.get", { sessionId: options.session }),
+            preview.prepare("session.status.get", { sessionId: options.session }),
           ].map((request) => redactRequest(request));
           return {
             command: "messages send",
@@ -172,6 +168,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
             human: `Dry run; no requests sent.\n${renderFields({ requests }, ["requests"])}`,
           };
         }
+        const client = runtime.client();
         const baseline =
           options.wait === true
             ? await transcriptBaseline(client, options.session)

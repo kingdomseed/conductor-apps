@@ -2,8 +2,6 @@ import { readdir } from "node:fs/promises";
 import { arch, platform } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { commandContracts } from "../../apps/conductor-cli/src/registry.ts";
-import { conductorOperationIds } from "../../packages/conductor-client/src/index.ts";
 import {
   capture,
   repoRoot,
@@ -116,6 +114,10 @@ async function main(): Promise<void> {
     await runOrThrow(["bun", "install", "--frozen-lockfile"]);
     await runOrThrow(["bun", "audit", "--audit-level=high"]);
   });
+  const [{ commandContracts }, { conductorOperationIds }] = await Promise.all([
+    import("../../apps/conductor-cli/src/registry.ts"),
+    import("../../packages/conductor-client/src/index.ts"),
+  ]);
   await step("typecheck-tests-and-lint", async () => {
     await runOrThrow(["bun", "run", "typecheck"]);
     await runOrThrow(["bun", "test"]);

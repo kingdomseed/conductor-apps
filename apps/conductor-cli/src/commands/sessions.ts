@@ -2,7 +2,6 @@ import type { Command } from "@commander-js/extra-typings";
 import { parseDuration } from "../input.ts";
 import { listWithAll } from "../pagination.ts";
 import { waitForSession } from "../polling.ts";
-import { examplesFor } from "../registry.ts";
 import type { CliRuntime } from "../runtime.ts";
 import {
   agentValue,
@@ -37,7 +36,6 @@ function registerList(sessions: Command, runtime: CliRuntime): void {
     .option("--offset <count>", "Zero-based result offset.", nonNegativeInteger)
     .option("--all", "Fetch all pages, bounded to 10,000 items.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions list")}`)
     .action(async (options) => {
       await runtime.execute("sessions list", async () => {
         const data = await listWithAll(optionalPageOptions(options), (page) =>
@@ -73,7 +71,6 @@ function registerCreate(sessions: Command, runtime: CliRuntime): void {
     .option("--model <model>", "Agent model name.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
     .option("--dry-run", "Preview the request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions create")}`)
     .action(async (options) => {
       await runtime.execute("sessions create", async () => {
         const input = {
@@ -84,16 +81,21 @@ function registerCreate(sessions: Command, runtime: CliRuntime): void {
           ...(options.model === undefined ? {} : { model: options.model }),
           ...optionalChannel(options.channel),
         };
-        const client = runtime.client();
-        return options.dryRun === true
-          ? dryRunResult("sessions create", client, "session.create", input)
-          : result("sessions create", await client.sessions.create(input), [
-              "id",
-              "name",
-              "model",
-              "resolvedModel",
-              "deepLink",
-            ]);
+        if (options.dryRun === true) {
+          return dryRunResult(
+            "sessions create",
+            runtime.preview(),
+            "session.create",
+            input,
+          );
+        }
+        return result("sessions create", await runtime.client().sessions.create(input), [
+          "id",
+          "name",
+          "model",
+          "resolvedModel",
+          "deepLink",
+        ]);
       });
     });
 }
@@ -104,7 +106,6 @@ function registerGet(sessions: Command, runtime: CliRuntime): void {
     .description("Get a remote session.")
     .argument("<session-id>", "Session ID.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions get")}`)
     .action(async (sessionId, options) => {
       await runtime.execute("sessions get", async () =>
         result(
@@ -127,7 +128,6 @@ function registerRename(sessions: Command, runtime: CliRuntime): void {
     .requiredOption("--name <name>", "New session name.")
     .option("--channel <channel>", "Desktop channel for deep links.", channelValue)
     .option("--dry-run", "Preview the request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions rename")}`)
     .action(async (sessionId, options) => {
       await runtime.execute("sessions rename", async () => {
         const input = {
@@ -135,14 +135,19 @@ function registerRename(sessions: Command, runtime: CliRuntime): void {
           name: options.name,
           ...optionalChannel(options.channel),
         };
-        const client = runtime.client();
-        return options.dryRun === true
-          ? dryRunResult("sessions rename", client, "session.rename", input)
-          : result("sessions rename", await client.sessions.rename(input), [
-              "id",
-              "name",
-              "deepLink",
-            ]);
+        if (options.dryRun === true) {
+          return dryRunResult(
+            "sessions rename",
+            runtime.preview(),
+            "session.rename",
+            input,
+          );
+        }
+        return result("sessions rename", await runtime.client().sessions.rename(input), [
+          "id",
+          "name",
+          "deepLink",
+        ]);
       });
     });
 }
@@ -152,7 +157,6 @@ function registerStatus(sessions: Command, runtime: CliRuntime): void {
     .command("status")
     .description("Get remote session execution status.")
     .argument("<session-id>", "Session ID.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions status")}`)
     .action(async (sessionId) => {
       await runtime.execute("sessions status", async () =>
         result("sessions status", await runtime.client().sessions.status({ sessionId }), [
@@ -173,7 +177,6 @@ function registerWait(sessions: Command, runtime: CliRuntime): void {
     .argument("<session-id>", "Session ID.")
     .option("--timeout <duration>", "Wait timeout.", durationValue, 1_800_000)
     .option("--interval <duration>", "Polling interval.", durationValue, 2_000)
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions wait")}`)
     .action(async (sessionId, options) => {
       await runtime.execute("sessions wait", async () =>
         result(
@@ -197,20 +200,24 @@ function registerCancel(sessions: Command, runtime: CliRuntime): void {
     .argument("<session-id>", "Session ID.")
     .option("--yes", "Confirm the destructive action.")
     .option("--dry-run", "Preview the request without sending it.")
-    .addHelpText("after", `\nExamples:\n${examplesFor("sessions cancel")}`)
     .action(async (sessionId, options) => {
       await runtime.execute("sessions cancel", async () => {
         assertYesOrDryRun(options);
         const input = { sessionId };
-        const client = runtime.client();
-        return options.dryRun === true
-          ? dryRunResult("sessions cancel", client, "session.cancel", input)
-          : result("sessions cancel", await client.sessions.cancel(input), [
-              "workspaceId",
-              "sessionId",
-              "status",
-              "canceledQueuedMessages",
-            ]);
+        if (options.dryRun === true) {
+          return dryRunResult(
+            "sessions cancel",
+            runtime.preview(),
+            "session.cancel",
+            input,
+          );
+        }
+        return result("sessions cancel", await runtime.client().sessions.cancel(input), [
+          "workspaceId",
+          "sessionId",
+          "status",
+          "canceledQueuedMessages",
+        ]);
       });
     });
 }

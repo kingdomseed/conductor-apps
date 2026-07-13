@@ -1,4 +1,4 @@
-# conductor-cloud
+# conductor-cloud-cli
 
 `conductor-cloud` is a non-interactive CLI for the hosted Conductor Cloud API. It creates
 and controls remote workspaces, sessions, messages, and transcripts from scripts, agents,

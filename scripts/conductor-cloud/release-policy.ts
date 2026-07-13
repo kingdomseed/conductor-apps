@@ -1,116 +1,192 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parse } from "yaml";
 import { repoRoot } from "./lib.ts";
 
-export function validateReleasePolicy(workflow: string, documentation: string): void {
-  const jobs = parseWorkflowJobs(workflow);
-  const prepare = requiredJob(jobs, "prepare");
-  const sign = requiredJob(jobs, "sign-and-notarize");
-  const publish = requiredJob(jobs, "publish");
-  const protectedGuard =
-    "github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'";
-  const prepareBranchGuard = 'if [[ "$' + '{RELEASE_REF}" != "refs/heads/main" ]]; then';
+type Mapping = Record<string, unknown>;
 
-  if (!prepare.includes(prepareBranchGuard)) {
+const PROTECTED_GUARD =
+  "github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'";
+const PUBLIC_ARTIFACTS: readonly string[] = [
+  "release/conductor-cloud-darwin-arm64.zip",
+  "release/conductor-cloud-darwin-x64.zip",
+  "release/conductor-cloud-linux-arm64",
+  "release/conductor-cloud-linux-x64-baseline",
+  "release/conductor-cloud-npm.tgz",
+  "release/checksums.sha256",
+];
+
+export function validateReleasePolicy(workflow: string, documentation: string): void {
+  const root = parseMapping(workflow, "Release workflow");
+  const jobs = requiredMapping(root, "jobs", "Release workflow jobs mapping");
+  const prepare = requiredMapping(jobs, "prepare", "Release prepare job");
+  const sign = requiredMapping(
+    jobs,
+    "sign-and-notarize",
+    "Release sign-and-notarize job",
+  );
+  const publish = requiredMapping(jobs, "publish", "Release publish job");
+
+  const prepareOutputs = requiredMapping(
+    prepare,
+    "outputs",
+    "Release prepare job outputs",
+  );
+  requireStringValue(
+    prepareOutputs,
+    "publish",
+    "$" + "{{ steps.guard.outputs.publish }}",
+    "Release prepare job must expose the validated publish output.",
+  );
+  const branchGuardStep = requiredNamedStep(prepare, "Require the protected main branch");
+  const branchGuardEnvironment = requiredMapping(
+    branchGuardStep,
+    "env",
+    "Release prepare branch guard environment",
+  );
+  requireStringValue(
+    branchGuardEnvironment,
+    "RELEASE_REF",
+    "$" + "{{ github.ref }}",
+    "Release prepare branch guard must bind github.ref",
+  );
+  const branchGuard = requiredString(
+    branchGuardStep,
+    "run",
+    "Release prepare branch guard",
+  );
+  if (
+    !branchGuard.includes('if [[ "$' + '{RELEASE_REF}" != "refs/heads/main" ]]; then')
+  ) {
     throw new Error("Release prepare job is missing its main-only shell guard.");
   }
-  if (!prepare.includes("publish: $" + "{{ steps.guard.outputs.publish }}")) {
-    throw new Error("Release prepare job must expose the validated publish output.");
+
+  requireStringValue(
+    sign,
+    "if",
+    PROTECTED_GUARD,
+    "Release sign-and-notarize job must set if",
+  );
+  requireNeeds(sign, ["prepare"], "sign-and-notarize");
+  requireStringValue(publish, "if", PROTECTED_GUARD, "Release publish job must set if");
+  requireNeeds(publish, ["prepare", "sign-and-notarize"], "publish");
+
+  const releaseStep = requiredNamedStep(publish, "Create GitHub release");
+  const releaseEnvironment = requiredMapping(
+    releaseStep,
+    "env",
+    "Create GitHub release environment",
+  );
+  requireStringValue(
+    releaseEnvironment,
+    "GH_REPO",
+    "$" + "{{ github.repository }}",
+    "Release publish job must bind gh to github.repository.",
+  );
+  const releaseCommand = requiredString(
+    releaseStep,
+    "run",
+    "Create GitHub release command",
+  ).trim();
+  if (
+    !releaseCommand.startsWith('gh release create "conductor-cloud-v$' + '{VERSION}" ')
+  ) {
+    throw new Error(
+      "Release publish job must run the expected gh release create command.",
+    );
   }
-  requireJobProperty(sign, "if", protectedGuard, "sign-and-notarize");
-  requireJobProperty(sign, "needs", "prepare", "sign-and-notarize");
-  requireJobProperty(publish, "if", protectedGuard, "publish");
-  requireJobProperty(publish, "needs", "[prepare, sign-and-notarize]", "publish");
-  const releaseStep = requiredStep(publish, "Create GitHub release");
-  if (!releaseStep.includes("GH_REPO: $" + "{{ github.repository }}")) {
-    throw new Error("Release publish job must bind gh to github.repository.");
-  }
-  if (releaseStep.includes("release/*")) {
-    throw new Error("Release publish job must not upload release/*.");
-  }
-  const publicArtifacts = [
-    "release/conductor-cloud-darwin-arm64.zip",
-    "release/conductor-cloud-darwin-x64.zip",
-    "release/conductor-cloud-linux-arm64",
-    "release/conductor-cloud-linux-x64-baseline",
-    "release/conductor-cloud-npm.tgz",
-    "release/checksums.sha256",
-  ];
-  for (const artifact of publicArtifacts) {
-    if (!releaseStep.includes(artifact)) {
-      throw new Error(`Release publish job must upload ${artifact}.`);
+  for (const argument of [
+    '--target "$' + '{GITHUB_SHA}"',
+    '--title "conductor-cloud $' + '{VERSION}"',
+    "--generate-notes",
+  ]) {
+    if (!releaseCommand.includes(argument)) {
+      throw new Error(`Release publish command must include ${argument}.`);
     }
   }
+  const artifactArguments = releaseCommand.match(/\brelease\/[A-Za-z0-9.*_-]+/g) ?? [];
+  if (
+    artifactArguments.length !== PUBLIC_ARTIFACTS.length ||
+    artifactArguments.some((artifact, index) => artifact !== PUBLIC_ARTIFACTS[index])
+  ) {
+    throw new Error(
+      `Release publish job must upload exactly: ${PUBLIC_ARTIFACTS.join(", ")}.`,
+    );
+  }
+
   if (!documentation.includes("restrict deployment branches to\n`main` only")) {
     throw new Error("Release documentation must require a main-only environment policy.");
   }
 }
 
-export function parseWorkflowJobs(workflow: string): ReadonlyMap<string, string> {
-  const lines = workflow.split(/\r?\n/);
-  const jobsLine = lines.indexOf("jobs:");
-  if (jobsLine === -1) {
-    throw new Error("Release workflow is missing the jobs mapping.");
+function parseMapping(source: string, label: string): Mapping {
+  let parsed: unknown;
+  try {
+    parsed = parse(source);
+  } catch (error) {
+    throw new Error(`${label} is invalid YAML.`, { cause: error });
   }
-
-  const jobs = new Map<string, string[]>();
-  let current: string | undefined;
-  for (const line of lines.slice(jobsLine + 1)) {
-    if (/^\S/.test(line)) {
-      break;
-    }
-    const header = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
-    if (header) {
-      const name = header[1];
-      if (jobs.has(name)) {
-        throw new Error(`Release workflow contains duplicate job: ${name}`);
-      }
-      jobs.set(name, []);
-      current = name;
-      continue;
-    }
-    if (current) {
-      jobs.get(current)?.push(line);
-    }
-  }
-  return new Map([...jobs].map(([name, body]) => [name, body.join("\n")]));
+  return asMapping(parsed, `${label} must contain a jobs mapping.`);
 }
 
-function requiredStep(job: string, name: string): string {
-  const lines = job.split(/\r?\n/);
-  const header = `      - name: ${name}`;
-  const start = lines.indexOf(header);
-  if (start === -1) {
-    throw new Error(`Release publish job is missing the ${name} step.`);
-  }
-  const following = lines.slice(start + 1);
-  const length = following.findIndex((line) => /^ {6}- /.test(line));
-  return [lines[start], ...following.slice(0, length === -1 ? undefined : length)].join(
-    "\n",
-  );
+function requiredMapping(parent: Mapping, key: string, label: string): Mapping {
+  return asMapping(parent[key], `${label} is missing.`);
 }
 
-function requiredJob(jobs: ReadonlyMap<string, string>, name: string): string {
-  const job = jobs.get(name);
-  if (job === undefined) {
-    throw new Error(`Release workflow is missing the ${name} job.`);
+function asMapping(value: unknown, message: string): Mapping {
+  if (!isMapping(value)) {
+    throw new Error(message);
   }
-  return job;
+  return value;
 }
 
-function requireJobProperty(
-  job: string,
-  property: string,
+function isMapping(value: unknown): value is Mapping {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function requiredString(parent: Mapping, key: string, label: string): string {
+  const value = parent[key];
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
+  }
+  return value;
+}
+
+function requireStringValue(
+  parent: Mapping,
+  key: string,
   expected: string,
-  jobName: string,
+  message: string,
 ): void {
-  const expression = new RegExp(`^    ${property}:\\s*(.+?)\\s*$`, "gm");
-  const values = [...job.matchAll(expression)].map((match) => match[1]);
-  if (values.length !== 1 || values[0] !== expected) {
-    throw new Error(
-      `Release ${jobName} job must set ${property}: ${expected} exactly once.`,
-    );
+  if (parent[key] !== expected) {
+    throw new Error(`${message}: ${expected}`);
   }
+}
+
+function requireNeeds(job: Mapping, expected: readonly string[], jobName: string): void {
+  const value = job.needs;
+  const actual = typeof value === "string" ? [value] : value;
+  if (
+    !Array.isArray(actual) ||
+    actual.length !== expected.length ||
+    actual.some((dependency, index) => dependency !== expected[index])
+  ) {
+    throw new Error(`Release ${jobName} job must depend on ${expected.join(", ")}.`);
+  }
+}
+
+function requiredNamedStep(job: Mapping, name: string): Mapping {
+  const steps = job.steps;
+  if (!Array.isArray(steps)) {
+    throw new Error(`Release job containing ${name} must define steps.`);
+  }
+  const matches = steps.filter(
+    (step): step is Mapping => isMapping(step) && step.name === name,
+  );
+  if (matches.length !== 1) {
+    throw new Error(`Release workflow must define exactly one ${name} step.`);
+  }
+  return matches[0];
 }
 
 async function main(): Promise<void> {

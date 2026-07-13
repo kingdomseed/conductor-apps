@@ -454,6 +454,15 @@ describe("Conductor Cloud quality guards", () => {
     ).toThrow("sign-and-notarize job must set if");
     expect(() =>
       validateReleasePolicy(
+        workflow.replace(
+          "  publish:\n    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'",
+          "  publish:\n    if: true",
+        ),
+        documentation,
+      ),
+    ).toThrow("publish job must set if");
+    expect(() =>
+      validateReleasePolicy(
         workflow.replace("          GH_REPO: $" + "{{ github.repository }}\n", ""),
         documentation,
       ),
@@ -466,7 +475,7 @@ describe("Conductor Cloud quality guards", () => {
         ),
         documentation,
       ),
-    ).toThrow("must not upload release/*");
+    ).toThrow("must upload exactly");
   });
 });
 

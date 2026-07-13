@@ -140,11 +140,13 @@ describe("Conductor transport", () => {
   test("propagates caller cancellation through retry sleep", async () => {
     const controller = new AbortController();
     const reason = new DOMException("Interrupted", "AbortError");
+    const sleepStarted = Promise.withResolvers<void>();
     const client = new ConductorClient({
       apiKey: API_KEY,
       signal: controller.signal,
       fetch: async () => json({ userMessage: "Unavailable" }, { status: 503 }),
       sleep: async (_milliseconds, signal) => {
+        sleepStarted.resolve();
         if (signal?.aborted === true) {
           throw signal.reason;
         }
@@ -156,7 +158,7 @@ describe("Conductor transport", () => {
       },
     });
     const pending = client.identity.get();
-    await Promise.resolve();
+    await sleepStarted.promise;
     controller.abort(reason);
     await expect(pending).rejects.toBe(reason);
   });

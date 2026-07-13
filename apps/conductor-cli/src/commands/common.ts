@@ -10,7 +10,7 @@ import {
   redactRequest,
   requireExactlyOne,
 } from "../input.ts";
-import { isRecord, renderFields, renderList } from "../output.ts";
+import { renderFields, renderList } from "../output.ts";
 import type { CommandExecution } from "../types.ts";
 
 const CHANNELS: readonly Channel[] = [
@@ -83,13 +83,6 @@ export function dryRunResult<Id extends ConductorOperationId>(
       "body",
     ])}`,
   };
-}
-
-export function requiredStringField(value: unknown, key: string): string {
-  if (!isRecord(value) || typeof value[key] !== "string" || value[key].length === 0) {
-    throw usageError(`API response did not include ${key}.`, "schema_drift");
-  }
-  return value[key];
 }
 
 export function optionalPageOptions(values: {

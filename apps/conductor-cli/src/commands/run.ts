@@ -11,12 +11,7 @@ import {
 import { renderFields } from "../output.ts";
 import { transcriptBaseline, waitForFinalAnswer, waitForWorkspace } from "../polling.ts";
 import type { CliRuntime } from "../runtime.ts";
-import {
-  agentValue,
-  channelValue,
-  requiredStringField,
-  workspaceCreationInput,
-} from "./common.ts";
+import { agentValue, channelValue, workspaceCreationInput } from "./common.ts";
 
 export function registerRunCommand(program: Command, runtime: CliRuntime): void {
   program
@@ -74,11 +69,9 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
         const client = runtime.client();
         const deadline = runtime.io.now() + options.timeout;
         const workspace = await client.workspaces.create(workspaceInput);
-        const workspaceId = requiredStringField(workspace, "workspaceId");
-        const sessionId = requiredStringField(workspace, "sessionId");
-        const deepLink = requiredStringField(workspace, "deepLink");
+        const { workspaceId, sessionId, deepLink } = workspace;
         const workspaceRecovery = { workspaceId, sessionId, deepLink };
-        let status: unknown;
+        let status: Awaited<ReturnType<typeof waitForWorkspace>>;
         try {
           status = await waitForWorkspace(client, workspaceId, runtime.io, {
             timeoutMs: remainingTime(deadline, runtime.io.now()),
@@ -92,7 +85,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
             ...workspaceRecovery,
           });
         }
-        const statusDetail = optionalStatus(status, "status");
+        const statusDetail = { status: status.status };
         let baseline: Awaited<ReturnType<typeof transcriptBaseline>>;
         try {
           baseline = await transcriptBaseline(client, sessionId);
@@ -103,7 +96,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
             ...statusDetail,
           });
         }
-        let receipt: unknown;
+        let receipt: Awaited<ReturnType<typeof client.messages.create>>;
         try {
           receipt = await client.messages.create({ sessionId, messageId, message });
         } catch (error) {
@@ -114,7 +107,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
             ...statusDetail,
           });
         }
-        const messageStatus = optionalMessageStatus(receipt);
+        const messageStatus = { messageStatus: receipt.state };
         let transcript: Awaited<ReturnType<typeof waitForFinalAnswer>>;
         try {
           transcript = await waitForFinalAnswer(
@@ -139,7 +132,7 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
             ...messageStatus,
           });
         }
-        let archive: unknown;
+        let archive: Awaited<ReturnType<typeof client.workspaces.archive>> | undefined;
         if (options.archiveOnComplete === true) {
           try {
             archive = await client.workspaces.archive({ workspaceId });
@@ -178,22 +171,6 @@ export function registerRunCommand(program: Command, runtime: CliRuntime): void 
         };
       });
     });
-}
-
-function optionalStatus(value: unknown, sourceKey: string): { status?: string } {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return {};
-  }
-  const field = Reflect.get(value, sourceKey);
-  return typeof field === "string" && field.length > 0 ? { status: field } : {};
-}
-
-function optionalMessageStatus(value: unknown): { messageStatus?: string } {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return {};
-  }
-  const field = Reflect.get(value, "state");
-  return typeof field === "string" && field.length > 0 ? { messageStatus: field } : {};
 }
 
 function workflowDryRun(

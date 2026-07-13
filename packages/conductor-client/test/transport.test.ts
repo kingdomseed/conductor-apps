@@ -137,6 +137,59 @@ describe("Conductor transport", () => {
     await expect(pending).rejects.toBe(reason);
   });
 
+  test("caller cancellation wins when fetch resolves after abort", async () => {
+    const controller = new AbortController();
+    const reason = new DOMException("Interrupted", "AbortError");
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      signal: controller.signal,
+      fetch: async () => {
+        controller.abort(reason);
+        return json(identity);
+      },
+    });
+
+    await expect(client.identity.get()).rejects.toBe(reason);
+  });
+
+  test("caller cancellation wins when a response body resolves after abort", async () => {
+    for (const status of [200, 500]) {
+      const controller = new AbortController();
+      const reason = new DOMException("Interrupted", "AbortError");
+      const client = new ConductorClient({
+        apiKey: API_KEY,
+        signal: controller.signal,
+        fetch: async () =>
+          responseWithText(
+            async () => {
+              controller.abort(reason);
+              return "";
+            },
+            { status },
+          ),
+      });
+
+      await expect(client.identity.get()).rejects.toBe(reason);
+    }
+  });
+
+  test("request timeout wins when a response body resolves after its deadline", async () => {
+    const client = new ConductorClient({
+      apiKey: API_KEY,
+      requestTimeoutMs: 5,
+      fetch: async () =>
+        responseWithText(async () => {
+          await Bun.sleep(20);
+          return "";
+        }),
+    });
+
+    await expect(client.identity.get()).rejects.toMatchObject({
+      kind: "timeout",
+      code: "REQUEST_TIMEOUT",
+    });
+  });
+
   test("propagates caller cancellation through retry sleep", async () => {
     const controller = new AbortController();
     const reason = new DOMException("Interrupted", "AbortError");
@@ -346,3 +399,9 @@ describe("Conductor transport", () => {
     ).toThrow(ConductorConfigurationError);
   });
 });
+
+function responseWithText(text: () => Promise<string>, init?: ResponseInit): Response {
+  const response = new Response(null, init);
+  Object.defineProperty(response, "text", { value: text });
+  return response;
+}

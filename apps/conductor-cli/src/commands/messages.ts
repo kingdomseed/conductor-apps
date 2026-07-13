@@ -6,8 +6,8 @@ import {
   redactRequest,
   resolveMessageId,
 } from "../input.ts";
-import { listData, renderFields, stableJson } from "../output.ts";
-import { listWithAll, parsePage } from "../pagination.ts";
+import { renderFields, stableJson } from "../output.ts";
+import { listWithAll } from "../pagination.ts";
 import { transcriptBaseline, waitForFinalAnswer } from "../polling.ts";
 import type { CliRuntime } from "../runtime.ts";
 import type { SuccessEnvelope } from "../types.ts";
@@ -83,8 +83,7 @@ async function followMessages(
       limit: options.limit ?? 100,
       ...(after === undefined ? {} : { after }),
     });
-    const page = parsePage(response);
-    for (const message of page.data) {
+    for (const message of response.data) {
       const envelope: SuccessEnvelope = {
         ok: true,
         data: message,
@@ -92,12 +91,9 @@ async function followMessages(
       };
       runtime.io.stdout(stableJson(envelope));
     }
-    const newest = listData(response).at(-1);
-    if (typeof newest === "object" && newest !== null && "id" in newest) {
-      const candidate = Reflect.get(newest, "id");
-      if (typeof candidate === "string") {
-        after = candidate;
-      }
+    const newest = response.data.at(-1);
+    if (newest !== undefined) {
+      after = newest.id;
     }
     await runtime.io.sleep(options.interval, runtime.signal);
   }
@@ -177,7 +173,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
           options.wait === true
             ? await transcriptBaseline(client, options.session)
             : undefined;
-        let receipt: unknown;
+        let receipt: Awaited<ReturnType<typeof client.messages.create>>;
         try {
           receipt = await client.messages.create(input);
         } catch (error) {
@@ -190,7 +186,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
         if (baseline === undefined) {
           return result("messages send", receipt, ["messageId", "state"]);
         }
-        let completion: unknown;
+        let completion: Awaited<ReturnType<typeof waitForFinalAnswer>>;
         try {
           completion = await waitForFinalAnswer(
             client,
@@ -210,7 +206,7 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
             stage: "message-wait",
             sessionId: options.session,
             messageId: input.messageId,
-            ...optionalStatus(receipt),
+            status: receipt.state,
           });
         }
         return result("messages send", { receipt, finalAnswer: completion }, [
@@ -219,14 +215,6 @@ function registerSend(messages: Command, runtime: CliRuntime): void {
         ]);
       });
     });
-}
-
-function optionalStatus(value: unknown): { status?: string } {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return {};
-  }
-  const status = Reflect.get(value, "state");
-  return typeof status === "string" && status.length > 0 ? { status } : {};
 }
 
 function validateListModes(options: {

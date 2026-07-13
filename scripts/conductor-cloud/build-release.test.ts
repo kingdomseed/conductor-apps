@@ -4,11 +4,31 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import {
   assertFreshInstallIsolation,
+  assertPackagedReadme,
   assertSafeOutputDirectory,
 } from "./build-release.ts";
 import { repoRoot } from "./lib.ts";
 
 describe("release output boundary", () => {
+  test("requires the canonical usage README in the npm package", () => {
+    const canonical = [
+      "bun add --global conductor-cloud",
+      "CONDUCTOR_API_KEY",
+      "conductor-cloud projects list",
+      "## Exit codes",
+    ].join("\n");
+    expect(() => assertPackagedReadme(canonical, canonical)).not.toThrow();
+    expect(() => assertPackagedReadme("# conductor-cloud\n", canonical)).toThrow(
+      "does not match",
+    );
+    expect(() =>
+      assertPackagedReadme(
+        "bun add --global conductor-cloud",
+        "bun add --global conductor-cloud",
+      ),
+    ).toThrow("missing required usage");
+  });
+
   test("distinguishes missing credentials from loaded dotenv configuration", () => {
     const missingKey = JSON.stringify({
       ok: false,

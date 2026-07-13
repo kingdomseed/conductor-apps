@@ -157,15 +157,11 @@ async function parseHttpError(
   request: ConductorPreparedRequest,
   response: Response,
   now: number,
-  requestSignal?: AbortSignal,
 ): Promise<ConductorApiError> {
   let candidate: unknown = null;
   try {
     candidate = await parseJson(response);
   } catch {
-    if (requestSignal?.aborted === true) {
-      throw requestSignal.reason;
-    }
     candidate = null;
   }
   const parsed = conductorStructuredErrorSchema.safeParse(candidate);
@@ -289,9 +285,7 @@ export class ConductorTransport {
           signal: requestSignal,
         });
       } catch (error) {
-        if (this.#signal?.aborted === true) {
-          throw this.#signal.reason;
-        }
+        this.#throwIfRequestAborted(request, timeoutSignal);
         const transportFailure = transportError(request, error, this.#requestTimeoutMs);
         if (mayAutomaticallyRetry(request) && attempt < MAX_ATTEMPTS) {
           await this.#sleep(retryDelay(attempt), this.#signal);
@@ -299,20 +293,17 @@ export class ConductorTransport {
         }
         throw transportFailure;
       }
+      this.#throwIfRequestAborted(request, timeoutSignal);
 
       if (!response.ok) {
         let apiError: ConductorApiError;
         try {
-          apiError = await parseHttpError(request, response, this.#now(), requestSignal);
+          apiError = await parseHttpError(request, response, this.#now());
         } catch (error) {
-          if (this.#signal?.aborted === true) {
-            throw this.#signal.reason;
-          }
-          if (timeoutSignal.aborted) {
-            throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
-          }
+          this.#throwIfRequestAborted(request, timeoutSignal);
           throw error;
         }
+        this.#throwIfRequestAborted(request, timeoutSignal);
         if (
           mayAutomaticallyRetry(request) &&
           isRetryableStatus(response.status) &&
@@ -332,12 +323,7 @@ export class ConductorTransport {
       try {
         responseText = await response.text();
       } catch (error) {
-        if (this.#signal?.aborted === true) {
-          throw this.#signal.reason;
-        }
-        if (timeoutSignal.aborted) {
-          throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
-        }
+        this.#throwIfRequestAborted(request, timeoutSignal);
         const transportFailure = transportError(request, error, this.#requestTimeoutMs);
         if (mayAutomaticallyRetry(request) && attempt < MAX_ATTEMPTS) {
           await this.#sleep(retryDelay(attempt), this.#signal);
@@ -345,6 +331,7 @@ export class ConductorTransport {
         }
         throw transportFailure;
       }
+      this.#throwIfRequestAborted(request, timeoutSignal);
 
       try {
         return parseJsonText(responseText);
@@ -356,6 +343,18 @@ export class ConductorTransport {
     }
 
     throw new Error("Unreachable retry state.");
+  }
+
+  #throwIfRequestAborted(
+    request: ConductorPreparedRequest,
+    timeoutSignal: AbortSignal,
+  ): void {
+    if (this.#signal?.aborted === true) {
+      throw this.#signal.reason;
+    }
+    if (timeoutSignal.aborted) {
+      throw transportError(request, timeoutSignal.reason, this.#requestTimeoutMs);
+    }
   }
 
   #headers(hasBody: boolean): Headers {

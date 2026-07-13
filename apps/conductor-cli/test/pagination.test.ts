@@ -1,18 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_ALL_ITEMS } from "../src/constants.ts";
-import { listWithAll, parsePage } from "../src/pagination.ts";
+import { listWithAll } from "../src/pagination.ts";
 
 describe("bounded --all pagination", () => {
-  test("preserves an omitted offset and rejects invalid offsets", () => {
-    const withoutOffset = { data: [], hasMore: false };
-    const parsed = parsePage(withoutOffset);
-    expect(parsed).toEqual({ data: [], hasMore: false, raw: withoutOffset });
-    expect(Object.hasOwn(parsed, "offset")).toBeFalse();
-    for (const offset of ["0", Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => parsePage({ data: [], hasMore: false, offset })).toThrow(
-        "invalid pagination response",
-      );
-    }
+  test("trusts typed pages but rejects pagination that cannot make progress", async () => {
+    await expect(
+      listWithAll({ all: true }, async () => ({ data: [], hasMore: true })),
+    ).rejects.toMatchObject({ code: "schema_drift" });
   });
 
   test("allows a small page limit to traverse more than 100 pages", async () => {
@@ -28,11 +22,10 @@ describe("bounded --all pagination", () => {
     });
 
     expect(calls).toBe(101);
-    const page = parsePage(result);
-    expect(page.data.slice(0, 3)).toEqual([{ id: 0 }, { id: 1 }, { id: 2 }]);
-    expect(page.hasMore).toBe(false);
-    expect(page.offset).toBe(0);
-    expect(page.data).toHaveLength(101);
+    expect(result.data.slice(0, 3)).toEqual([{ id: 0 }, { id: 1 }, { id: 2 }]);
+    expect(result.hasMore).toBe(false);
+    expect(result.offset).toBe(0);
+    expect(result.data).toHaveLength(101);
   });
 
   test("allows exactly 10,000 one-item pages and rejects evidence of another item", async () => {
@@ -47,7 +40,7 @@ describe("bounded --all pagination", () => {
       };
     });
     expect(exactCalls).toBe(MAX_ALL_ITEMS);
-    expect(parsePage(exact).data).toHaveLength(MAX_ALL_ITEMS);
+    expect(exact.data).toHaveLength(MAX_ALL_ITEMS);
 
     let overflowCalls = 0;
     await expect(

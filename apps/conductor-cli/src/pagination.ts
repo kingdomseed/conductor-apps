@@ -1,12 +1,10 @@
 import { MAX_ALL_ITEMS } from "./constants.ts";
 import { CliError } from "./errors.ts";
-import { isRecord } from "./output.ts";
 
-export type ParsedPage = {
-  data: unknown[];
+export type ListPage<Item = unknown> = {
+  data: Item[];
   hasMore: boolean;
-  offset?: number;
-  raw: Record<string, unknown>;
+  offset?: number | undefined;
 };
 
 export type ListOptions = {
@@ -15,46 +13,26 @@ export type ListOptions = {
   all?: boolean;
 };
 
-export function parsePage(value: unknown): ParsedPage {
-  if (
-    !isRecord(value) ||
-    !Array.isArray(value.data) ||
-    typeof value.hasMore !== "boolean"
-  ) {
-    throw invalidPage("expected data array and hasMore boolean");
-  }
-  const offset = value.offset;
-  if (offset !== undefined && (typeof offset !== "number" || !Number.isFinite(offset))) {
-    throw invalidPage("offset must be a finite number when present");
-  }
-  return {
-    data: value.data,
-    hasMore: value.hasMore,
-    raw: value,
-    ...(offset === undefined ? {} : { offset }),
-  };
-}
-
-export async function listWithAll(
+export async function listWithAll<Item>(
   options: ListOptions,
-  fetchPage: (input: { limit?: number; offset?: number }) => Promise<unknown>,
-): Promise<unknown> {
+  fetchPage: (input: { limit?: number; offset?: number }) => Promise<ListPage<Item>>,
+): Promise<ListPage<Item>> {
   if (options.all !== true) {
     return fetchPage(optionalPageInput(options.limit, options.offset));
   }
-  const data: unknown[] = [];
+  const data: Item[] = [];
   let offset = options.offset ?? 0;
   while (data.length < MAX_ALL_ITEMS) {
     const remaining = MAX_ALL_ITEMS - data.length;
     const requested = options.limit ?? 100;
     const limit = Math.min(requested, remaining);
-    const page = parsePage(await fetchPage({ limit, offset }));
+    const page = await fetchPage({ limit, offset });
     if (page.data.length > remaining) {
       throw paginationLimitExceeded();
     }
     data.push(...page.data);
     if (!page.hasMore) {
-      return { ...page.raw, data, offset: options.offset ?? 0, hasMore: false };
+      return { ...page, data, offset: options.offset ?? 0, hasMore: false };
     }
     if (page.data.length === 0) {
       throw invalidPage("received an empty page with hasMore=true");

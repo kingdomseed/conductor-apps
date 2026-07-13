@@ -1,7 +1,8 @@
 import {
   analyzeTranscriptCompletion,
+  type ConductorSessionStatus,
   type ConductorTranscriptMessage,
-  conductorTranscriptMessageSchema,
+  type ConductorWorkspaceStatus,
   highestSessionIndex,
 } from "@conductor-apps/conductor-client";
 import type { CloudClient } from "./cloud.ts";
@@ -12,7 +13,7 @@ import {
 } from "./constants.ts";
 import { CliError, interruptedError, timeoutError } from "./errors.ts";
 import { isRecord } from "./output.ts";
-import { listWithAll, parsePage } from "./pagination.ts";
+import { listWithAll } from "./pagination.ts";
 import type { CliIo } from "./types.ts";
 
 export type PollOptions = {
@@ -29,20 +30,20 @@ export async function waitForWorkspace(
   workspaceId: string,
   io: CliIo,
   options: PollOptions,
-): Promise<unknown> {
+): Promise<ConductorWorkspaceStatus> {
   return pollUntil(io, options, async (remainingMs) => {
     const status = await pollClient(client, options, remainingMs()).workspaces.status({
       workspaceId,
     });
-    const value = fieldString(status, "status");
+    const value = status.status;
     if (value === "ready") {
       return { done: true, value: status };
     }
     if (value === "archived" || value === "deleted") {
       throw remoteTerminalError("Workspace", value, status);
     }
-    if (fieldString(status, "errorMessage") !== undefined) {
-      throw remoteTerminalError("Workspace", value ?? "error", status);
+    if (status.errorMessage != null) {
+      throw remoteTerminalError("Workspace", value, status);
     }
     return { done: false };
   });
@@ -53,12 +54,12 @@ export async function waitForSession(
   sessionId: string,
   io: CliIo,
   options: PollOptions,
-): Promise<unknown> {
+): Promise<ConductorSessionStatus> {
   return pollUntil(io, options, async (remainingMs) => {
     const status = await pollClient(client, options, remainingMs()).sessions.status({
       sessionId,
     });
-    const value = fieldString(status, "status");
+    const value = status.status;
     if (value === "idle") {
       return { done: true, value: status };
     }
@@ -76,10 +77,10 @@ export async function transcriptBaseline(
   const result = await listWithAll({ all: true }, (page) =>
     client.messages.list({ sessionId, ...page }),
   );
-  const page = parsePage(result);
-  const messages = parseTranscriptMessages(page.data);
-  const sessionIndex = highestSessionIndex(messages);
-  const after = messages.findLast((message) => message.sessionIndex === sessionIndex)?.id;
+  const sessionIndex = highestSessionIndex(result.data);
+  const after = result.data.findLast(
+    (message) => message.sessionIndex === sessionIndex,
+  )?.id;
   return { sessionIndex, ...(after === undefined ? {} : { after }) };
 }
 
@@ -90,9 +91,13 @@ export async function waitForFinalAnswer(
   messageId: string,
   io: CliIo,
   options: PollOptions,
-): Promise<{ text: string; sessionIndex: number; messages: unknown[] }> {
+): Promise<{
+  text: string;
+  sessionIndex: number;
+  messages: ConductorTranscriptMessage[];
+}> {
   let after = baseline.after;
-  const messages: unknown[] = [];
+  const messages: ConductorTranscriptMessage[] = [];
   return pollUntil(io, options, async (remainingMs) => {
     after = await drainTranscriptPages({
       client,
@@ -102,24 +107,23 @@ export async function waitForFinalAnswer(
       options,
       remainingMs,
     });
-    const parsedMessages = parseTranscriptMessages(messages);
-    const sentIndex = correlatedMessageIndex(parsedMessages, messageId);
+    const sentIndex = correlatedMessageIndex(messages, messageId);
     if (sentIndex === undefined) {
       const session = await pollClient(client, options, remainingMs()).sessions.status({
         sessionId,
       });
-      if (fieldString(session, "status") === "error") {
+      if (session.status === "error") {
         throw remoteTerminalError("Session", "error", session);
       }
       return { done: false };
     }
-    const completion = analyzeTranscriptCompletion(parsedMessages, sentIndex);
+    const completion = analyzeTranscriptCompletion(messages, sentIndex);
     const correlationCeiling =
       completion.kind === "final-answer"
         ? completion.sessionIndex
         : Number.POSITIVE_INFINITY;
     if (
-      parsedMessages.some(
+      messages.some(
         (message) =>
           isUserTurn(message) &&
           userTurnMessageId(message) !== messageId &&
@@ -135,7 +139,7 @@ export async function waitForFinalAnswer(
         value: {
           text: completion.text,
           sessionIndex: completion.sessionIndex,
-          messages: parsedMessages,
+          messages,
         },
       };
     }
@@ -153,7 +157,7 @@ export async function waitForFinalAnswer(
     const session = await pollClient(client, options, remainingMs()).sessions.status({
       sessionId,
     });
-    if (fieldString(session, "status") === "error") {
+    if (session.status === "error") {
       throw remoteTerminalError("Session", "error", session);
     }
     return { done: false };
@@ -164,7 +168,7 @@ async function drainTranscriptPages(input: {
   client: CloudClient;
   sessionId: string;
   after: string | undefined;
-  messages: unknown[];
+  messages: ConductorTranscriptMessage[];
   options: PollOptions;
   remainingMs: () => number;
 }): Promise<string | undefined> {
@@ -181,24 +185,19 @@ async function drainTranscriptPages(input: {
       limit,
       ...(cursor === undefined ? {} : { after: cursor }),
     });
-    const page = parsePage(response);
-    if (page.data.length > remainingCapacity) {
+    if (response.data.length > remainingCapacity) {
       throw transcriptPaginationLimitExceeded();
     }
-    input.messages.push(...page.data);
-    const lastId = fieldString(page.data.at(-1), "id");
+    input.messages.push(...response.data);
+    const lastId = response.data.at(-1)?.id;
     if (lastId !== undefined) {
       cursor = lastId;
     }
-    if (!page.hasMore) {
+    if (!response.hasMore) {
       return cursor;
     }
-    if (page.data.length === 0 || lastId === undefined) {
-      throw invalidTranscriptPage(
-        page.data.length === 0
-          ? "received an empty page with hasMore=true"
-          : "the last item on a non-terminal page had no message ID",
-      );
+    if (lastId === undefined) {
+      throw invalidTranscriptPage("received an empty page with hasMore=true");
     }
   }
   throw transcriptPaginationLimitExceeded();
@@ -324,30 +323,6 @@ function isTimeoutAbort(error: unknown): boolean {
 
 function isAborted(signal: AbortSignal | undefined): signal is AbortSignal {
   return signal?.aborted === true;
-}
-
-function parseTranscriptMessages(
-  messages: readonly unknown[],
-): ConductorTranscriptMessage[] {
-  return messages.map((message) => {
-    const parsed = conductorTranscriptMessageSchema.safeParse(message);
-    if (!parsed.success) {
-      throw new CliError("The Conductor API returned an invalid transcript message.", {
-        kind: "api",
-        code: "schema_drift",
-        exitCode: 5,
-      });
-    }
-    return parsed.data;
-  });
-}
-
-function fieldString(value: unknown, key: string): string | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const field = value[key];
-  return typeof field === "string" ? field : undefined;
 }
 
 function remoteTerminalError(label: string, status: string, details: unknown): CliError {

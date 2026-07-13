@@ -51,6 +51,10 @@ async function main(): Promise<void> {
   if (!isRecord(appManifest) || typeof appManifest.version !== "string") {
     throw new Error("CLI package is missing a valid version.");
   }
+  const canonicalReadme = await readFile(
+    join(repoRoot, "apps", "conductor-cli", "README.md"),
+    "utf8",
+  );
   const npmStage = join(outputDirectory, "npm-package");
   await mkdir(npmStage, { recursive: true });
   const npmEntrypoint = join(npmStage, "conductor-cloud.js");
@@ -81,21 +85,18 @@ async function main(): Promise<void> {
     description: "Agent-friendly CLI for the remote Conductor Cloud API",
     license: "MIT",
     type: "module",
+    repository: {
+      type: "git",
+      url: "git+https://github.com/kingdomseed/conductor-apps.git",
+      directory: "apps/conductor-cli",
+    },
+    homepage:
+      "https://github.com/kingdomseed/conductor-apps/tree/main/apps/conductor-cli",
     bin: { "conductor-cloud": "./conductor-cloud.js" },
     files: ["conductor-cloud.js", "README.md"],
     engines: { bun: ">=1.3.0" },
   });
-  await writeFile(
-    join(npmStage, "README.md"),
-    [
-      "# conductor-cloud",
-      "",
-      "A standalone CLI for the hosted Conductor Cloud API.",
-      "",
-      "This package requires Bun 1.3 or newer and does not access a local Conductor app.",
-      "",
-    ].join("\n"),
-  );
+  await writeFile(join(npmStage, "README.md"), canonicalReadme);
 
   const tarball = join(outputDirectory, "conductor-cloud-npm.tgz");
   await runOrThrow(
@@ -134,6 +135,13 @@ async function main(): Promise<void> {
       cwd: smokeDirectory,
       label: "smoke installed npm binary help",
     });
+    assertPackagedReadme(
+      await readFile(
+        join(smokeDirectory, "node_modules", "conductor-cloud", "README.md"),
+        "utf8",
+      ),
+      canonicalReadme,
+    );
     await writeFile(
       join(smokeDirectory, ".env"),
       "CONDUCTOR_API_KEY=would-have-loaded\nCONDUCTOR_API_URL=http://127.0.0.1:1\n",
@@ -224,6 +232,22 @@ export function assertFreshInstallIsolation(result: {
     envelope.error.code !== "missing_conductor_api_key"
   ) {
     throw new Error("Fresh-install isolation smoke did not prove dotenv isolation.");
+  }
+}
+
+export function assertPackagedReadme(packaged: string, canonical: string): void {
+  if (packaged !== canonical) {
+    throw new Error("The npm package README does not match the canonical CLI README.");
+  }
+  for (const marker of [
+    "bun add --global conductor-cloud",
+    "CONDUCTOR_API_KEY",
+    "conductor-cloud projects list",
+    "## Exit codes",
+  ]) {
+    if (!packaged.includes(marker)) {
+      throw new Error(`The npm package README is missing required usage: ${marker}`);
+    }
   }
 }
 

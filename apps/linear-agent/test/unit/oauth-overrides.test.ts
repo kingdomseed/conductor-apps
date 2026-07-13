@@ -39,7 +39,6 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     linearOrganizationId: "org-override-1",
     linearOwnerUserId: "owner",
     conductorApiKey: "ckey",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",
@@ -53,6 +52,7 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 10,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
     ...overrides,
@@ -96,6 +96,7 @@ function buildCtx(db: Database, config: AppConfig): AppContext {
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 

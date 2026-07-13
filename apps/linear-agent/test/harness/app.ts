@@ -68,6 +68,8 @@ export type StartHarnessOptions = {
   tokenExpiresAt?: number | null;
   accessToken?: string;
   refreshToken?: string | null;
+  /** Override the app's bounded shutdown drain for timeout-path tests. */
+  shutdownDrainMs?: number;
 };
 
 function isAddressInUse(error: unknown): boolean {
@@ -124,7 +126,11 @@ export async function startScenarioHarness(
       ...(options.extras !== undefined ? { extras: options.extras } : {}),
     });
     try {
-      app = await startApp(env);
+      app = await startApp(env, {
+        ...(options.shutdownDrainMs === undefined
+          ? {}
+          : { shutdownDrainMs: options.shutdownDrainMs }),
+      });
       break;
     } catch (error) {
       lastBindError = error;
@@ -182,6 +188,7 @@ export async function startScenarioHarness(
   // Deterministic scenarios: drive workers via pump/pumpUntil only.
   runningApp.ctx.outboxWorker.stop();
   runningApp.poller.stop();
+  runningApp.controlWorker.stop();
 
   const harness: ScenarioHarness = {
     identity,
@@ -192,6 +199,7 @@ export async function startScenarioHarness(
     linear,
     pump: async () => {
       await runningApp.ctx.outboxWorker.tick();
+      await runningApp.controlWorker.tick();
       await runningApp.poller.tick();
     },
     pumpUntil: async (predicate, waitOptions) => {
@@ -204,6 +212,7 @@ export async function startScenarioHarness(
       }
       await waitUntil(async () => {
         await runningApp.ctx.outboxWorker.tick();
+        await runningApp.controlWorker.tick();
         await runningApp.poller.tick();
         return await predicate();
       }, waitArgs);
@@ -212,6 +221,7 @@ export async function startScenarioHarness(
       await waitUntil(
         async () => {
           await runningApp.ctx.outboxWorker.tick();
+          await runningApp.controlWorker.tick();
           await runningApp.poller.tick();
           return (
             runningApp.ctx.repos.outbox.listPending(Date.now() + 60_000).length === 0
@@ -228,10 +238,15 @@ export async function startScenarioHarness(
     restart: async (beforeStart) => {
       await runningApp.stop();
       beforeStart?.();
-      runningApp = await startApp(env);
+      runningApp = await startApp(env, {
+        ...(options.shutdownDrainMs === undefined
+          ? {}
+          : { shutdownDrainMs: options.shutdownDrainMs }),
+      });
       harness.app = runningApp;
       runningApp.ctx.outboxWorker.stop();
       runningApp.poller.stop();
+      runningApp.controlWorker.stop();
       // Installation already in DB for persistent path; re-seed for :memory: only.
       if (databasePath === ":memory:") {
         await seedInstallation(runningApp);

@@ -40,7 +40,6 @@ function stubConfig(): AppConfig {
     linearOrganizationId: "org-1",
     linearOwnerUserId: "user-owner",
     conductorApiKey: "ckey",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",
@@ -54,6 +53,7 @@ function stubConfig(): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 1000,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
   };
@@ -91,6 +91,7 @@ export function buildCtx(db: Database): AppContext {
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 

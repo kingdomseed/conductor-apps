@@ -1,4 +1,7 @@
-import { analyzeTranscriptCompletion } from "@conductor-apps/conductor-client";
+import {
+  analyzeTranscriptCompletion,
+  sessionIdSchema,
+} from "@conductor-apps/conductor-client";
 import type { Run, Turn } from "../domain/types.ts";
 import { isRetryableConductorReadError } from "./conductor-errors.ts";
 import { dispatchPendingTurn, routingUrlForRun } from "./provision.ts";
@@ -65,6 +68,9 @@ export class SessionPoller {
   }
 
   async tick(): Promise<void> {
+    if (this.#ctx.shuttingDown) {
+      return;
+    }
     const activeRuns = this.#ctx.repos.runs.listRunsByPhase("turn_active");
     for (const run of activeRuns) {
       const turn = this.#ctx.repos.turns.getActiveTurn(
@@ -146,7 +152,12 @@ export class SessionPoller {
     }
 
     try {
-      const status = await this.#ctx.conductor.getSessionStatus(run.conductorSessionId);
+      const status = await this.#ctx.conductor.sessions.status({
+        sessionId: sessionIdSchema.parse(run.conductorSessionId),
+      });
+      if (this.#ctx.shuttingDown) {
+        return;
+      }
       if (
         status.workspaceId !== run.workspaceId ||
         status.sessionId !== run.conductorSessionId
@@ -179,6 +190,9 @@ export class SessionPoller {
         }
       }
     } catch (error) {
+      if (this.#ctx.shuttingDown) {
+        return;
+      }
       if (!isRetryableConductorReadError(error)) {
         failRunVisible(
           this.#ctx,
@@ -198,13 +212,20 @@ export class SessionPoller {
   }
 
   private async handleIdle(run: Run, turn: Turn): Promise<void> {
-    if (run.conductorSessionId === null || turn.baselineSessionIndex === null) {
+    if (
+      this.#ctx.shuttingDown ||
+      run.conductorSessionId === null ||
+      turn.baselineSessionIndex === null
+    ) {
       return;
     }
 
-    const messages = await this.#ctx.conductor.listSessionMessages(
-      run.conductorSessionId,
-    );
+    const messages = await this.#ctx.conductor.messages.listAll({
+      sessionId: sessionIdSchema.parse(run.conductorSessionId),
+    });
+    if (this.#ctx.shuttingDown) {
+      return;
+    }
 
     const completion = analyzeTranscriptCompletion(messages, turn.baselineSessionIndex);
     if (completion.kind === "unrecognized-agent-shape") {
@@ -275,6 +296,9 @@ export class SessionPoller {
     // Dispatch any queued owner follow-up (SPEC §8.1).
     void dispatchPendingTurn(this.#ctx, run.organizationId, run.agentSessionId).catch(
       (error: unknown) => {
+        if (this.#ctx.shuttingDown) {
+          return;
+        }
         failRunVisible(
           this.#ctx,
           run.organizationId,

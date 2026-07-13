@@ -16,6 +16,7 @@ import { LinearTokenProvider } from "../../src/linear/tokens.ts";
 import { OutboxRepository, OutboxWorker } from "../../src/outbox/index.ts";
 import { createOutboxDispatcher } from "../../src/runs/index.ts";
 import {
+  applyLinearWorkspaceName,
   waitForProvisionedTarget,
   waitForWorkspaceReady,
 } from "../../src/runs/provision-target.ts";
@@ -42,7 +43,6 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     linearOrganizationId: "org-1",
     linearOwnerUserId: "owner",
     conductorApiKey: "test-api-key",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",
@@ -56,6 +56,7 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 10,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
     ...overrides,
@@ -72,10 +73,17 @@ function stubRun(overrides: Partial<Run> = {}): Run {
     workspaceId: "ws-1",
     conductorSessionId: "cs-1",
     conductorDeepLink: "https://conductor.build/x",
+    issueId: null,
     issueIdentifier: "TOM-1",
     promptContext: "ctx",
     createCalls: 1,
     failureMessage: null,
+    cancellationRequestedAt: null,
+    cancellationSentAt: null,
+    cancellationCompletedAt: null,
+    cancellationAttempts: 0,
+    cancellationNextAttemptAt: null,
+    cancellationLastError: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides,
@@ -109,6 +117,7 @@ function buildCtx(db: Database, config: AppConfig, conductorBaseUrl: string): Ap
     conductor: new ConductorClient({
       apiKey: config.conductorApiKey,
       baseUrl: conductorBaseUrl,
+      allowInsecureHttpForTests: true,
     }),
     conductorOwnerUserId: "conductor-owner",
     tokens,
@@ -116,8 +125,46 @@ function buildCtx(db: Database, config: AppConfig, conductorBaseUrl: string): Ap
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
+
+describe("applyLinearWorkspaceName", () => {
+  test("leaves a hosted workspace with no name unchanged", async () => {
+    let renameCalls = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch(request): Response {
+        const url = new URL(request.url);
+        if (request.method === "GET" && url.pathname === "/v0/workspaces/ws-1") {
+          return Response.json({
+            id: "ws-1",
+            name: null,
+            createdAt: new Date().toISOString(),
+            deepLink: "https://conductor.build/ws-1",
+          });
+        }
+        if (request.method === "POST" && url.pathname === "/v0/workspaces/ws-1/rename") {
+          renameCalls += 1;
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+    servers.push(server);
+    const port = server.port;
+    if (port === undefined) {
+      throw new Error("test server missing port");
+    }
+
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(db, stubConfig(), `http://127.0.0.1:${port}`);
+
+    await applyLinearWorkspaceName(ctx, "ws-1");
+
+    expect(renameCalls).toBe(0);
+  });
+});
 
 describe("waitForWorkspaceReady", () => {
   test("retries transient status-read failures until ready", async () => {
@@ -248,13 +295,53 @@ describe("waitForWorkspaceReady", () => {
 });
 
 describe("waitForProvisionedTarget", () => {
+  test("does not read SQLite after shutdown closes it during a poll sleep", async () => {
+    const db = openDatabase({ path: ":memory:" });
+    databases.push(db);
+    const ctx = buildCtx(
+      db,
+      stubConfig({
+        conductorStatusPollMs: 30,
+        conductorStatusTimeoutMs: 1_000,
+      }),
+      "http://127.0.0.1",
+    );
+    ctx.repos.runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-shutdown",
+      ownerLinearUserId: "owner",
+      ownerConductorUserId: "conductor-owner",
+      issueIdentifier: null,
+      promptContext: "ctx",
+      now: Date.now(),
+    });
+
+    const close = setTimeout(() => {
+      ctx.shuttingDown = true;
+      ctx.databaseClosed = true;
+      db.close();
+      const index = databases.indexOf(db);
+      if (index >= 0) {
+        databases.splice(index, 1);
+      }
+    }, 5);
+
+    try {
+      await expect(
+        waitForProvisionedTarget(ctx, "org-1", "session-shutdown"),
+      ).resolves.toBeNull();
+    } finally {
+      clearTimeout(close);
+    }
+  });
+
   test("waits for the configured provisioning timeout, not a two-second cap", async () => {
     const db = openDatabase({ path: ":memory:" });
     databases.push(db);
     const ctx = buildCtx(
       db,
       stubConfig({ conductorStatusTimeoutMs: 5_000 }),
-      "http://unused",
+      "http://127.0.0.1",
     );
     const realStart = Date.now();
     ctx.now = () => realStart + (Date.now() - realStart) * 100;

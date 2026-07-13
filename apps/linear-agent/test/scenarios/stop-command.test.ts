@@ -175,7 +175,7 @@ describe("scenario: stop command", () => {
     expect(ack.body).toContain("Stopped");
   });
 
-  test("stop during an active turn acknowledges and halts without further Conductor messages", async () => {
+  test("stop during an active turn cancels Conductor and halts without further messages", async () => {
     const harness = await startScenarioHarness({
       script: {
         workspaceStatuses: [
@@ -242,6 +242,13 @@ describe("scenario: stop command", () => {
 
     await harness.pump();
     expect(harness.conductor.messageCount()).toBe(messagesAtStop);
+    expect(
+      harness.conductor.requests.filter(
+        (request) =>
+          request.method === "POST" &&
+          request.path === `/v0/sessions/${harness.identity.sessionId}/cancel`,
+      ),
+    ).toHaveLength(1);
 
     const ack = await waitForActivity(
       harness.linear.activities,

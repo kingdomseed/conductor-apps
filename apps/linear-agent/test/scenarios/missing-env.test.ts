@@ -22,7 +22,6 @@ describe("scenario: missing env at startup", () => {
       "LINEAR_ORGANIZATION_ID",
       "LINEAR_OWNER_USER_ID",
       "CONDUCTOR_API_KEY",
-      "CONDUCTOR_PROJECT_ID",
       "ROUTING_MARKER_SIGNING_SECRET",
       "TOKEN_ENCRYPTION_KEY",
       "PUBLIC_BASE_URL",
@@ -42,7 +41,7 @@ describe("scenario: missing env at startup", () => {
     if (!(caught instanceof ConfigError)) {
       throw new Error("expected ConfigError");
     }
-    expect(caught.issues.length).toBeGreaterThanOrEqual(10);
+    expect(caught.issues.length).toBeGreaterThanOrEqual(9);
 
     // Default PORT is 3131; ConfigError must leave no listener bound.
     let connected = false;

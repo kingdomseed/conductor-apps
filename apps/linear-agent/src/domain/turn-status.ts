@@ -1,4 +1,4 @@
-export type TurnStatus = "pending" | "sent" | "responded" | "failed";
+export type TurnStatus = "pending" | "dispatching" | "sent" | "responded" | "failed";
 
 export type TurnStatusTransitionResult =
   | { kind: "allowed"; from: TurnStatus; to: TurnStatus }
@@ -7,6 +7,7 @@ export type TurnStatusTransitionResult =
 export function isTurnStatus(value: string): value is TurnStatus {
   switch (value) {
     case "pending":
+    case "dispatching":
     case "sent":
     case "responded":
     case "failed":
@@ -19,6 +20,8 @@ export function isTurnStatus(value: string): value is TurnStatus {
 function allowedNext(current: TurnStatus): ReadonlySet<TurnStatus> {
   switch (current) {
     case "pending":
+      return new Set<TurnStatus>(["dispatching", "failed"]);
+    case "dispatching":
       return new Set<TurnStatus>(["sent", "failed"]);
     case "sent":
       return new Set<TurnStatus>(["responded", "failed"]);

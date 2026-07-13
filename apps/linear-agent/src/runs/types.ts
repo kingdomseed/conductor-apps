@@ -35,6 +35,8 @@ export type AppContext = {
   now: () => number;
   /** Set during graceful shutdown so background work exits without DB writes. */
   shuttingDown: boolean;
+  /** Set immediately before SQLite closes after the bounded shutdown drain. */
+  databaseClosed: boolean;
 };
 
 export type EventResult = {

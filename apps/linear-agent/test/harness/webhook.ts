@@ -7,6 +7,7 @@ export type CreatedWebhookInput = {
   agentSessionId: string;
   ownerId: string;
   promptContext?: string | null;
+  issueId?: string;
   issueIdentifier?: string;
   webhookTimestamp?: number;
   webhookId?: string;
@@ -52,7 +53,10 @@ export function buildCreatedWebhook(input: CreatedWebhookInput): SignedWebhook {
     agentSession: {
       id: input.agentSessionId,
       creatorId: input.ownerId,
-      issue: { identifier: input.issueIdentifier ?? "TOM-65" },
+      issue: {
+        id: input.issueId ?? "issue-tom-65",
+        identifier: input.issueIdentifier ?? "TOM-65",
+      },
     },
   });
   const signature = signWebhookBody(rawBody);

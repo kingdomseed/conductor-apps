@@ -1,261 +1,180 @@
-import type { ZodError, ZodType } from "zod";
+import { ConductorSchemaError } from "./errors.ts";
 import {
-  type ConductorIdentity,
-  type ConductorMessage,
-  type ConductorSessionStatus,
-  type ConductorTranscriptMessage,
-  type ConductorWorkspace,
-  type ConductorWorkspaceReference,
-  type ConductorWorkspaceStatus,
-  conductorIdentitySchema,
-  conductorMessageSchema,
-  conductorSessionMessagesPageSchema,
-  conductorSessionStatusSchema,
-  conductorWorkspaceReferenceSchema,
-  conductorWorkspaceSchema,
-  conductorWorkspaceStatusSchema,
-} from "./schemas.ts";
+  type ConductorOperationInput,
+  type ConductorOperationOutput,
+  conductorOperations,
+} from "./operations.ts";
+import type { SessionId } from "./schemas.ts";
+import { type ConductorClientOptions, ConductorTransport } from "./transport.ts";
 
-const DEFAULT_BASE_URL = "https://api.conductor.build";
 const MESSAGE_PAGE_LIMIT = 100;
 const PAGINATION_SAFETY_CAP = 1_000;
-const REQUEST_TIMEOUT_MS = 30_000;
 
-function isAbortOrTimeoutError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  return error.name === "AbortError" || error.name === "TimeoutError";
-}
+type OperationInput<Id extends keyof typeof conductorOperations> =
+  ConductorOperationInput<Id>;
+type OperationOutput<Id extends keyof typeof conductorOperations> =
+  ConductorOperationOutput<Id>;
 
-export class ConductorApiError extends Error {
-  readonly operation: string;
-  readonly status: number | null;
-
-  constructor(operation: string, status: number | null, detail?: string) {
-    super(
-      detail !== undefined
-        ? `${operation}: ${detail}`
-        : `${operation} failed with HTTP ${status}.`,
-    );
-    this.name = "ConductorApiError";
-    this.operation = operation;
-    this.status = status;
-  }
-}
-
-export class ConductorSchemaError extends Error {
-  readonly operation: string;
-
-  constructor(operation: string, issueSummary: string) {
-    super(`${operation} response failed schema validation: ${issueSummary}`);
-    this.name = "ConductorSchemaError";
-    this.operation = operation;
-  }
-}
-
-export type ConductorClientOptions = {
-  apiKey: string;
-  baseUrl?: string;
-  /** Override fetch timeout (ms). Defaults to 30_000. */
-  requestTimeoutMs?: number;
+export type ListAllMessagesInput = {
+  readonly sessionId: SessionId;
+  readonly limit?: number;
 };
-
-export type CreateWorkspaceInput = {
-  projectId: string;
-  branch?: string;
-};
-
-export type CreateMessageInput = {
-  sessionId: string;
-  messageId: string;
-  message: string;
-};
-
-function summarizeZodError(error: ZodError): string {
-  return error.issues
-    .map((issue) => {
-      const path = issue.path.length > 0 ? issue.path.join(".") : "(root)";
-      return `${path}: ${issue.message}`;
-    })
-    .join("; ");
-}
-
-function parseWithSchema<T>(operation: string, schema: ZodType<T>, value: unknown): T {
-  const result = schema.safeParse(value);
-  if (!result.success) {
-    throw new ConductorSchemaError(operation, summarizeZodError(result.error));
-  }
-  return result.data;
-}
 
 export class ConductorClient {
-  readonly #apiKey: string;
-  readonly #baseUrl: string;
-  readonly #requestTimeoutMs: number;
+  readonly baseUrl: string;
+  readonly identity: {
+    readonly get: () => Promise<OperationOutput<"me.get">>;
+  };
+  readonly projects: {
+    readonly list: (
+      input?: OperationInput<"projects.list">,
+    ) => Promise<OperationOutput<"projects.list">>;
+    readonly get: (
+      input: OperationInput<"project.get">,
+    ) => Promise<OperationOutput<"project.get">>;
+  };
+  readonly workspaces: {
+    readonly list: (
+      input: OperationInput<"project.workspaces.list">,
+    ) => Promise<OperationOutput<"project.workspaces.list">>;
+    readonly create: (
+      input: OperationInput<"workspace.create">,
+    ) => Promise<OperationOutput<"workspace.create">>;
+    readonly get: (
+      input: OperationInput<"workspace.get">,
+    ) => Promise<OperationOutput<"workspace.get">>;
+    readonly rename: (
+      input: OperationInput<"workspace.rename">,
+    ) => Promise<OperationOutput<"workspace.rename">>;
+    readonly archive: (
+      input: OperationInput<"workspace.archive">,
+    ) => Promise<OperationOutput<"workspace.archive">>;
+    readonly status: (
+      input: OperationInput<"workspace.status.get">,
+    ) => Promise<OperationOutput<"workspace.status.get">>;
+  };
+  readonly sessions: {
+    readonly list: (
+      input: OperationInput<"workspace.sessions.list">,
+    ) => Promise<OperationOutput<"workspace.sessions.list">>;
+    readonly create: (
+      input: OperationInput<"session.create">,
+    ) => Promise<OperationOutput<"session.create">>;
+    readonly get: (
+      input: OperationInput<"session.get">,
+    ) => Promise<OperationOutput<"session.get">>;
+    readonly rename: (
+      input: OperationInput<"session.rename">,
+    ) => Promise<OperationOutput<"session.rename">>;
+    readonly status: (
+      input: OperationInput<"session.status.get">,
+    ) => Promise<OperationOutput<"session.status.get">>;
+    readonly cancel: (
+      input: OperationInput<"session.cancel">,
+    ) => Promise<OperationOutput<"session.cancel">>;
+  };
+  readonly messages: {
+    readonly list: (
+      input: OperationInput<"session.messages.list">,
+    ) => Promise<OperationOutput<"session.messages.list">>;
+    readonly listAll: (
+      input: ListAllMessagesInput,
+    ) => Promise<OperationOutput<"session.messages.list">["data"]>;
+    readonly create: (
+      input: OperationInput<"message.create">,
+    ) => Promise<OperationOutput<"message.create">>;
+    readonly get: (
+      input: OperationInput<"message.get">,
+    ) => Promise<OperationOutput<"message.get">>;
+  };
+  readonly transcripts: {
+    readonly query: (
+      input: OperationInput<"sql.query">,
+    ) => Promise<OperationOutput<"sql.query">>;
+  };
+
+  readonly #transport: ConductorTransport;
 
   constructor(options: ConductorClientOptions) {
-    this.#apiKey = options.apiKey;
-    this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
-    this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
-  }
-
-  async getIdentity(): Promise<ConductorIdentity> {
-    const operation = "Conductor identity read";
-    const body = await this.#requestJson(operation, "/me");
-    return parseWithSchema(operation, conductorIdentitySchema, body);
-  }
-
-  async createWorkspace(input: CreateWorkspaceInput): Promise<ConductorWorkspace> {
-    const operation = "Conductor workspace creation";
-    const payload: { projectId: string; branch?: string } = {
-      projectId: input.projectId,
+    this.#transport = new ConductorTransport(options);
+    this.baseUrl = this.#transport.baseUrl;
+    this.identity = {
+      get: () => this.#transport.execute(conductorOperations["me.get"], {}),
     };
-    if (input.branch !== undefined) {
-      payload.branch = input.branch;
-    }
-
-    const body = await this.#requestJson(operation, "/v0/workspaces", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    return parseWithSchema(operation, conductorWorkspaceSchema, body);
-  }
-
-  async getWorkspace(workspaceId: string): Promise<ConductorWorkspaceReference> {
-    const operation = "Conductor workspace read";
-    const body = await this.#requestJson(
-      operation,
-      `/v0/workspaces/${encodeURIComponent(workspaceId)}`,
-    );
-    const parsed = parseWithSchema(operation, conductorWorkspaceReferenceSchema, body);
-    return {
-      workspaceId: parsed.id,
-      name: parsed.name,
-      deepLink: parsed.deepLink,
+    this.projects = {
+      list: (input = {}) =>
+        this.#transport.execute(conductorOperations["projects.list"], input),
+      get: (input) => this.#transport.execute(conductorOperations["project.get"], input),
     };
-  }
-
-  async renameWorkspace(
-    workspaceId: string,
-    name: string,
-  ): Promise<ConductorWorkspaceReference> {
-    const operation = "Conductor workspace rename";
-    const body = await this.#requestJson(
-      operation,
-      `/v0/workspaces/${encodeURIComponent(workspaceId)}/rename`,
-      {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      },
-    );
-    const parsed = parseWithSchema(operation, conductorWorkspaceReferenceSchema, body);
-    return {
-      workspaceId: parsed.id,
-      name: parsed.name,
-      deepLink: parsed.deepLink,
+    this.workspaces = {
+      list: (input) =>
+        this.#transport.execute(conductorOperations["project.workspaces.list"], input),
+      create: (input) =>
+        this.#transport.execute(conductorOperations["workspace.create"], input),
+      get: (input) =>
+        this.#transport.execute(conductorOperations["workspace.get"], input),
+      rename: (input) =>
+        this.#transport.execute(conductorOperations["workspace.rename"], input),
+      archive: (input) =>
+        this.#transport.execute(conductorOperations["workspace.archive"], input),
+      status: (input) =>
+        this.#transport.execute(conductorOperations["workspace.status.get"], input),
+    };
+    this.sessions = {
+      list: (input) =>
+        this.#transport.execute(conductorOperations["workspace.sessions.list"], input),
+      create: (input) =>
+        this.#transport.execute(conductorOperations["session.create"], input),
+      get: (input) => this.#transport.execute(conductorOperations["session.get"], input),
+      rename: (input) =>
+        this.#transport.execute(conductorOperations["session.rename"], input),
+      status: (input) =>
+        this.#transport.execute(conductorOperations["session.status.get"], input),
+      cancel: (input) =>
+        this.#transport.execute(conductorOperations["session.cancel"], input),
+    };
+    this.messages = {
+      list: (input) =>
+        this.#transport.execute(conductorOperations["session.messages.list"], input),
+      listAll: (input) => this.#listAllMessages(input),
+      create: (input) =>
+        this.#transport.execute(conductorOperations["message.create"], input),
+      get: (input) => this.#transport.execute(conductorOperations["message.get"], input),
+    };
+    this.transcripts = {
+      query: (input) => this.#transport.execute(conductorOperations["sql.query"], input),
     };
   }
 
-  async getWorkspaceStatus(workspaceId: string): Promise<ConductorWorkspaceStatus> {
-    const operation = "Conductor workspace status read";
-    const body = await this.#requestJson(
-      operation,
-      `/v0/workspaces/${encodeURIComponent(workspaceId)}/status`,
-    );
-    return parseWithSchema(operation, conductorWorkspaceStatusSchema, body);
-  }
-
-  async createMessage(input: CreateMessageInput): Promise<ConductorMessage> {
-    const operation = "Conductor message creation";
-    const body = await this.#requestJson(
-      operation,
-      `/v0/sessions/${encodeURIComponent(input.sessionId)}/messages`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          messageId: input.messageId,
-          message: input.message,
-        }),
-      },
-    );
-    return parseWithSchema(operation, conductorMessageSchema, body);
-  }
-
-  async getSessionStatus(sessionId: string): Promise<ConductorSessionStatus> {
-    const operation = "Conductor session status read";
-    const body = await this.#requestJson(
-      operation,
-      `/v0/sessions/${encodeURIComponent(sessionId)}/status`,
-    );
-    return parseWithSchema(operation, conductorSessionStatusSchema, body);
-  }
-
-  async listSessionMessages(sessionId: string): Promise<ConductorTranscriptMessage[]> {
-    const operation = "Conductor session transcript read";
-    const messages: ConductorTranscriptMessage[] = [];
+  async #listAllMessages(
+    input: ListAllMessagesInput,
+  ): Promise<OperationOutput<"session.messages.list">["data"]> {
+    const messages: OperationOutput<"session.messages.list">["data"] = [];
+    const limit = input.limit ?? MESSAGE_PAGE_LIMIT;
     let offset = 0;
 
-    for (let page = 0; page < PAGINATION_SAFETY_CAP; page += 1) {
-      const body = await this.#requestJson(
-        operation,
-        `/v0/sessions/${encodeURIComponent(sessionId)}/messages?limit=${MESSAGE_PAGE_LIMIT}&offset=${offset}`,
-      );
-      const parsed = parseWithSchema(operation, conductorSessionMessagesPageSchema, body);
-      messages.push(...parsed.data);
-
-      if (!parsed.hasMore) {
+    for (let pageIndex = 0; pageIndex < PAGINATION_SAFETY_CAP; pageIndex += 1) {
+      const page = await this.messages.list({
+        sessionId: input.sessionId,
+        limit,
+        offset,
+      });
+      messages.push(...page.data);
+      if (!page.hasMore) {
         return messages;
       }
-      if (parsed.data.length === 0) {
-        throw new ConductorSchemaError(
-          operation,
-          "empty non-terminal page (hasMore=true with zero items)",
-        );
+      if (page.data.length === 0) {
+        throw new ConductorSchemaError("session.messages.list", [
+          "data: received an empty page with hasMore=true",
+        ]);
       }
-      offset += parsed.data.length;
+      offset += page.data.length;
     }
 
-    throw new ConductorSchemaError(
-      operation,
-      `exceeded pagination safety limit of ${PAGINATION_SAFETY_CAP} pages`,
-    );
-  }
-
-  async #requestJson(
-    operation: string,
-    path: string,
-    init?: RequestInit,
-  ): Promise<unknown> {
-    const headers = new Headers(init?.headers);
-    headers.set("Authorization", `Bearer ${this.#apiKey}`);
-    headers.set("Accept", "application/json");
-    if (init?.body !== undefined && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-
-    let response: Response;
-    try {
-      response = await fetch(`${this.#baseUrl}${path}`, {
-        ...init,
-        headers,
-        signal: AbortSignal.timeout(this.#requestTimeoutMs),
-      });
-    } catch (error) {
-      if (isAbortOrTimeoutError(error)) {
-        throw new ConductorApiError(
-          operation,
-          null,
-          `request timed out after ${this.#requestTimeoutMs}ms`,
-        );
-      }
-      throw error;
-    }
-
-    if (!response.ok) {
-      throw new ConductorApiError(operation, response.status);
-    }
-
-    return response.json();
+    throw new ConductorSchemaError("session.messages.list", [
+      `pagination: exceeded the ${PAGINATION_SAFETY_CAP}-page safety cap`,
+    ]);
   }
 }
+
+export type { ConductorClientOptions };

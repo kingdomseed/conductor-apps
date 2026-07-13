@@ -70,6 +70,7 @@ describe("scenario: happy path", () => {
     expect(run?.workspaceId).toBe(harness.identity.workspaceId);
     expect(run?.conductorSessionId).toBe(harness.identity.sessionId);
     expect(run?.conductorDeepLink).toBe(harness.identity.deepLink);
+    expect(run?.issueId).toBe("issue-tom-65");
     expect(run?.issueIdentifier).toBe("TOM-65");
     expect(run?.createCalls).toBe(1);
 

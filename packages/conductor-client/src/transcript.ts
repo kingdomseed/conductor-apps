@@ -47,13 +47,6 @@ export function analyzeTranscriptCompletion(
       }
     }
 
-    if (
-      typeof message.content !== "object" ||
-      message.content === null ||
-      Array.isArray(message.content)
-    ) {
-      continue;
-    }
     const envelope = conductorAgentContentEnvelopeSchema.safeParse(message.content);
     if (
       !envelope.success &&

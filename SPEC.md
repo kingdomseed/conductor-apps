@@ -119,13 +119,18 @@ runs                  # one row per Linear Agent Session
   owner_linear_user_id, owner_conductor_user_id,
   workspace_id, conductor_session_id, conductor_deep_link,
   issue_identifier, prompt_context,
-  create_calls, failure_message, created_at, updated_at
+  create_calls, failure_message,
+  cancellation_requested_at, cancellation_sent_at,
+  cancellation_completed_at, cancellation_attempts,
+  cancellation_next_attempt_at, cancellation_last_error,
+  created_at, updated_at
 
 turns                 # one row per prompt (initial + each follow-up)
   id PK, organization_id, agent_session_id,
   message_id UNIQUE,           # preallocated; Conductor message id
   body, baseline_session_index,
-  status TEXT CHECK IN ('pending','sent','responded','failed'),
+  status TEXT CHECK IN ('pending','dispatching','sent','responded','failed'),
+  kind, dispatch_started_at, dispatch_not_found_at,
   sent_at, response_activity_id, completed_at, created_at, updated_at
 
 outbox                # one durable row per Linear-visible side effect
@@ -159,7 +164,9 @@ twins. One generic `ensureOutboxItem` / `markReported` pair; one
 2. **Claim before slow work.** Insert the run row (phase `claimed`) inside an
    `BEGIN IMMEDIATE` transaction before any external call.
 3. **Preallocate external IDs** (Linear activity ids, Conductor message ids) and
-   persist them in `outbox`/`turns` before the corresponding network write.
+   persist them in `outbox`/`turns` before the corresponding network write. A
+   turn becomes `dispatching` before its message POST and becomes `sent` only
+   after Conductor accepts it.
 4. **Ambiguous create window.** If the process dies after `POST /v0/workspaces`
    was attempted (`create_calls > 0`) but before the target was persisted, the run
    becomes `ambiguous` on restart and is **never** retried into a duplicate
@@ -185,13 +192,24 @@ twins. One generic `ensureOutboxItem` / `markReported` pair; one
    response per turn. A duplicate `created` for an existing incomplete run
    **re-enqueues** its recovery work (audit fix — do not just ack).
 9. **Restart recovery.** On boot, resume runs by phase: pending outbox items
-   retry, `turn_active` turns resume their completion monitor, un-provisioned
-   claimed runs resume provisioning. Recovery consumes domain rows
-   (`ResumeRun`/`ResumeTurn`), not synthetic webhook events.
+   retry, `dispatching` turns reconcile their preallocated id through
+   `GET /v0/messages/{messageId}`, `turn_active` turns resume their completion
+   monitor, un-provisioned claimed runs resume provisioning, and incomplete
+   cancellation requests resume. Only an explicit message 404 permits a
+   same-id re-submit; indeterminate reads remain durable for later retry.
+   Recovery consumes domain rows, not synthetic webhook events.
 10. **Signed-marker recovery before create.** If a fresh database receives a
     `created` for a session that already carries a valid signed `Open in
     Conductor` marker matching the owner, recover that target with zero create
     calls.
+11. **Stop is durable and ordered.** Owner Stop records one cancellation request
+    in SQLite without remote I/O on the webhook path. Cancellation waits for an
+    already-started message POST, calls Conductor's idempotent session-cancel
+    endpoint, and reports `Stopped` to Linear only after session status is
+    `idle`. Duplicate Stop delivery and process restart do not duplicate the
+    cancellation work or Linear activity. If provisioning settles without a
+    bound session, Stop completes locally: message dispatch requires that
+    binding, so the terminal run has no remote work and cannot send any later.
 
 ## 7. Auth and configuration
 
@@ -207,7 +225,6 @@ LINEAR_WEBHOOK_SIGNING_SECRET
 LINEAR_ORGANIZATION_ID
 LINEAR_OWNER_USER_ID
 CONDUCTOR_API_KEY
-CONDUCTOR_PROJECT_ID          # REQUIRED — no default project id (audit fix)
 ROUTING_MARKER_SIGNING_SECRET # ≥ 32 bytes
 TOKEN_ENCRYPTION_KEY          # ≥ 32 bytes; encrypts Linear tokens at rest
 PUBLIC_BASE_URL               # https:// required outside loopback
@@ -271,7 +288,7 @@ v1 must send Conductor a concise, human-quality Markdown prompt:
 Written for a stranger with a Conductor account and Linear admin rights. Sections:
 
 1. **What this is** — one paragraph + the delegate→work→respond loop.
-2. **Prerequisites** — Conductor account + API key + project id; Linear admin;
+2. **Prerequisites** — Conductor account + API key; Linear admin;
    a public HTTPS URL (two recipes: Tailscale Funnel, Cloudflare Tunnel).
 3. **Install in ~15 minutes** — numbered: deploy server → create Linear OAuth app
    from `linear-oauth-manifest.template.json` (placeholders only; Agent session

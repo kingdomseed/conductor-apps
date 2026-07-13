@@ -31,6 +31,9 @@ async function routeOwnerPrompt(
   try {
     await dispatchPendingTurn(ctx, organizationId, agentSessionId);
   } catch (error) {
+    if (ctx.shuttingDown) {
+      return;
+    }
     failRunVisible(ctx, organizationId, agentSessionId, errorMessage(error));
   }
 }
@@ -59,7 +62,7 @@ export function handlePrompted(
     if (run !== null && prior === "prompted-owner-accepted") {
       runInBackground(routeOwnerPrompt(ctx, event.organizationId, event.agentSessionId));
     } else if (run !== null && prior === "prompted-owner-queued") {
-      const activeTurn = ctx.repos.turns.getActiveTurn(
+      const activeTurn = ctx.repos.turns.getInFlightTurn(
         event.organizationId,
         event.agentSessionId,
       );
@@ -119,6 +122,32 @@ export function handlePrompted(
     return { outcome, status: 200 };
   }
 
+  const stopRequest = isStopRequest(event);
+
+  // A repeated Stop with a new Linear activity id remains idempotent after the
+  // first Stop made the run terminal. It must not create a terminal error.
+  if (
+    isTerminalPhase(run.phase) &&
+    stopRequest &&
+    run.failureMessage === "Stopped by owner."
+  ) {
+    const outcome = "prompted-stop-accepted";
+    ctx.db.transaction(() => {
+      ctx.repos.processedEvents.saveOutcome(
+        event.organizationId,
+        eventKey,
+        outcome,
+        ctx.now(),
+      );
+      ctx.repos.runs.requestCancellation(
+        event.organizationId,
+        event.agentSessionId,
+        ctx.now(),
+      );
+    })();
+    return { outcome, status: 200 };
+  }
+
   if (isTerminalPhase(run.phase)) {
     const outcome = `prompted-rejected-run-${run.phase}`;
     ctx.db.transaction(() => {
@@ -142,7 +171,7 @@ export function handlePrompted(
   }
 
   // Linear stop signal may arrive with an empty body — halt before empty rejection.
-  if (isStopRequest(event)) {
+  if (stopRequest) {
     const outcome = "prompted-stop-accepted";
     ctx.db.transaction(() => {
       ctx.repos.processedEvents.saveOutcome(
@@ -154,7 +183,7 @@ export function handlePrompted(
       const now = ctx.now();
       const openTurns = [
         ...ctx.repos.turns.listPendingTurns(event.organizationId, event.agentSessionId),
-        ctx.repos.turns.getActiveTurn(event.organizationId, event.agentSessionId),
+        ctx.repos.turns.getInFlightTurn(event.organizationId, event.agentSessionId),
       ];
       for (const turn of openTurns) {
         if (turn === null) {
@@ -177,12 +206,7 @@ export function handlePrompted(
         "Stopped by owner.",
         now,
       );
-      enqueueResponse(
-        ctx,
-        event.organizationId,
-        event.agentSessionId,
-        "Stopped. This Agent Session will not send further work to Conductor.",
-      );
+      ctx.repos.runs.requestCancellation(event.organizationId, event.agentSessionId, now);
     })();
     return { outcome, status: 200 };
   }
@@ -207,9 +231,9 @@ export function handlePrompted(
   }
 
   const followUpBody = event.agentActivityBody;
-  // A sent turn is active even if createMessage has not returned yet and the
-  // run's complete → turn_active phase update is still pending.
-  const activeTurn = ctx.repos.turns.getActiveTurn(
+  // A dispatching turn is in flight before createMessage returns and before the
+  // run's complete → turn_active phase update.
+  const activeTurn = ctx.repos.turns.getInFlightTurn(
     event.organizationId,
     event.agentSessionId,
   );

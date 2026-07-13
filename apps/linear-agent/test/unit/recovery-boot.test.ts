@@ -1,6 +1,9 @@
 import type { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
-import { ConductorClient } from "@conductor-apps/conductor-client";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  ConductorClient,
+  conductorMessageReceiptSchema,
+} from "@conductor-apps/conductor-client";
 import type { AppConfig } from "../../src/config.ts";
 import {
   InstallationsRepository,
@@ -43,7 +46,6 @@ function stubConfig(): AppConfig {
     linearOrganizationId: "org-1",
     linearOwnerUserId: "user-owner",
     conductorApiKey: "ckey",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",
@@ -57,6 +59,7 @@ function stubConfig(): AppConfig {
     conductorBranch: undefined,
     outboxPollMs: 1000,
     conductorApiBaseUrl: undefined,
+    conductorAllowInsecureHttpForTests: false,
     linearGraphqlUrl: undefined,
     linearOauthTokenUrl: undefined,
   };
@@ -94,6 +97,7 @@ function buildCtx(db: Database): AppContext {
     version: "0.1.0",
     now: () => Date.now(),
     shuttingDown: false,
+    databaseClosed: false,
   };
 }
 
@@ -134,11 +138,17 @@ describe("recoverOnBoot", () => {
       now,
       replaceExistingPending: false,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-sent",
       messageId: "msg-1",
       baselineSessionIndex: 0,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-sent",
+      messageId: "msg-1",
       now,
     });
 
@@ -164,12 +174,15 @@ describe("recoverOnBoot", () => {
     });
 
     let dispatched = false;
-    ctx.conductor.listSessionMessages = async () => [];
-    ctx.conductor.createMessage = async (input) => {
+    spyOn(ctx.conductor.messages, "listAll").mockResolvedValue([]);
+    spyOn(ctx.conductor.messages, "create").mockImplementation(async (input) => {
       dispatched = true;
       expect(input.messageId).toBe("follow-1");
-      return { messageId: input.messageId, state: "queued" };
-    };
+      return conductorMessageReceiptSchema.parse({
+        messageId: input.messageId,
+        state: "queued",
+      });
+    });
 
     const result = recoverOnBoot(ctx);
     expect(result.resumed).toBeGreaterThanOrEqual(1);
@@ -195,11 +208,17 @@ describe("recoverOnBoot", () => {
       kind: "followup",
       now,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-complete-sent",
       messageId: "msg-follow",
       baselineSessionIndex: 2,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-complete-sent",
+      messageId: "msg-follow",
       now,
     });
 
@@ -224,11 +243,17 @@ describe("provisionRun race recovery", () => {
       now,
       replaceExistingPending: false,
     });
-    ctx.repos.turns.markSent({
+    ctx.repos.turns.markDispatching({
       organizationId: "org-1",
       agentSessionId: "sess-live-sent",
       messageId: "msg-live",
       baselineSessionIndex: 0,
+      now,
+    });
+    ctx.repos.turns.markSent({
+      organizationId: "org-1",
+      agentSessionId: "sess-live-sent",
+      messageId: "msg-live",
       now,
     });
 

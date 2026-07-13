@@ -39,6 +39,9 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
   const sessionStatusQueue: FakeSessionStatus[] = [];
   let createdMessages = 0;
   let createMessageIndex = 0;
+  let getMessageIndex = 0;
+  let cancelSessionIndex = 0;
+  const acceptedMessages = new Map<string, FakeTranscriptMessage>();
 
   const server = Bun.serve({
     port: 0,
@@ -49,10 +52,13 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       }
 
       const url = new URL(request.url);
-      const body =
-        request.method === "POST" || request.method === "PUT"
-          ? asJsonRecord(await request.json())
-          : null;
+      let body: JsonRecord | null = null;
+      if (request.method === "POST" || request.method === "PUT") {
+        const rawBody = await request.text();
+        if (rawBody.length > 0) {
+          body = asJsonRecord(JSON.parse(rawBody));
+        }
+      }
       requests.push({ method: request.method, path: url.pathname, body });
 
       if (request.method === "GET" && url.pathname === "/me") {
@@ -64,6 +70,25 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         });
       }
 
+      if (request.method === "GET" && url.pathname === "/v0/projects") {
+        return Response.json({
+          data: [
+            {
+              id: identity.projectId,
+              name: "tome_keeper",
+              gitRemote: identity.projectGitRemote,
+            },
+            {
+              id: "proj-mythic",
+              name: "MythicGME2e",
+              gitRemote: "https://github.com/jason-holt-digital/mythicgme2e",
+            },
+          ],
+          offset: 0,
+          hasMore: false,
+        });
+      }
+
       if (request.method === "POST" && url.pathname === "/v0/workspaces") {
         if (script.createWorkspaceGate !== undefined) {
           await script.createWorkspaceGate.wait();
@@ -71,13 +96,20 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         if (script.createDelayMs !== undefined && script.createDelayMs > 0) {
           await Bun.sleep(script.createDelayMs);
         }
+        const status = script.createWorkspaceHttpStatus ?? 201;
+        if (status < 200 || status >= 300) {
+          return Response.json(
+            { error: "scripted workspace-create rejection" },
+            { status },
+          );
+        }
         return Response.json(
           {
             workspaceId: identity.workspaceId,
             sessionId: identity.sessionId,
             deepLink: identity.deepLink,
           },
-          { status: 201 },
+          { status },
         );
       }
 
@@ -87,6 +119,8 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       ) {
         return Response.json({
           id: identity.workspaceId,
+          name: "linear/scenario",
+          createdAt: "2026-07-10T00:00:00.000Z",
           deepLink: identity.deepLink,
         });
       }
@@ -129,7 +163,71 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
           return Response.json({ error: "scripted create-message failure" }, { status });
         }
         createdMessages += 1;
-        return Response.json({ messageId: body?.messageId, state: "sent" }, { status });
+        const messageId = String(body?.messageId ?? "");
+        acceptedMessages.set(messageId, {
+          id: messageId,
+          sessionId: identity.sessionId,
+          sessionIndex: createdMessages,
+          type: "user",
+          content: { text: body?.message },
+          receivedAt: new Date().toISOString(),
+        });
+        return Response.json({ messageId, state: "sent" }, { status });
+      }
+
+      if (request.method === "GET" && url.pathname.startsWith("/v0/messages/")) {
+        const status =
+          script.getMessageHttpStatuses?.[
+            Math.min(
+              getMessageIndex,
+              Math.max((script.getMessageHttpStatuses?.length ?? 1) - 1, 0),
+            )
+          ] ?? 200;
+        getMessageIndex += 1;
+        if (status < 200 || status >= 300) {
+          return Response.json({ error: "scripted get-message failure" }, { status });
+        }
+        const messageId = decodeURIComponent(url.pathname.slice("/v0/messages/".length));
+        const message = acceptedMessages.get(messageId);
+        return message === undefined
+          ? Response.json({ error: "not found" }, { status: 404 })
+          : Response.json(message);
+      }
+
+      if (
+        request.method === "POST" &&
+        url.pathname === `/v0/sessions/${identity.sessionId}/cancel`
+      ) {
+        if (script.cancelSessionGate !== undefined) {
+          await script.cancelSessionGate.wait();
+        }
+        const httpStatus =
+          script.cancelSessionHttpStatuses?.[
+            Math.min(
+              cancelSessionIndex,
+              Math.max((script.cancelSessionHttpStatuses?.length ?? 1) - 1, 0),
+            )
+          ] ?? 200;
+        const status =
+          script.cancelSessionStatuses?.[
+            Math.min(
+              cancelSessionIndex,
+              Math.max((script.cancelSessionStatuses?.length ?? 1) - 1, 0),
+            )
+          ] ?? "idle";
+        cancelSessionIndex += 1;
+        if (httpStatus < 200 || httpStatus >= 300) {
+          return Response.json(
+            { error: "scripted cancellation failure" },
+            { status: httpStatus },
+          );
+        }
+        return Response.json({
+          workspaceId: identity.workspaceId,
+          sessionId: identity.sessionId,
+          status,
+          canceledQueuedMessages: 0,
+        });
       }
 
       if (
@@ -177,6 +275,7 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
                 receivedAt: new Date().toISOString(),
               },
             ],
+            offset: 0,
             hasMore: false,
           });
         }
@@ -187,7 +286,7 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
             Math.min(transcriptReadIndex, pageSnapshots.length - 1)
           ] ?? { data: [], hasMore: false };
           transcriptReadIndex += 1;
-          return Response.json(page);
+          return Response.json({ ...page, offset: 0 });
         }
 
         const snapshots = script.transcriptSnapshots;
@@ -195,11 +294,11 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
           const snapshot =
             snapshots[Math.min(transcriptReadIndex, snapshots.length - 1)] ?? [];
           transcriptReadIndex += 1;
-          return Response.json({ data: snapshot, hasMore: false });
+          return Response.json({ data: snapshot, offset: 0, hasMore: false });
         }
 
         const fromScript = script.transcript ?? transcript;
-        return Response.json({ data: fromScript, hasMore: false });
+        return Response.json({ data: fromScript, offset: 0, hasMore: false });
       }
 
       return Response.json({ error: "not found" }, { status: 404 });
@@ -224,6 +323,8 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
       sessionStatusIndex = 0;
       transcriptReadIndex = 0;
       createMessageIndex = 0;
+      getMessageIndex = 0;
+      cancelSessionIndex = 0;
       if (next.transcript !== undefined) {
         transcript = [...next.transcript];
       }

@@ -77,6 +77,18 @@ export const linearExternalLinkSchema = z.object({
   url: z.string().min(1),
 });
 
+export const linearRepositorySuggestionSchema = z.object({
+  repositoryFullName: z.string().min(1),
+  hostname: z.string().min(1),
+  confidence: z.number().finite(),
+});
+
+export const linearRepositorySuggestionsSchema = z.object({
+  issueRepositorySuggestions: z.object({
+    suggestions: z.array(linearRepositorySuggestionSchema),
+  }),
+});
+
 export const linearAgentSessionLinksSchema = z.object({
   id: z.string().min(1),
   externalLinks: z.array(linearExternalLinkSchema),
@@ -124,3 +136,4 @@ export type LinearAgentSession = {
   endedAt: string | null;
 };
 export type LinearExternalLink = z.infer<typeof linearExternalLinkSchema>;
+export type LinearRepositorySuggestion = z.infer<typeof linearRepositorySuggestionSchema>;

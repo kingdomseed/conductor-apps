@@ -32,6 +32,12 @@ export type LinearTokenRefreshRecord = {
   receivedAt: number;
 };
 
+export type LinearRepositorySuggestionRecord = {
+  repositoryFullName: string;
+  hostname: string;
+  confidence: number;
+};
+
 export type FakeAgentSession = {
   status: string;
   dismissedAt?: string | null;
@@ -75,16 +81,28 @@ export type ScenarioScript = {
   transcriptPageSnapshots?: unknown[];
   /** Delay workspace create (ms). */
   createDelayMs?: number;
+  /** HTTP status returned by Conductor workspace creation. */
+  createWorkspaceHttpStatus?: number;
   /** Delay before workspace becomes ready (status reads before ready). */
   readyAfterStatusReads?: number;
   /** Current Agent Session readback for launch-validity gate. */
   currentAgentSession?: FakeAgentSession | null;
   /** External links already on the Agent Session (marker recovery). */
   externalLinks?: Array<{ label: string; url: string }>;
+  /** Repository suggestions returned by Linear for issue/project routing. */
+  repositorySuggestions?: LinearRepositorySuggestionRecord[];
   /** Force GraphQL to reject the first N requests with HTTP 401. */
   graphqlUnauthorizedRemaining?: number;
+  /** Park Linear AgentActivity creation until released. */
+  agentActivityCreateGate?: ControllableGate;
   /** HTTP statuses returned by successive Conductor create-message calls. */
   createMessageStatuses?: number[];
+  /** HTTP statuses returned by successive Conductor get-message calls. */
+  getMessageHttpStatuses?: number[];
+  /** Status values returned by successive Conductor cancellation calls. */
+  cancelSessionStatuses?: Array<"idle" | "working" | "error">;
+  /** HTTP statuses returned by successive Conductor cancellation calls. */
+  cancelSessionHttpStatuses?: number[];
   /** Return drifted/unrecognized transcript content. */
   driftedTranscript?: boolean;
   /** Park Linear AgentSession external-links reads until released. */
@@ -95,6 +113,8 @@ export type ScenarioScript = {
   listSessionMessagesGate?: ControllableGate;
   /** Park Conductor POST session message until released. */
   createMessageGate?: ControllableGate;
+  /** Park Conductor POST session cancellation until released. */
+  cancelSessionGate?: ControllableGate;
   /** Park Conductor GET session status until released. */
   getSessionStatusGate?: ControllableGate;
   /** Park Conductor POST /v0/workspaces until released. */
@@ -106,6 +126,7 @@ export type HarnessIdentity = {
   ownerConductorUserId: string;
   appUserId: string;
   projectId: string;
+  projectGitRemote: string;
   workspaceId: string;
   sessionId: string;
   deepLink: string;

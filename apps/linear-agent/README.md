@@ -11,6 +11,11 @@ Run this self-hosted Linear agent to send issues to Conductor cloud workspaces. 
 5. It sends the Linear issue or follow-up to Conductor.
 6. It posts Conductor's final answer back to Linear.
 
+When the owner stops an active Linear Agent Session, the agent durably requests
+Conductor session cancellation and waits for Conductor to become idle before
+posting the final **Stopped** response. If the process restarts during message
+delivery or cancellation, it reconciles and resumes that work from SQLite.
+
 ## Prerequisites
 
 - A Conductor project and API key
@@ -105,7 +110,6 @@ Use one result for `ROUTING_MARKER_SIGNING_SECRET` and the other for `TOKEN_ENCR
 | `LINEAR_ORGANIZATION_ID` | Linear organization UUID from the query below |
 | `LINEAR_OWNER_USER_ID` | Linear user UUID from the query below |
 | `CONDUCTOR_API_KEY` | Conductor API key |
-| `CONDUCTOR_PROJECT_ID` | Conductor project UUID |
 | `ROUTING_MARKER_SIGNING_SECRET` | First generated secret |
 | `TOKEN_ENCRYPTION_KEY` | Second generated secret |
 | `PUBLIC_BASE_URL` | HTTPS origin from step 2 |
@@ -127,7 +131,7 @@ curl -sS https://api.linear.app/graphql \
 
 Set `LINEAR_OWNER_USER_ID` to `viewer.id` and `LINEAR_ORGANIZATION_ID` to `viewer.organization.id`.
 
-#### Find the Conductor project ID
+#### Confirm Conductor project access
 
 Replace `YOUR_CONDUCTOR_API_KEY` in this command:
 
@@ -136,7 +140,7 @@ curl -sS https://api.conductor.build/v0/projects \
   -H 'Authorization: Bearer YOUR_CONDUCTOR_API_KEY'
 ```
 
-Choose the project that should receive Linear workspaces and copy its `id` to `CONDUCTOR_PROJECT_ID`.
+The agent sends these project Git remotes to Linear's `issueRepositorySuggestions` API and creates each workspace in the Conductor project Linear matches to the issue.
 
 The remaining variables are optional:
 
@@ -207,7 +211,10 @@ sqlite3 data/linear-agent.sqlite ".backup 'linear-agent-backup.sqlite'"
 
 ## Stored data and access
 
-The SQLite database stores encrypted Linear OAuth tokens, run state, pending Linear writes, webhook delivery records, and single-use OAuth state values. The database file uses owner-only permissions where the filesystem supports them.
+The SQLite database stores encrypted Linear OAuth tokens, run and turn state,
+pending cancellation and Linear writes, webhook delivery records, and single-use
+OAuth state values. The database file uses owner-only permissions where the
+filesystem supports them.
 
 The app reads the Conductor API key from `.env` and never copies it to SQLite.
 

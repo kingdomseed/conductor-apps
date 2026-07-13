@@ -82,4 +82,134 @@ describe("scenario: stop during stale provision", () => {
     expect(harness.getRun(agentSessionId)?.phase).toBe("failed");
     expect(harness.getRun(agentSessionId)?.workspaceId).toBeNull();
   });
+
+  test("stop persists cancellation until an in-flight create returns its session", async () => {
+    const createGate = createControllableGate();
+    const harness = await startScenarioHarness({
+      script: { createWorkspaceGate: createGate },
+    });
+    const agentSessionId = randomUUID();
+
+    try {
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildCreatedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              ownerId: harness.identity.ownerLinearUserId,
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      await waitUntil(() => createGate.waiterCount() === 1, {
+        label: "workspace create did not enter the in-flight window",
+      });
+
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildPromptedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              userId: harness.identity.ownerLinearUserId,
+              activityId: randomUUID(),
+              body: "stop",
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      await harness.pump();
+      expect(harness.getRun(agentSessionId)?.cancellationRequestedAt).not.toBeNull();
+      expect(harness.getRun(agentSessionId)?.cancellationCompletedAt).toBeNull();
+    } finally {
+      createGate.release();
+    }
+
+    await waitUntil(() => harness.getRun(agentSessionId)?.conductorSessionId !== null, {
+      label: "returned workspace session was not persisted after Stop",
+    });
+    await Bun.sleep(55);
+    await harness.pumpUntil(
+      () => harness.getRun(agentSessionId)?.cancellationCompletedAt !== null,
+      { label: "bound session was not canceled after Stop" },
+    );
+    expect(
+      harness.conductor.requests.filter(
+        (request) =>
+          request.method === "POST" &&
+          request.path === `/v0/sessions/${harness.identity.sessionId}/cancel`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("restart completes Stop after workspace creation settles without a target", async () => {
+    const createGate = createControllableGate();
+    const harness = await startScenarioHarness({
+      persistentDb: true,
+      script: {
+        createWorkspaceGate: createGate,
+        createWorkspaceHttpStatus: 500,
+      },
+    });
+    const agentSessionId = randomUUID();
+
+    try {
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildCreatedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              ownerId: harness.identity.ownerLinearUserId,
+            }),
+          )
+        ).status,
+      ).toBe(200);
+      await waitUntil(() => createGate.waiterCount() === 1, {
+        label: "rejected workspace create did not enter the in-flight window",
+      });
+      expect(
+        (
+          await postWebhook(
+            harness.baseUrl,
+            buildPromptedWebhook({
+              organizationId: harness.identity.organizationId,
+              agentSessionId,
+              userId: harness.identity.ownerLinearUserId,
+              activityId: randomUUID(),
+              body: "stop",
+            }),
+          )
+        ).status,
+      ).toBe(200);
+    } finally {
+      createGate.release();
+    }
+
+    await waitUntil(() => createGate.waiterCount() === 0, {
+      label: "rejected workspace create did not settle",
+    });
+    await Bun.sleep(25);
+    await harness.restart();
+    await Bun.sleep(55);
+    await harness.pump();
+    await harness.pump();
+
+    expect(harness.getRun(agentSessionId)?.workspaceId).toBeNull();
+    expect(harness.getRun(agentSessionId)?.cancellationCompletedAt).not.toBeNull();
+    expect(
+      harness.linear.activities.filter(
+        (activity) =>
+          activity.type === "response" &&
+          activity.body.includes("will not send further work"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      harness.conductor.requests.filter((request) => request.path.endsWith("/cancel")),
+    ).toHaveLength(0);
+  });
 });

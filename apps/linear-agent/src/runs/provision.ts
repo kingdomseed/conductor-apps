@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { highestSessionIndex } from "@conductor-apps/conductor-client";
 import type { Run } from "../domain/types.ts";
 import { buildInitialPrompt } from "../prompt/normalize.ts";
 import { isTerminalPhase } from "./owner.ts";
+import { resolveConductorProjectId } from "./project-routing.ts";
 import {
   recoverTargetFromLinear,
   routingUrlForRun,
@@ -15,6 +15,7 @@ import {
   waitForProvisionedTarget,
   waitForWorkspaceReady,
 } from "./provision-target.ts";
+import { sendTurnPrompt } from "./turn-dispatch.ts";
 import type { AppContext } from "./types.ts";
 import { OPEN_IN_CONDUCTOR_LABEL, THOUGHT_BODY } from "./types.ts";
 import {
@@ -29,63 +30,26 @@ import {
 
 export { routingUrlForRun } from "./provision-launch.ts";
 
-async function sendTurnPrompt(
-  ctx: AppContext,
-  run: Run,
-  sessionId: string,
-  messageId: string,
-  body: string,
-): Promise<void> {
-  const messages = await ctx.conductor.listSessionMessages(sessionId);
-  const baseline = highestSessionIndex(messages);
-  const now = ctx.now();
-
-  const marked = ctx.repos.turns.markSent({
-    organizationId: run.organizationId,
-    agentSessionId: run.agentSessionId,
-    messageId,
-    baselineSessionIndex: baseline,
-    now,
-  });
-  if (marked.kind === "aborted") {
-    // Owner stop (or other concurrent fail) won the race — do not createMessage
-    // and do not fail the run again.
-    return;
-  }
-
-  let currentRun = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
-  if (ctx.shuttingDown || currentRun === null || isTerminalPhase(currentRun.phase)) {
-    return;
-  }
-  if (currentRun.phase === "complete" || currentRun.phase === "ready") {
-    ctx.repos.runs.advanceRunPhase(
-      currentRun.organizationId,
-      currentRun.agentSessionId,
-      "turn_active",
-      now,
-    );
-    currentRun = ctx.repos.runs.getRun(run.organizationId, run.agentSessionId);
-    if (ctx.shuttingDown || currentRun === null || isTerminalPhase(currentRun.phase)) {
-      return;
-    }
-  }
-
-  const message = await ctx.conductor.createMessage({
-    sessionId,
-    messageId,
-    message: body,
-  });
-  if (message.messageId !== messageId) {
-    throw new Error("Conductor returned a different message id than preallocated.");
-  }
-}
-
 /**
  * One provisioner per run per process: duplicate `created` deliveries and
  * recovery re-enqueues join the in-flight provision instead of racing it
  * (double readiness pollers, double initial prompt).
  */
 const inflightProvisions = new WeakMap<AppContext, Map<string, Promise<void>>>();
+
+function provisionKey(runKey: {
+  organizationId: string;
+  agentSessionId: string;
+}): string {
+  return `${runKey.organizationId}\0${runKey.agentSessionId}`;
+}
+
+export function hasInflightProvision(
+  ctx: AppContext,
+  runKey: { organizationId: string; agentSessionId: string },
+): boolean {
+  return inflightProvisions.get(ctx)?.has(provisionKey(runKey)) ?? false;
+}
 
 export function provisionRun(
   ctx: AppContext,
@@ -96,7 +60,7 @@ export function provisionRun(
     inflight = new Map();
     inflightProvisions.set(ctx, inflight);
   }
-  const key = `${runKey.organizationId}\0${runKey.agentSessionId}`;
+  const key = provisionKey(runKey);
   const existing = inflight.get(key);
   if (existing !== undefined) {
     return existing;
@@ -193,6 +157,9 @@ async function provisionRunExclusive(
           run.organizationId,
           run.agentSessionId,
         );
+        if (ctx.shuttingDown || ctx.databaseClosed) {
+          return;
+        }
         if (bound !== null) {
           run = bound;
         } else {
@@ -245,6 +212,9 @@ async function provisionRunExclusive(
               run.organizationId,
               run.agentSessionId,
             );
+            if (ctx.shuttingDown || ctx.databaseClosed) {
+              return;
+            }
             if (bound === null) {
               ctx.repos.runs.markAmbiguous(
                 run.organizationId,
@@ -265,13 +235,17 @@ async function provisionRunExclusive(
             break;
           }
           case "reserved": {
+            const projectId = await resolveConductorProjectId(ctx, run);
             const createInput: { projectId: string; branch?: string } = {
-              projectId: ctx.config.conductorProjectId,
+              projectId,
             };
             if (ctx.config.conductorBranch !== undefined) {
               createInput.branch = ctx.config.conductorBranch;
             }
-            const created = await ctx.conductor.createWorkspace(createInput);
+            const created = await ctx.conductor.workspaces.create(createInput);
+            if (ctx.databaseClosed) {
+              return;
+            }
             // Once Conductor returns a target, persist it even during shutdown.
             // Otherwise create_calls=1 with no target becomes ambiguous on boot.
             run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId);
@@ -361,7 +335,7 @@ async function provisionRunExclusive(
       await startInitialTurn(ctx, run);
     }
   } catch (error) {
-    if (ctx.shuttingDown) {
+    if (ctx.shuttingDown || ctx.databaseClosed) {
       return;
     }
     failRunVisible(
@@ -378,7 +352,7 @@ function reloadOrAbort(
   ctx: AppContext,
   runKey: { organizationId: string; agentSessionId: string },
 ): Run | null {
-  if (ctx.shuttingDown) {
+  if (ctx.shuttingDown || ctx.databaseClosed) {
     return null;
   }
   const run = ctx.repos.runs.getRun(runKey.organizationId, runKey.agentSessionId);
@@ -400,8 +374,12 @@ async function startInitialTurn(ctx: AppContext, run: Run): Promise<void> {
     return;
   }
 
-  if (ctx.repos.turns.getActiveTurn(run.organizationId, run.agentSessionId) !== null) {
-    if (run.phase === "ready") {
+  const inFlight = ctx.repos.turns.getInFlightTurn(
+    run.organizationId,
+    run.agentSessionId,
+  );
+  if (inFlight !== null) {
+    if (run.phase === "ready" && inFlight.status === "sent") {
       ctx.repos.runs.advanceRunPhase(
         run.organizationId,
         run.agentSessionId,
@@ -461,7 +439,7 @@ export async function dispatchPendingTurn(
   if (run.phase !== "complete" && run.phase !== "ready") {
     return;
   }
-  if (ctx.repos.turns.getActiveTurn(organizationId, agentSessionId) !== null) {
+  if (ctx.repos.turns.getInFlightTurn(organizationId, agentSessionId) !== null) {
     return;
   }
   const target = requireBoundTarget(run);

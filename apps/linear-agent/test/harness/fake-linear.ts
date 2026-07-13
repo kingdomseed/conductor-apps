@@ -119,6 +119,10 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
     }
 
     if (query.includes("agentActivityCreate")) {
+      const gate = script.agentActivityCreateGate;
+      if (gate !== undefined) {
+        await gate.wait();
+      }
       const input = asJsonRecord(variables.input);
       const content = asJsonRecord(input.content);
       const type = content.type;
@@ -184,6 +188,22 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
           agentSession: {
             id: sessionId,
             externalLinks: [...fromScript, ...recorded],
+          },
+        },
+      });
+    }
+
+    if (query.includes("ConductorAppsIssueRepositorySuggestions")) {
+      return Response.json({
+        data: {
+          issueRepositorySuggestions: {
+            suggestions: script.repositorySuggestions ?? [
+              {
+                repositoryFullName: "jason-holt-digital/tome_keeper",
+                hostname: "github.com",
+                confidence: 0.99,
+              },
+            ],
           },
         },
       });

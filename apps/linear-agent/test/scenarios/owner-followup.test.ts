@@ -10,12 +10,18 @@ import {
 } from "../harness/index.ts";
 
 describe("scenario: owner follow-up", () => {
-  test("failed follow-up delivery preserves the completed response and reports the new failure", async () => {
+  test("ambiguous 500 follow-up is reconciled before the same id is submitted again", async () => {
     const initial = finalAnswerTranscript({
       sessionId: "sess-scenario-1",
       sessionIndex: 1,
       text: "Initial complete.",
       id: "initial-final",
+    });
+    const followup = finalAnswerTranscript({
+      sessionId: "sess-scenario-1",
+      sessionIndex: 3,
+      text: "Recovered follow-up complete.",
+      id: "recovered-followup-final",
     });
     const harness = await startScenarioHarness({
       script: {
@@ -37,8 +43,8 @@ describe("scenario: owner follow-up", () => {
             lastError: null,
           },
         ],
-        transcriptSnapshots: [[], [initial], [initial]],
-        createMessageStatuses: [201, 500],
+        transcriptSnapshots: [[], [initial], [initial], [initial], [initial, followup]],
+        createMessageStatuses: [201, 500, 201],
       },
     });
 
@@ -68,14 +74,28 @@ describe("scenario: owner follow-up", () => {
             agentSessionId,
             userId: harness.identity.ownerLinearUserId,
             activityId: randomUUID(),
-            body: "This follow-up cannot be delivered.",
+            body: "Recover this follow-up after an ambiguous delivery.",
           }),
         )
       ).status,
     ).toBe(200);
 
-    await harness.pumpUntil(() => harness.getRun(agentSessionId)?.phase === "failed", {
-      label: "failed follow-up delivery was not surfaced",
+    const messagePath = `/v0/sessions/${harness.identity.sessionId}/messages`;
+    await harness.pumpUntil(
+      () =>
+        harness.conductor.requests.filter(
+          (request) => request.method === "POST" && request.path === messagePath,
+        ).length >= 3,
+      { label: "ambiguous follow-up was not reconciled and resubmitted" },
+    );
+    const messagePosts = harness.conductor.requests.filter(
+      (request) => request.method === "POST" && request.path === messagePath,
+    );
+    expect(messagePosts.at(-2)?.body?.messageId).toBe(
+      messagePosts.at(-1)?.body?.messageId,
+    );
+    await harness.pumpUntil(() => harness.getRun(agentSessionId)?.phase === "complete", {
+      label: "reconciled follow-up did not complete",
     });
     await harness.flushOutbox();
 
@@ -85,13 +105,17 @@ describe("scenario: owner follow-up", () => {
           activity.type === "response" && activity.body.includes("Initial complete."),
       ),
     ).toBeTrue();
+    expect(harness.getRun(agentSessionId)?.failureMessage).toBeNull();
     expect(
       harness.linear.activities.some(
         (activity) =>
-          activity.type === "error" &&
-          activity.body.includes("Conductor message creation failed with HTTP 500"),
+          activity.type === "response" &&
+          activity.body.includes("Recovered follow-up complete."),
       ),
     ).toBeTrue();
+    expect(
+      harness.linear.activities.some((activity) => activity.type === "error"),
+    ).toBeFalse();
   });
 
   test("owner prompted while idle → message forwarded and response written back", async () => {

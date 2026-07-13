@@ -182,4 +182,43 @@ describe("RunsRepository", () => {
     const lost = runs2.tryReserveWorkspaceCreate("org-1", "session-2", 4);
     expect(lost.kind).toBe("lost-race");
   });
+
+  test("cancellation request is idempotent and remains durable through retry", () => {
+    const runs = new RunsRepository(testDb());
+    runs.claimRun({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      ownerLinearUserId: "lu",
+      ownerConductorUserId: "cu",
+      promptContext: null,
+      issueIdentifier: null,
+      now: 1,
+    });
+
+    runs.requestCancellation("org-1", "session-1", 10);
+    runs.requestCancellation("org-1", "session-1", 20);
+    expect(runs.getRun("org-1", "session-1")?.cancellationRequestedAt).toBe(10);
+    expect(runs.listCancellationsDue(9)).toHaveLength(0);
+    expect(runs.listCancellationsDue(10)).toHaveLength(1);
+
+    runs.recordCancellationAttempt({
+      organizationId: "org-1",
+      agentSessionId: "session-1",
+      sent: true,
+      nextAttemptAt: 100,
+      lastError: "still working",
+      now: 30,
+    });
+    const retrying = runs.getRun("org-1", "session-1");
+    expect(retrying?.cancellationAttempts).toBe(1);
+    expect(retrying?.cancellationSentAt).toBe(30);
+    expect(runs.listCancellationsDue(99)).toHaveLength(0);
+    expect(runs.listCancellationsDue(100)).toHaveLength(1);
+
+    expect(runs.completeCancellation("org-1", "session-1", 110).kind).toBe("recorded");
+    expect(runs.completeCancellation("org-1", "session-1", 120).kind).toBe(
+      "already-complete",
+    );
+    expect(runs.listCancellationsDue(1_000)).toHaveLength(0);
+  });
 });

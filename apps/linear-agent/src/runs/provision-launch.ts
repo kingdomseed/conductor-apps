@@ -38,6 +38,9 @@ export async function recoverTargetFromLinear(
 ): Promise<{ workspaceId: string; sessionId: string; deepLink: string } | null> {
   const client = await ctx.tokens.getClient(run.organizationId);
   const links = await client.readAgentSessionExternalLinks(run.agentSessionId);
+  if (ctx.shuttingDown || ctx.databaseClosed) {
+    return null;
+  }
   const candidates = links.filter((link) => link.label === OPEN_IN_CONDUCTOR_LABEL);
   if (candidates.length === 0) {
     return null;
@@ -73,7 +76,9 @@ export async function recoverTargetFromLinear(
     throw new Error("Linear routing marker recovery produced no target.");
   }
   const payload = first.value;
-  const workspace = await ctx.conductor.getWorkspace(payload.workspaceId);
+  const workspace = await ctx.conductor.workspaces.get({
+    workspaceId: payload.workspaceId,
+  });
   return {
     workspaceId: payload.workspaceId,
     sessionId: payload.sessionId,
@@ -92,6 +97,9 @@ export async function validateLaunchSession(
   run: Run,
 ): Promise<{ kind: "ok"; run: Run } | { kind: "rejected" }> {
   const installation = await ctx.repos.installations.get(run.organizationId);
+  if (ctx.shuttingDown || ctx.databaseClosed) {
+    return { kind: "rejected" };
+  }
   if (installation === null) {
     failRunQuiet(
       ctx,
@@ -103,7 +111,13 @@ export async function validateLaunchSession(
   }
 
   const client = await ctx.tokens.getClient(run.organizationId);
+  if (ctx.shuttingDown || ctx.databaseClosed) {
+    return { kind: "rejected" };
+  }
   const currentSession = await client.readAgentSession(run.agentSessionId);
+  if (ctx.shuttingDown || ctx.databaseClosed) {
+    return { kind: "rejected" };
+  }
 
   if (currentSession === null) {
     failRunQuiet(
@@ -166,6 +180,9 @@ export async function validateLaunchSession(
     // Fresh-DB redelivery after a prior process posted a thought: accept
     // active only when our signed Open-in-Conductor marker is recoverable (F2).
     const recovered = await recoverTargetFromLinear(ctx, run);
+    if (ctx.shuttingDown || ctx.databaseClosed) {
+      return { kind: "rejected" };
+    }
     if (recovered !== null) {
       const bound = bindProvisionedTarget(
         ctx,

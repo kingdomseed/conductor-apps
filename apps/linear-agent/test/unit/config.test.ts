@@ -14,7 +14,6 @@ function validEnv(
     LINEAR_ORGANIZATION_ID: "org-id",
     LINEAR_OWNER_USER_ID: "owner-id",
     CONDUCTOR_API_KEY: "conductor-key",
-    CONDUCTOR_PROJECT_ID: "project-id",
     ROUTING_MARKER_SIGNING_SECRET: SECRET_32,
     TOKEN_ENCRYPTION_KEY: SECRET_HEX,
     PUBLIC_BASE_URL: "https://agent.example.com",
@@ -30,6 +29,35 @@ describe("loadConfig", () => {
     expect(config.dbPath).toBe("./data/linear-agent.sqlite");
     expect(config.publicBaseUrl).toBe("https://agent.example.com");
     expect(config.conductorBranch).toBeUndefined();
+    expect(config.conductorAllowInsecureHttpForTests).toBeFalse();
+  });
+
+  test("requires an explicit test-only flag for insecure Conductor doubles", () => {
+    const base = loadConfig(
+      validEnv({ CONDUCTOR_API_BASE_URL: "http://127.0.0.1:4312" }),
+    );
+    expect(base.conductorAllowInsecureHttpForTests).toBeFalse();
+    const enabled = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "http://127.0.0.1:4312",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(enabled.conductorAllowInsecureHttpForTests).toBeTrue();
+    const remote = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "http://api.example.com",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(remote.conductorAllowInsecureHttpForTests).toBeFalse();
+    const hosted = loadConfig(
+      validEnv({
+        CONDUCTOR_API_BASE_URL: "https://api.conductor.build",
+        CONDUCTOR_ALLOW_INSECURE_HTTP_FOR_TESTS: "1",
+      }),
+    );
+    expect(hosted.conductorAllowInsecureHttpForTests).toBeFalse();
   });
 
   test("lists every missing required variable", () => {
@@ -50,7 +78,6 @@ describe("loadConfig", () => {
     expect(joined).toContain("LINEAR_ORGANIZATION_ID");
     expect(joined).toContain("LINEAR_OWNER_USER_ID");
     expect(joined).toContain("CONDUCTOR_API_KEY");
-    expect(joined).toContain("CONDUCTOR_PROJECT_ID");
     expect(joined).toContain("ROUTING_MARKER_SIGNING_SECRET");
     expect(joined).toContain("TOKEN_ENCRYPTION_KEY");
     expect(joined).toContain("PUBLIC_BASE_URL");

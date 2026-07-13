@@ -11,10 +11,12 @@ export { ProcessedEventsRepository } from "./processedEvents.ts";
 export {
   type AdvanceRunPhaseResult,
   type ClaimRunInput,
+  type RecordCancellationResult,
   RunsRepository,
 } from "./runs.ts";
 export {
   type CreatePendingTurnInput,
+  type MarkDispatchingInput,
   type MarkFailedInput,
   type MarkRespondedInput,
   type MarkSentInput,

@@ -95,7 +95,7 @@ export function verifyRoutingUrl(input: {
   return parsed.data;
 }
 
-/** SPEC §8.5 — only conductor:// or conductor.build hosts. */
+/** Allow only conductor:// links and conductor.build web hosts. */
 export function isAllowedConductorRedirect(target: URL): boolean {
   if (target.protocol === "conductor:") {
     return true;

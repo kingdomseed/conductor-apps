@@ -156,7 +156,7 @@ export async function exchangeAuthorizationCode(
 }
 
 /**
- * Refresh an access token. Callers persist the returned bundle (SPEC §7);
+ * Refresh an access token. Callers persist the returned bundle;
  * this module only performs the pure HTTP exchange.
  */
 export async function refreshAccessToken(

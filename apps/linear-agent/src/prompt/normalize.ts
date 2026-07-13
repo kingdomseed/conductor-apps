@@ -1,6 +1,6 @@
 /**
  * Convert Linear's raw `promptContext` transport string into concise Markdown
- * suitable for Conductor (SPEC §9).
+ * suitable for Conductor.
  */
 
 const SYNC_BOILERPLATE = /this comment thread is synced/i;

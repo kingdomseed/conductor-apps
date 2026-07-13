@@ -21,8 +21,8 @@ export type SessionPollerOptions = {
 
 /**
  * Polls Conductor session status for every `turn_active` run. Completes a turn
- * only when transcript evidence shows a final agent answer after the baseline
- * (SPEC §6.6). Unrecognized shapes fail loud.
+ * only when transcript evidence shows a final agent answer after the turn
+ * baseline. Unrecognized shapes fail loudly.
  */
 export class SessionPoller {
   readonly #ctx: AppContext;
@@ -240,7 +240,7 @@ export class SessionPoller {
     }
 
     if (completion.kind === "pending") {
-      // idle without final answer is not success — keep polling (SPEC §6.6).
+      // Idle without a final answer is not success, so keep polling.
       this.scheduleBackoff(turn.messageId);
       return;
     }
@@ -293,7 +293,7 @@ export class SessionPoller {
     }
     this.clearBackoff(turn.messageId);
 
-    // Dispatch any queued owner follow-up (SPEC §8.1).
+    // Dispatch any queued owner follow-up.
     void dispatchPendingTurn(this.#ctx, run.organizationId, run.agentSessionId).catch(
       (error: unknown) => {
         if (this.#ctx.shuttingDown) {

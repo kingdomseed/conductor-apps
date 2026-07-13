@@ -1,6 +1,17 @@
 # Conductor Linear Agent
 
-Run this self-hosted Linear agent to send issues to Conductor cloud workspaces. It posts each result back to the Linear Agent Session, and follow-ups continue the same Conductor conversation. One configured Linear user owns the deployment and may start or steer sessions.
+This is the operator guide for the self-hosted Linear Agent implemented in this repository today. It sends Linear issues to Conductor cloud workspaces, posts final results back to the Agent Session, and continues owner follow-ups in the same Conductor conversation.
+
+The complete multi-user, progress, pull-request, review, and hosted product direction lives in the repository [product plan](../../SPEC.md). This README documents shipped behavior only.
+
+## Current behavior and limits
+
+- One configured Linear user owns the deployment. Other users are rejected before a Conductor request is made.
+- Follow-ups use the same Conductor workspace and session. This implementation does not provide active-turn steering.
+- While work is active, the app retains at most one unsent follow-up. A newer follow-up replaces the older pending one.
+- Linear receives the start acknowledgement and final response. Incremental semantic progress is not implemented yet.
+- Stop durably cancels the Conductor session and waits for idle. The stopped run does not resume automatically.
+- Per-user Conductor connections, lossless FIFO participation, verified PR artifacts, the GitHub review bridge, native custom-agent Diffs, PostgreSQL, and hosted administration are planned but not implemented here yet.
 
 ## How it works
 
@@ -20,12 +31,12 @@ delivery or cancellation, it reconciles and resumes that work from SQLite.
 
 - A Conductor project and API key
 - Linear workspace admin access
-- Tailscale Funnel
+- A stable public HTTPS origin that forwards to the agent
 - Bun 1.3 or newer
 
-## Tested setup
+## Verified release path
 
-This setup was verified on macOS with Bun 1.3.12 and Tailscale Funnel. The verification covered:
+The source-install path has been verified on macOS with Tailscale Funnel. The verification covered:
 
 - Linear OAuth application creation and installation
 - Public health checks, OAuth callbacks, and Agent Session webhooks
@@ -33,7 +44,7 @@ This setup was verified on macOS with Bun 1.3.12 and Tailscale Funnel. The verif
 - Posting the initial answer and a follow-up into the same Linear Agent Session
 - Opening the signed **Open in Conductor** link in the Conductor desktop app
 
-Cloudflare Tunnel, Linux, Windows, and unattended operation after reboot have not been tested with this agent.
+Other reverse proxies should work when they provide the same stable HTTPS routing. The application itself is a Bun service; the documented end-to-end installation path is macOS.
 
 ## Set up the agent
 
@@ -42,7 +53,7 @@ Cloudflare Tunnel, Linux, Windows, and unattended operation after reboot have no
 ```sh
 git clone https://github.com/kingdomseed/conductor-apps.git
 cd conductor-apps
-bun install
+bun install --frozen-lockfile
 cp apps/linear-agent/.env.example apps/linear-agent/.env
 chmod 600 apps/linear-agent/.env
 cd apps/linear-agent
@@ -140,7 +151,7 @@ curl -sS https://api.conductor.build/v0/projects \
   -H 'Authorization: Bearer YOUR_CONDUCTOR_API_KEY'
 ```
 
-The agent sends these project Git remotes to Linear's `issueRepositorySuggestions` API and creates each workspace in the Conductor project Linear matches to the issue.
+The agent sends the first page of available project Git remotes to Linear's `issueRepositorySuggestions` API and uses the first returned match. The product plan replaces this with complete pagination, access checks, confidence handling, and ambiguity elicitation.
 
 The remaining variables are optional:
 

@@ -7,7 +7,7 @@ import {
   linearFailureBody,
 } from "./writeback.ts";
 
-/** Cap cross-run provision concurrency during boot recovery (SPEC §6.9). */
+/** Cap cross-run provisioning concurrency during boot recovery. */
 const BOOT_RECOVERY_CONCURRENCY = 3;
 
 function runInBackground(operation: Promise<void>): void {
@@ -51,7 +51,7 @@ function runBoundedPool(tasks: Array<() => Promise<void>>, concurrency: number):
 /**
  * On boot: mark interrupted create-window runs ambiguous, resume un-provisioned
  * runs, re-activate ready/complete runs stuck with a sent turn, and dispatch
- * durable pending follow-ups on complete runs (SPEC §6.9).
+ * durable pending follow-ups on complete runs.
  */
 export function recoverOnBoot(ctx: AppContext): {
   ambiguous: number;

@@ -49,7 +49,7 @@ function isStopRequest(
 
 /**
  * Handle AgentSessionEvent `prompted`: owner binding, stop commands, queue or
- * dispatch follow-up turns (SPEC §6.5, §8.1).
+ * dispatch follow-up turns.
  */
 export function handlePrompted(
   ctx: AppContext,
@@ -238,7 +238,7 @@ export function handlePrompted(
     event.agentSessionId,
   );
 
-  // Queue-depth 1 pending turn (SPEC §8.1). Newer owner prompt replaces unsent.
+  // The current queue retains one pending turn; a newer owner prompt replaces it.
   if (isFollowupQueuePhase(run.phase) || activeTurn !== null) {
     // Not ready for immediate dispatch — persist and wait for active turn to finish.
     // If still provisioning (no active turn yet), keep provisioning; pending fires later.

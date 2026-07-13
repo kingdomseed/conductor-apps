@@ -49,7 +49,7 @@ function headerGet(headers: Headers): { get(name: string): string | null } {
 }
 
 /**
- * POST /webhooks/linear — verify, audit, enqueue, respond fast (SPEC §6.1).
+ * Verify, audit, and enqueue a Linear webhook before responding quickly.
  */
 export async function handleLinearWebhook(
   ctx: AppContext,

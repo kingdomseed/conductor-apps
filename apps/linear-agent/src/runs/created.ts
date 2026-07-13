@@ -13,7 +13,7 @@ function runInBackground(operation: Promise<void>): void {
 /**
  * Handle AgentSessionEvent `created`: claim + enqueue provisioning.
  * Fast path only — no Linear GraphQL or Conductor I/O in the synchronous
- * critical section after claim (SPEC §6.1–6.2). Launch-validity readback runs
+ * critical section after claim. Launch-validity readback runs
  * inside provisionRun.
  */
 export async function handleCreated(
@@ -23,7 +23,7 @@ export async function handleCreated(
   const eventKey = `created:${event.agentSessionId}`;
   const prior = ctx.repos.processedEvents.getOutcome(event.organizationId, eventKey);
   if (prior !== null) {
-    // Duplicate delivery for an incomplete run re-enqueues recovery (SPEC §6.8).
+    // Duplicate delivery for an incomplete run re-enqueues recovery.
     const existing = ctx.repos.runs.getRun(event.organizationId, event.agentSessionId);
     if (
       existing !== null &&
@@ -75,7 +75,7 @@ export async function handleCreated(
         outcome,
         ctx.now(),
       );
-      // Visible outcome for rejected created (SPEC §8.2) when we have an install.
+      // Emit a visible outcome for a rejected creation when an installation exists.
       if (installation !== null) {
         enqueueOwnerRejection(ctx, event.organizationId, event.agentSessionId, eventKey);
       }

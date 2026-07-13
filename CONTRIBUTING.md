@@ -1,14 +1,24 @@
 # Contributing
 
+## Documentation sources
+
+- `SPEC.md` owns Linear product direction and planned behavior.
+- `apps/linear-agent/README.md` owns current Linear Agent setup and implemented behavior.
+- `apps/conductor-cli/README.md` owns the CLI command and installation reference.
+- `docs/conductor-cloud/` owns CLI verification and release operations.
+
+Do not describe planned behavior as implemented. Update the owning document instead of
+copying the same reference material into another README.
+
 ## Quality bar
 
 - TypeScript with `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes`.
-- No `any`, no non-null assertions, no `as` type assertions — parse with Zod at boundaries instead.
-- Zod validates webhook bodies, OAuth responses, Conductor/Linear API responses, routing markers, and env config only. Domain code does not hand-walk unknown JSON.
+- Avoid unsafe `any`, non-null assertions, and unchecked casts in production code. Parse external data with Zod at boundaries.
+- Validate untrusted HTTP, webhook, provider, CLI, and configuration input at its boundary. Domain code does not hand-walk unknown JSON.
 - Exhaustive `switch` over unions and enums with a `never` default check.
-- Imports stay at the top of the file; no inline or dynamic imports.
-- Keep source files under ~500 lines. Do not mix ingress, orchestration, and persistence in one module.
-- Public functions in `db/`, `domain/`, `outbox/`, `routing/`, and `prompt/` need unit tests. End-to-end scenarios use local HTTP doubles.
+- Runtime imports stay at the top of the file. Use dynamic imports only when tooling or lazy loading requires them.
+- Keep production source modules under ~500 lines. Do not mix ingress, orchestration, and persistence in one module.
+- Test behavior at external, persistence, recovery, and domain boundaries. End-to-end scenarios use local HTTP doubles.
 
 ## Verify before you push
 

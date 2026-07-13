@@ -18,7 +18,7 @@ import type {
   LinearViewerIdentity,
 } from "./schemas.ts";
 
-/** Refresh when expiry is within this window (SPEC §7). */
+/** Refresh when expiry is within this window. */
 export const TOKEN_REFRESH_SKEW_MS = 5 * 60 * 1_000;
 
 export class LinearTokenError extends Error {

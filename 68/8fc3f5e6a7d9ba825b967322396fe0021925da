@@ -1,0 +1,38 @@
+apps/conductor-cli/src/program.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 16,34-39,147-149,233,251,267-275,277-278
+  s_10227804c48f8c::t_a58d716c6954b5 67-73
+packages/conductor-client/test/client.test.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 10-15,63-74,169,176,220
+apps/conductor-cli/test/pagination.test.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 6-17
+scripts/conductor-cloud/build-release.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 149,151-158,160-165,204-227
+  s_10227804c48f8c::t_a58d716c6954b5 17
+  s_10227804c48f8c::t_375d9fa751fad2 228-229
+apps/conductor-cli/test/program.test.ts
+  s_10227804c48f8c::t_8f453b8bece292 126
+  s_10227804c48f8c::t_210a2688fd4ba7 109-125,127-134
+scripts/conductor-cloud/build-release.test.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 5-8,12-41
+packages/conductor-client/src/schemas.ts
+  s_10227804c48f8c::t_210a2688fd4ba7 110-113,117,123-137,140
+apps/conductor-cli/src/pagination.ts
+  s_10227804c48f8c::t_8f453b8bece292 27
+  s_10227804c48f8c::t_210a2688fd4ba7 8,26,28-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "688fc3f5e6a7d9ba825b967322396fe0021925da",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

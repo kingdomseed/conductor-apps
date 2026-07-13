@@ -225,7 +225,6 @@ LINEAR_WEBHOOK_SIGNING_SECRET
 LINEAR_ORGANIZATION_ID
 LINEAR_OWNER_USER_ID
 CONDUCTOR_API_KEY
-CONDUCTOR_PROJECT_ID          # REQUIRED — no default project id (audit fix)
 ROUTING_MARKER_SIGNING_SECRET # ≥ 32 bytes
 TOKEN_ENCRYPTION_KEY          # ≥ 32 bytes; encrypts Linear tokens at rest
 PUBLIC_BASE_URL               # https:// required outside loopback
@@ -289,7 +288,7 @@ v1 must send Conductor a concise, human-quality Markdown prompt:
 Written for a stranger with a Conductor account and Linear admin rights. Sections:
 
 1. **What this is** — one paragraph + the delegate→work→respond loop.
-2. **Prerequisites** — Conductor account + API key + project id; Linear admin;
+2. **Prerequisites** — Conductor account + API key; Linear admin;
    a public HTTPS URL (two recipes: Tailscale Funnel, Cloudflare Tunnel).
 3. **Install in ~15 minutes** — numbered: deploy server → create Linear OAuth app
    from `linear-oauth-manifest.template.json` (placeholders only; Agent session

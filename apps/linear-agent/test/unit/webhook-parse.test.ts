@@ -13,7 +13,10 @@ describe("webhook parse", () => {
       agentSession: {
         id: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
         creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-        issue: { identifier: "TOM-65" },
+        issue: {
+          id: "issue-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          identifier: "TOM-65",
+        },
         extraNoise: true,
       },
       unexpectedTopLevel: 1,
@@ -28,6 +31,7 @@ describe("webhook parse", () => {
       webhookTimestamp: 1_720_000_000_000,
       agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueId: "issue-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       issueIdentifier: "TOM-65",
       promptContext: '<issue identifier="TOM-65"><title>Smoke</title></issue>',
     });
@@ -62,6 +66,7 @@ describe("webhook parse", () => {
       webhookTimestamp: 1_720_000_000_100,
       agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueId: null,
       issueIdentifier: null,
       promptContext: null,
       agentActivityId: "act-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
@@ -101,6 +106,7 @@ describe("webhook parse", () => {
       webhookTimestamp: 1_720_000_000_200,
       agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueId: null,
       issueIdentifier: null,
       promptContext: null,
       agentActivityId: "act-bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
@@ -136,6 +142,7 @@ describe("webhook parse", () => {
       webhookTimestamp: 1_720_000_000_300,
       agentSessionId: "as-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       creatorId: "user-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      issueId: null,
       issueIdentifier: null,
       promptContext: null,
       agentActivityId: "act-cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",

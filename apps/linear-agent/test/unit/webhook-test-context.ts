@@ -40,7 +40,6 @@ function stubConfig(): AppConfig {
     linearOrganizationId: "org-1",
     linearOwnerUserId: "user-owner",
     conductorApiKey: "ckey",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",

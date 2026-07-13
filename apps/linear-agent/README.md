@@ -110,7 +110,6 @@ Use one result for `ROUTING_MARKER_SIGNING_SECRET` and the other for `TOKEN_ENCR
 | `LINEAR_ORGANIZATION_ID` | Linear organization UUID from the query below |
 | `LINEAR_OWNER_USER_ID` | Linear user UUID from the query below |
 | `CONDUCTOR_API_KEY` | Conductor API key |
-| `CONDUCTOR_PROJECT_ID` | Conductor project UUID |
 | `ROUTING_MARKER_SIGNING_SECRET` | First generated secret |
 | `TOKEN_ENCRYPTION_KEY` | Second generated secret |
 | `PUBLIC_BASE_URL` | HTTPS origin from step 2 |
@@ -132,7 +131,7 @@ curl -sS https://api.linear.app/graphql \
 
 Set `LINEAR_OWNER_USER_ID` to `viewer.id` and `LINEAR_ORGANIZATION_ID` to `viewer.organization.id`.
 
-#### Find the Conductor project ID
+#### Confirm Conductor project access
 
 Replace `YOUR_CONDUCTOR_API_KEY` in this command:
 
@@ -141,7 +140,7 @@ curl -sS https://api.conductor.build/v0/projects \
   -H 'Authorization: Bearer YOUR_CONDUCTOR_API_KEY'
 ```
 
-Choose the project that should receive Linear workspaces and copy its `id` to `CONDUCTOR_PROJECT_ID`.
+The agent sends these project Git remotes to Linear's `issueRepositorySuggestions` API and creates each workspace in the Conductor project Linear matches to the issue.
 
 The remaining variables are optional:
 

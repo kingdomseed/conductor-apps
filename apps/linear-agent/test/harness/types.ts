@@ -32,6 +32,12 @@ export type LinearTokenRefreshRecord = {
   receivedAt: number;
 };
 
+export type LinearRepositorySuggestionRecord = {
+  repositoryFullName: string;
+  hostname: string;
+  confidence: number;
+};
+
 export type FakeAgentSession = {
   status: string;
   dismissedAt?: string | null;
@@ -83,6 +89,8 @@ export type ScenarioScript = {
   currentAgentSession?: FakeAgentSession | null;
   /** External links already on the Agent Session (marker recovery). */
   externalLinks?: Array<{ label: string; url: string }>;
+  /** Repository suggestions returned by Linear for issue/project routing. */
+  repositorySuggestions?: LinearRepositorySuggestionRecord[];
   /** Force GraphQL to reject the first N requests with HTTP 401. */
   graphqlUnauthorizedRemaining?: number;
   /** Park Linear AgentActivity creation until released. */
@@ -118,6 +126,7 @@ export type HarnessIdentity = {
   ownerConductorUserId: string;
   appUserId: string;
   projectId: string;
+  projectGitRemote: string;
   workspaceId: string;
   sessionId: string;
   deepLink: string;

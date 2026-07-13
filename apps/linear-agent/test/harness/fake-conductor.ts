@@ -70,6 +70,25 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         });
       }
 
+      if (request.method === "GET" && url.pathname === "/v0/projects") {
+        return Response.json({
+          data: [
+            {
+              id: identity.projectId,
+              name: "tome_keeper",
+              gitRemote: identity.projectGitRemote,
+            },
+            {
+              id: "proj-mythic",
+              name: "MythicGME2e",
+              gitRemote: "https://github.com/jason-holt-digital/mythicgme2e",
+            },
+          ],
+          offset: 0,
+          hasMore: false,
+        });
+      }
+
       if (request.method === "POST" && url.pathname === "/v0/workspaces") {
         if (script.createWorkspaceGate !== undefined) {
           await script.createWorkspaceGate.wait();

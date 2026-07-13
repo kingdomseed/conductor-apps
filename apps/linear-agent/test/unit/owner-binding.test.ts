@@ -29,6 +29,7 @@ function stubRun(overrides: Partial<Run> = {}): Run {
     workspaceId: "ws",
     conductorSessionId: "cs",
     conductorDeepLink: "https://conductor.build/x",
+    issueId: null,
     issueIdentifier: "TOM-1",
     promptContext: "ctx",
     createCalls: 1,

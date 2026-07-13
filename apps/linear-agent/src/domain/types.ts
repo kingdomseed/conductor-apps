@@ -10,6 +10,7 @@ export type Run = {
   workspaceId: string | null;
   conductorSessionId: string | null;
   conductorDeepLink: string | null;
+  issueId: string | null;
   issueIdentifier: string | null;
   promptContext: string | null;
   createCalls: number;

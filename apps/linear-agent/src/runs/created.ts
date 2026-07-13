@@ -95,6 +95,7 @@ export async function handleCreated(
     ownerLinearUserId: event.creatorId,
     ownerConductorUserId: ctx.conductorOwnerUserId,
     promptContext: event.promptContext,
+    issueId: event.issueId,
     issueIdentifier: event.issueIdentifier,
     now: ctx.now(),
   });

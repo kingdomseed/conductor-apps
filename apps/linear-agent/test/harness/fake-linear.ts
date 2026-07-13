@@ -193,6 +193,22 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
       });
     }
 
+    if (query.includes("ConductorAppsIssueRepositorySuggestions")) {
+      return Response.json({
+        data: {
+          issueRepositorySuggestions: {
+            suggestions: script.repositorySuggestions ?? [
+              {
+                repositoryFullName: "jason-holt-digital/tome_keeper",
+                hostname: "github.com",
+                confidence: 0.99,
+              },
+            ],
+          },
+        },
+      });
+    }
+
     if (
       query.includes("query ConductorAppsAgentSession") ||
       (query.includes("ConductorAppsAgentSession") &&

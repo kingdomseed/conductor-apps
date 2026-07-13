@@ -77,7 +77,6 @@ const envSchema = z.object({
   LINEAR_ORGANIZATION_ID: nonEmptyString,
   LINEAR_OWNER_USER_ID: nonEmptyString,
   CONDUCTOR_API_KEY: nonEmptyString,
-  CONDUCTOR_PROJECT_ID: nonEmptyString,
   ROUTING_MARKER_SIGNING_SECRET: secretAtLeast32Bytes,
   TOKEN_ENCRYPTION_KEY: secretAtLeast32Bytes,
   PUBLIC_BASE_URL: publicBaseUrlSchema,
@@ -106,7 +105,6 @@ export type AppConfig = {
   linearOrganizationId: string;
   linearOwnerUserId: string;
   conductorApiKey: string;
-  conductorProjectId: string;
   routingMarkerSigningSecret: string;
   tokenEncryptionKey: string;
   publicBaseUrl: string;
@@ -168,7 +166,6 @@ export function loadConfig(
     linearOrganizationId: raw.LINEAR_ORGANIZATION_ID,
     linearOwnerUserId: raw.LINEAR_OWNER_USER_ID,
     conductorApiKey: raw.CONDUCTOR_API_KEY,
-    conductorProjectId: raw.CONDUCTOR_PROJECT_ID,
     routingMarkerSigningSecret: raw.ROUTING_MARKER_SIGNING_SECRET,
     tokenEncryptionKey: raw.TOKEN_ENCRYPTION_KEY,
     publicBaseUrl: raw.PUBLIC_BASE_URL.replace(/\/$/, ""),

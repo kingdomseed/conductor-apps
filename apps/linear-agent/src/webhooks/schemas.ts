@@ -49,6 +49,7 @@ export const agentSessionEventWebhookSchema = z.object({
     creatorId: nullableString,
     issue: z
       .object({
+        id: z.string().min(1).optional(),
         identifier: z.string().min(1).optional(),
       })
       .nullish()
@@ -57,6 +58,7 @@ export const agentSessionEventWebhookSchema = z.object({
           return null;
         }
         return {
+          id: issue.id ?? null,
           identifier: issue.identifier ?? null,
         };
       }),
@@ -76,6 +78,7 @@ export type ParsedAgentSessionEvent =
       webhookTimestamp: number;
       agentSessionId: string;
       creatorId: string | null;
+      issueId: string | null;
       issueIdentifier: string | null;
       promptContext: string | null;
     }
@@ -88,6 +91,7 @@ export type ParsedAgentSessionEvent =
       webhookTimestamp: number;
       agentSessionId: string;
       creatorId: string | null;
+      issueId: string | null;
       issueIdentifier: string | null;
       promptContext: string | null;
       agentActivityId: string;
@@ -104,6 +108,7 @@ export type ParsedAgentSessionEvent =
       webhookTimestamp: number;
       agentSessionId: string;
       creatorId: string | null;
+      issueId: string | null;
       issueIdentifier: string | null;
       promptContext: string | null;
       agentActivityId: string | null;

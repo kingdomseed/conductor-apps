@@ -446,6 +446,27 @@ describe("Conductor Cloud quality guards", () => {
     expect(() =>
       validateReleasePolicy(
         workflow.replace(
+          "needs: [prepare, sign-and-notarize]",
+          "needs: [sign-and-notarize, prepare]",
+        ),
+        documentation.replace(
+          "restrict deployment branches to\n`main` only",
+          "restrict deployment branches to `main` only",
+        ),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateReleasePolicy(
+        workflow.replace(
+          "needs: [prepare, sign-and-notarize]",
+          "needs: [prepare, prepare]",
+        ),
+        documentation,
+      ),
+    ).toThrow("publish job must depend on");
+    expect(() =>
+      validateReleasePolicy(
+        workflow.replace(
           "    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.publish == 'true'",
           "    if: true",
         ),

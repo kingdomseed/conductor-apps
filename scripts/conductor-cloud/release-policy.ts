@@ -114,7 +114,7 @@ export function validateReleasePolicy(workflow: string, documentation: string): 
     );
   }
 
-  if (!documentation.includes("restrict deployment branches to\n`main` only")) {
+  if (!/restrict deployment branches to\s+`main` only/.test(documentation)) {
     throw new Error("Release documentation must require a main-only environment policy.");
   }
 }
@@ -168,8 +168,15 @@ function requireNeeds(job: Mapping, expected: readonly string[], jobName: string
   const actual = typeof value === "string" ? [value] : value;
   if (
     !Array.isArray(actual) ||
+    !actual.every((dependency): dependency is string => typeof dependency === "string")
+  ) {
+    throw new Error(`Release ${jobName} job must depend on ${expected.join(", ")}.`);
+  }
+  const actualSet = new Set(actual);
+  if (
     actual.length !== expected.length ||
-    actual.some((dependency, index) => dependency !== expected[index])
+    actualSet.size !== actual.length ||
+    expected.some((dependency) => !actualSet.has(dependency))
   ) {
     throw new Error(`Release ${jobName} job must depend on ${expected.join(", ")}.`);
   }

@@ -15,7 +15,7 @@ or fall back to local state.
 
 ## Install
 
-Install the published package with Bun:
+After publication, install the package with Bun:
 
 ```sh
 bun add --global conductor-cloud

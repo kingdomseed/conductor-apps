@@ -25,6 +25,22 @@ export function validateReleasePolicy(workflow: string, documentation: string): 
   if (!releaseStep.includes("GH_REPO: $" + "{{ github.repository }}")) {
     throw new Error("Release publish job must bind gh to github.repository.");
   }
+  if (releaseStep.includes("release/*")) {
+    throw new Error("Release publish job must not upload release/*.");
+  }
+  const publicArtifacts = [
+    "release/conductor-cloud-darwin-arm64.zip",
+    "release/conductor-cloud-darwin-x64.zip",
+    "release/conductor-cloud-linux-arm64",
+    "release/conductor-cloud-linux-x64-baseline",
+    "release/conductor-cloud-npm.tgz",
+    "release/checksums.sha256",
+  ];
+  for (const artifact of publicArtifacts) {
+    if (!releaseStep.includes(artifact)) {
+      throw new Error(`Release publish job must upload ${artifact}.`);
+    }
+  }
   if (!documentation.includes("restrict deployment branches to\n`main` only")) {
     throw new Error("Release documentation must require a main-only environment policy.");
   }

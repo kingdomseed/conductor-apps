@@ -61,7 +61,7 @@ for architecture in arm64 x64; do
     exit 3
   fi
 
-  cp "${source_path}" "${signed_path}"
+  /usr/bin/install -m 0755 "${source_path}" "${signed_path}"
   codesign \
     --deep \
     --force \
@@ -79,6 +79,7 @@ for architecture in arm64 x64; do
     --team-id "${APPLE_NOTARY_TEAM_ID}" \
     --wait
   spctl --assess --type execute --verbose=2 "${signed_path}"
+  rm -f "${signed_path}"
 done
 
 echo "Signed and notarized Darwin archives are in ${output_directory}."

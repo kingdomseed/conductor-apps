@@ -126,7 +126,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
         run: >-
-          gh release create "conductor-cloud-v${VERSION}" release/*
+          gh release create "conductor-cloud-v${VERSION}"
+          release/conductor-cloud-darwin-arm64.zip
+          release/conductor-cloud-darwin-x64.zip
+          release/conductor-cloud-linux-arm64
+          release/conductor-cloud-linux-x64-baseline
+          release/conductor-cloud-npm.tgz
+          release/checksums.sha256
           --target "${GITHUB_SHA}"
           --title "conductor-cloud ${VERSION}"
           --generate-notes

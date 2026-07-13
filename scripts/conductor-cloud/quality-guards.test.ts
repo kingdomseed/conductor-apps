@@ -27,6 +27,7 @@ import { createCoverageReport } from "./openapi-coverage.ts";
 import { validateReleasePolicy } from "./release-policy.ts";
 import {
   findForbiddenProofValues,
+  findSecretKinds,
   isPathInsideRoot,
   isRedactedProofValue,
 } from "./secret-scan.ts";
@@ -78,6 +79,18 @@ describe("Conductor Cloud quality guards", () => {
         rawBody: { secret: true },
       }),
     ).toThrow("email, rawBody");
+  });
+
+  test("secret scanning recognizes the full Conductor key alphabet", () => {
+    expect(findSecretKinds(`sk_${"a".repeat(32)}`)).toContain("conductor-api-key");
+    expect(findSecretKinds(`sk_${"a".repeat(15)}-${"b".repeat(15)}_`)).toContain(
+      "conductor-api-key",
+    );
+    expect(findSecretKinds(`sk_${"A_b-".repeat(10)}`)).toContain("conductor-api-key");
+    expect(findSecretKinds("sk_not_safe")).not.toContain("conductor-api-key");
+    expect(findSecretKinds(`sk_${"a".repeat(16)}.${"b".repeat(16)}`)).not.toContain(
+      "conductor-api-key",
+    );
   });
 
   test("proof finalizer rejects empty blockers and invalid evidence metadata", () => {
@@ -397,6 +410,10 @@ describe("Conductor Cloud quality guards", () => {
         '{TMPDIR:-/tmp}}/conductor-cloud-signing.XXXXXX"',
     );
     expect(script).toContain('chmod 700 "$' + '{signing_temp_directory}"');
+    expect(script).toContain(
+      '/usr/bin/install -m 0755 "$' + '{source_path}" "$' + '{signed_path}"',
+    );
+    expect(script).toContain('rm -f "$' + '{signed_path}"');
     expect(script).toContain('rm -rf "$' + '{signing_temp_directory}"');
   });
 
@@ -441,6 +458,15 @@ describe("Conductor Cloud quality guards", () => {
         documentation,
       ),
     ).toThrow("bind gh to github.repository");
+    expect(() =>
+      validateReleasePolicy(
+        workflow.replace(
+          "          release/conductor-cloud-darwin-arm64.zip\n",
+          "          release/*\n",
+        ),
+        documentation,
+      ),
+    ).toThrow("must not upload release/*");
   });
 });
 

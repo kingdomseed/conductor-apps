@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/.context/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

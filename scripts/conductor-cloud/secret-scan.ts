@@ -14,7 +14,10 @@ interface Finding {
 }
 
 const secretPatterns: readonly SecretPattern[] = [
-  { name: "conductor-api-key", expression: new RegExp(`sk_${"[A-Za-z0-9]"}{32,}`, "g") },
+  {
+    name: "conductor-api-key",
+    expression: new RegExp(`sk_${"[A-Za-z0-9_-]"}{32,}`, "g"),
+  },
   {
     name: "github-token",
     expression: new RegExp(`gh[pousr]_${"[A-Za-z0-9]"}{30,}`, "g"),
@@ -30,6 +33,17 @@ const secretPatterns: readonly SecretPattern[] = [
     expression: new RegExp(`-----BE${"GIN "}(?:RSA |EC |OPENSSH )?PRIVATE KEY-----`, "g"),
   },
 ];
+
+export function findSecretKinds(text: string): readonly string[] {
+  const kinds: string[] = [];
+  for (const pattern of secretPatterns) {
+    pattern.expression.lastIndex = 0;
+    if (pattern.expression.test(text)) {
+      kinds.push(pattern.name);
+    }
+  }
+  return kinds;
+}
 
 const forbiddenProofKeys = new Set([
   "apikey",
@@ -145,11 +159,8 @@ async function scanFile(path: string, proofRoot?: string): Promise<readonly Find
   const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   const displayPath = relative(repoRoot, path) || path;
   const findings: Finding[] = [];
-  for (const pattern of secretPatterns) {
-    pattern.expression.lastIndex = 0;
-    if (pattern.expression.test(text)) {
-      findings.push({ path: displayPath, kind: pattern.name });
-    }
+  for (const kind of findSecretKinds(text)) {
+    findings.push({ path: displayPath, kind });
   }
 
   if (proofRoot && isPathInsideRoot(path, proofRoot) && extname(path) === ".json") {

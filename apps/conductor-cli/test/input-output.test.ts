@@ -101,7 +101,11 @@ describe("diagnostic redaction", () => {
         prompt: "private prompt",
         query: "SELECT private_data",
         token: "ordinary-looking-token-value",
+        api_key: "underscore-api-key",
+        accessToken: "camel-access-token",
+        client_secret: "underscore-client-secret",
         safe: "visible",
+        public_key: "public-value",
       },
       env: { MY_SECRET: "ordinary-environment-value" },
       environment: { group: { ANOTHER_SECRET: "nested-environment-value" } },
@@ -126,6 +130,9 @@ describe("diagnostic redaction", () => {
     expect(serialized).not.toContain("private prompt");
     expect(serialized).not.toContain("SELECT private_data");
     expect(serialized).not.toContain("ordinary-looking-token-value");
+    expect(serialized).not.toContain("underscore-api-key");
+    expect(serialized).not.toContain("camel-access-token");
+    expect(serialized).not.toContain("underscore-client-secret");
     expect(serialized).not.toContain("private message");
     expect(serialized).not.toContain("ordinary-environment-value");
     expect(serialized).not.toContain("nested-environment-value");
@@ -135,7 +142,7 @@ describe("diagnostic redaction", () => {
         details: {
           status: "failed",
           count: 2,
-          nested: { safe: "visible" },
+          nested: { safe: "visible", public_key: "public-value" },
           env: { MY_SECRET: "[REDACTED]" },
           environment: { group: { ANOTHER_SECRET: "[REDACTED]" } },
           items: [{ id: "event_123" }],

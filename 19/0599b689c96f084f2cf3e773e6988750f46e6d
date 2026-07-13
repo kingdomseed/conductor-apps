@@ -1,0 +1,20 @@
+apps/conductor-cli/test/program-framework.test.ts
+  s_10227804c48f8c::t_596eb5dcf0c54e 1-100,125-212
+  s_10227804c48f8c::t_c2da75bc113bd6 101-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "190599b689c96f084f2cf3e773e6988750f46e6d",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

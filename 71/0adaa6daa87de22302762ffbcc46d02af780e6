@@ -1,0 +1,26 @@
+scripts/conductor-cloud/finalize-proof.ts
+  s_10227804c48f8c::t_0575298a5aa7e6 52-54,195-199,222-232,234,236,248
+  s_10227804c48f8c::t_5dc0d6e43a593b 233,235,237-245,247,249
+  s_10227804c48f8c::t_7e70d10cb4749f 246
+  s_10227804c48f8c::t_be19bf231cb704 250
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_5fbdbbb592cf53 13
+  s_10227804c48f8c::t_0575298a5aa7e6 8,81-108
+  s_10227804c48f8c::t_98c8e2e3996ff8 109-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "710adaa6daa87de22302762ffbcc46d02af780e6",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

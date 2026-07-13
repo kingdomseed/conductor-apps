@@ -1,0 +1,24 @@
+apps/conductor-cli/src/output.ts
+  s_14a6fb0d9f19b1::t_b5818358f2bc68 192
+scripts/conductor-cloud/fake-acceptance.ts
+  s_14a6fb0d9f19b1::t_b5818358f2bc68 222-226,228-230
+apps/conductor-cli/test/input-output.test.ts
+  s_14a6fb0d9f19b1::t_b5818358f2bc68 214-234,237-238
+  s_14a6fb0d9f19b1::t_5fea86c747ec14 235-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "d8ce563db4f2640ad2d6862a6d9dbaa9073db8d0",
+  "prompts": {},
+  "sessions": {
+    "s_14a6fb0d9f19b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f5a00-61f3-7d42-9bf7-647458db7241",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+apps/conductor-cli/src/program.ts
+  s_10227804c48f8c::t_10942516fdf72e 154-155,157-170,174-182,184-185,187-202,204-212
+  s_10227804c48f8c::t_55f8240a510d5c 156,183,186,203
+  s_10227804c48f8c::t_80b7df77140948 213
+apps/conductor-cli/src/polling.ts
+  s_10227804c48f8c::t_476a54352f9616 117-118,162,166-171,173-180
+  s_10227804c48f8c::t_d3cd2af037036b 165
+  s_10227804c48f8c::t_22769f6c8ad9c6 158,172
+apps/conductor-cli/src/input.ts
+  s_10227804c48f8c::t_722d29eaa04efa 1,9-16
+apps/conductor-cli/test/input-output.test.ts
+  s_10227804c48f8c::t_722d29eaa04efa 7,28-37
+  s_10227804c48f8c::t_20264578cff69a 38-39
+apps/conductor-cli/test/recovery-correlation.test.ts
+  s_10227804c48f8c::t_4f6720d3f0add4 21,34-44,46-161
+apps/conductor-cli/src/commands/run.ts
+  s_10227804c48f8c::t_1783fdf84abfea 61
+  s_10227804c48f8c::t_722d29eaa04efa 9
+scripts/conductor-cloud/fake-api.ts
+  s_10227804c48f8c::t_ffabf65c9f5da7 159-161,170-173,177,196-198,220-229
+  s_10227804c48f8c::t_6e7a7d90430f37 230
+apps/conductor-cli/test/program.test.ts
+  s_10227804c48f8c::t_0ac183315d8411 47-57,61-82
+  s_10227804c48f8c::t_6b56075f0678a5 58-60
+  s_10227804c48f8c::t_722d29eaa04efa 289-333
+apps/conductor-cli/src/commands/messages.ts
+  s_10227804c48f8c::t_722d29eaa04efa 3,139
+scripts/conductor-cloud/fake-acceptance.ts
+  s_10227804c48f8c::t_f88d09af1ab7f0 147,149,153-155,157,159,162-164
+  s_10227804c48f8c::t_1783fdf84abfea 137-144
+  s_10227804c48f8c::t_722d29eaa04efa 216-220
+  s_10227804c48f8c::t_0ac183315d8411 145-146,148,150-152,156,158,160-161,165
+  s_10227804c48f8c::t_c20cc1bdd8e1a3 166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "3d2fc213b67b9254e07b6e2bc487d60c60eb4f3a",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

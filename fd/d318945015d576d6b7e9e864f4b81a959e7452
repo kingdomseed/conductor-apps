@@ -1,0 +1,195 @@
+apps/linear-agent/src/runs/control-worker.ts
+  s_e4a45f2f832268::t_2f50ab89ceea12 10,149
+  s_e4a45f2f832268::t_13468f7faddfc4 1-5,292
+  s_e4a45f2f832268::t_6219bfa1ca15ad 12
+  s_e4a45f2f832268::t_134fe73bed864d 27,109-112,156,244
+  s_e4a45f2f832268::t_e85d6f5fdadd63 177-179,209-211,251-253,295-297
+  s_e4a45f2f832268::t_736c92b5b1f513 150-151,310
+  s_e4a45f2f832268::t_db2c5b2e5977f3 6,8-9,11,13-26,28-93,97-100,104-108,113-148,152-155,157-161,166-167,169-176,180-208,212-227,231-243,245-250,254-270,274-291,293-294,298-309,311-314,318-326
+  s_e4a45f2f832268::t_87c74b60920c44 271-273
+  s_e4a45f2f832268::t_046d0f2d54335e 7,162-165,168
+  s_e4a45f2f832268::t_22879223f1fe2e 228-230,315-317
+  s_e4a45f2f832268::t_a3ccacce1fe8f5 94-96,101-103
+apps/linear-agent/README.md
+  s_e4a45f2f832268::t_a27cf31d2e2e09 14-18,215-218
+SPEC.md
+  s_e4a45f2f832268::t_947e2c2480381d 122
+  s_e4a45f2f832268::t_a27cf31d2e2e09 123-126,132-133,167-169,195-200,205-209
+  s_e4a45f2f832268::t_a9246f4f01294f 210-212
+apps/linear-agent/test/scenarios/outbox-shutdown-timeout.test.ts
+  s_e4a45f2f832268::t_9b2f7b84f2d32a 3-4,42-55,57-75,80-86,145-148
+  s_e4a45f2f832268::t_3c3719ed5ad9ff 56,76-79,87-127,130-144,150
+  s_e4a45f2f832268::t_a2d5ca42452261 2
+  s_e4a45f2f832268::t_dee5668235d943 128-129
+  s_e4a45f2f832268::t_cf2c443cf1ae68 1,5-41,149,151-154
+apps/linear-agent/test/harness/app.ts
+  s_e4a45f2f832268::t_0e2a007020000e 191,202,215,224,249
+  s_e4a45f2f832268::t_8f1ac51dccb831 71-72,129-133,241-245
+apps/linear-agent/src/outbox/outbox.ts
+  s_e4a45f2f832268::t_a4461f099ae6ad 150-177
+apps/linear-agent/test/scenarios/owner-followup.test.ts
+  s_e4a45f2f832268::t_356c33255bc813 13,20-25,46-47,77,83-90,97-98,108,112-113,116-118
+  s_e4a45f2f832268::t_02c2baa1c4c27f 91-96
+apps/linear-agent/src/runs/provision-target.ts
+  s_e4a45f2f832268::t_60fb97959ca3b4 65,144-146,152-154
+  s_e4a45f2f832268::t_cf61a8a5067099 45-47,63-64
+apps/linear-agent/src/runs/provision.ts
+  s_e4a45f2f832268::t_e02b6f9f901b3e 39-52,62
+  s_e4a45f2f832268::t_0155e2aecb0295 375-380,440
+  s_e4a45f2f832268::t_60fb97959ca3b4 159-161,214-216,244-246,336,353
+  s_e4a45f2f832268::t_134fe73bed864d 17
+apps/linear-agent/src/index.ts
+  s_e4a45f2f832268::t_0e2a007020000e 21-22,54,134,151,168-169,174-176,188
+  s_e4a45f2f832268::t_3dc183d34c7c7a 31,33-39,41-44,154-155,164-167,170,172-173,177,179,181
+  s_e4a45f2f832268::t_4274f7fa53428c 32,40,156-163,171
+  s_e4a45f2f832268::t_8f1ac51dccb831 45-49,64,67
+  s_e4a45f2f832268::t_60fb97959ca3b4 130,184
+.github/workflows/ci.yml
+  s_e4a45f2f832268::t_93b46fb2fcba65 23
+  s_e4a45f2f832268::t_14f6e7b8adbaaf 1-22,24-40
+apps/linear-agent/src/db/runs.ts
+  s_e4a45f2f832268::t_453ce4e2ff48dc 18-23,47-51,281,283-394,469-474
+  s_e4a45f2f832268::t_134fe73bed864d 282
+apps/linear-agent/src/db/turns.ts
+  s_e4a45f2f832268::t_326790994bea18 233,271
+  s_e4a45f2f832268::t_736c92b5b1f513 272-284
+  s_e4a45f2f832268::t_134fe73bed864d 241-245
+  s_e4a45f2f832268::t_c233d4e64efe4b 16-17,47,55-65,174,178,184,193,195,202-232,246-270,322,345-389,444,476-477
+apps/linear-agent/src/runs/poller.ts
+  s_e4a45f2f832268::t_641e7b31d4f5ef 68-70,153-155,188-190,210-214,221-223,294-296
+apps/linear-agent/test/scenarios/rapid-followups.test.ts
+  s_e4a45f2f832268::t_62221897ba6cac 100-101,124,147,149
+apps/linear-agent/src/db/index.ts
+  s_e4a45f2f832268::t_c233d4e64efe4b 19
+  s_e4a45f2f832268::t_453ce4e2ff48dc 14
+apps/linear-agent/src/runs/provision-launch.ts
+  s_e4a45f2f832268::t_7b91f3d791ac13 116-118,181-183
+  s_e4a45f2f832268::t_cf61a8a5067099 41-43,98-100,112-114
+apps/linear-agent/src/runs/index.ts
+  s_e4a45f2f832268::t_134fe73bed864d 28
+  s_e4a45f2f832268::t_0e2a007020000e 2,9,68,72,74,76
+  s_e4a45f2f832268::t_e02b6f9f901b3e 23
+packages/conductor-client/src/schemas.ts
+  s_e4a45f2f832268::t_fe11f4296f0da7 69-75,162-164
+apps/linear-agent/test/scenarios/stop-cancellation.test.ts
+  s_e4a45f2f832268::t_0de1936c64454b 1-192
+apps/linear-agent/test/unit/oauth-overrides.test.ts
+  s_e4a45f2f832268::t_60fb97959ca3b4 99
+apps/linear-agent/src/runs/writeback.ts
+  s_e4a45f2f832268::t_9a3f910f8a00f0 205,242
+apps/linear-agent/src/domain/types.ts
+  s_e4a45f2f832268::t_fe11f4296f0da7 17-22,35-36
+apps/linear-agent/test/scenarios/stop-during-provision.test.ts
+  s_e4a45f2f832268::t_042b40f67fc89c 212
+  s_e4a45f2f832268::t_d8ba30e13895c1 147,149-153,155-211,213-214
+  s_e4a45f2f832268::t_134fe73bed864d 131-133
+  s_e4a45f2f832268::t_046d0f2d54335e 148,154
+  s_e4a45f2f832268::t_7558d6010699cd 85-130,134-146
+apps/linear-agent/src/runs/prompted.ts
+  s_e4a45f2f832268::t_22879223f1fe2e 34-36
+  s_e4a45f2f832268::t_f0c91c31765a0c 65,125-150,174,186,236
+  s_e4a45f2f832268::t_134fe73bed864d 209
+  s_e4a45f2f832268::t_a27cf31d2e2e09 234-235
+apps/linear-agent/src/runs/recovery.ts
+  s_e4a45f2f832268::t_22879223f1fe2e 147-149
+  s_e4a45f2f832268::t_919262c7ab1adb 93,97-106,123-135
+packages/conductor-client/src/client.ts
+  s_e4a45f2f832268::t_f083a48f715cfc 206
+  s_e4a45f2f832268::t_fe11f4296f0da7 3,11,188-205
+  s_e4a45f2f832268::t_cda5fe0b2b72d2 16
+apps/linear-agent/test/unit/db-migrations.test.ts
+  s_e4a45f2f832268::t_48b1af0525c1b9 3,107-161,169-208
+  s_e4a45f2f832268::t_04f4cd50d4a303 162-168
+  s_e4a45f2f832268::t_074e37171e5180 209
+apps/linear-agent/test/unit/provision-target.test.ts
+  s_e4a45f2f832268::t_60fb97959ca3b4 125
+  s_e4a45f2f832268::t_6e61ed5c48c458 258-297
+  s_e4a45f2f832268::t_c66797cf42ff6b 79-84
+apps/linear-agent/src/outbox/worker.ts
+  s_e4a45f2f832268::t_060deb53109b73 9,15-17,26,39-46,108-109,111-113,117-124,129-130,132-138,177,183-207
+  s_e4a45f2f832268::t_71017f323e1b88 32,71-78,90-91,114-116,157-159,163-165
+  s_e4a45f2f832268::t_a4461f099ae6ad 88-89,94,96-99,102-107,110,125-128,131,140-141,145-152,155-156,170,176
+  s_e4a45f2f832268::t_b5f8e7438b6591 208-209
+  s_e4a45f2f832268::t_3c00c3fc32f1d6 139,142-144,172,174-175,178-179
+apps/linear-agent/test/scenarios/stop-command.test.ts
+  s_e4a45f2f832268::t_b9a8e165153d99 178,245-251
+apps/linear-agent/test/unit/domain-turn-status.test.ts
+  s_e4a45f2f832268::t_2f3e2b0525cc80 5-6,9-13,23,25
+apps/linear-agent/test/unit/outbox-worker-failures.test.ts
+  s_e4a45f2f832268::t_8ff9064bc6df63 1-108
+packages/conductor-client/src/index.ts
+  s_e4a45f2f832268::t_11f33af452c281 10,21
+apps/linear-agent/test/harness/types.ts
+  s_e4a45f2f832268::t_cf2c443cf1ae68 88-89
+  s_e4a45f2f832268::t_700dc69ff59f20 92-93
+  s_e4a45f2f832268::t_d8ba30e13895c1 78-79
+  s_e4a45f2f832268::t_8882ffe28d9b11 94-97,108-109
+apps/linear-agent/test/unit/outbox.test.ts
+  s_e4a45f2f832268::t_b9a8e165153d99 10,212-245,251-261
+  s_e4a45f2f832268::t_5d612b95e54ee7 263
+  s_e4a45f2f832268::t_6f3e48c59c4fc6 246-250
+  s_e4a45f2f832268::t_060deb53109b73 262,265-308,310-314,317-318,363-423
+  s_e4a45f2f832268::t_a4461f099ae6ad 264,309,315-316,319-362
+apps/linear-agent/src/db/migrations/003_turn_dispatch_and_cancellation.sql
+  s_e4a45f2f832268::t_fe11f4296f0da7 1-76
+apps/linear-agent/src/runs/turn-dispatch.ts
+  s_e4a45f2f832268::t_134fe73bed864d 13,66,102,216
+  s_e4a45f2f832268::t_2f50ab89ceea12 14,42-43,114-125,127,137-138
+  s_e4a45f2f832268::t_11f33af452c281 113
+  s_e4a45f2f832268::t_62221897ba6cac 161-162,168-176
+  s_e4a45f2f832268::t_6219bfa1ca15ad 1-12,15-41,44-65,67-101,103-112,126,128-136,139,144-160,163-167,177-215,217-218
+  s_e4a45f2f832268::t_e85d6f5fdadd63 140-143
+apps/linear-agent/src/runs/types.ts
+  s_e4a45f2f832268::t_60fb97959ca3b4 38-39
+apps/linear-agent/test/harness/fake-linear.ts
+  s_e4a45f2f832268::t_cf2c443cf1ae68 122-125
+apps/linear-agent/test/harness/fake-conductor.ts
+  s_e4a45f2f832268::t_8882ffe28d9b11 43-44,145-154,157,169-175,180-198,203,207,305
+  s_e4a45f2f832268::t_b9a8e165153d99 55-61,155-156,176-179,204-206,208-209
+  s_e4a45f2f832268::t_700dc69ff59f20 42,158-168,304
+  s_e4a45f2f832268::t_134fe73bed864d 199-202
+  s_e4a45f2f832268::t_d8ba30e13895c1 80-86,93
+apps/linear-agent/test/unit/db-runs.test.ts
+  s_e4a45f2f832268::t_134fe73bed864d 218
+  s_e4a45f2f832268::t_f33c384bee1119 185-217,219-223
+apps/linear-agent/test/scenarios/shutdown-drain.test.ts
+  s_e4a45f2f832268::t_4bed42f43cff04 12,76-83
+  s_e4a45f2f832268::t_0018eaa3c43026 84-85
+  s_e4a45f2f832268::t_938ed053e02508 13-75
+packages/conductor-client/test/client.test.ts
+  s_e4a45f2f832268::t_5894481607557e 332-380
+apps/linear-agent/test/scenarios/stop-during-pending-send.test.ts
+  s_e4a45f2f832268::t_fc8b3f357076e4 107-188
+apps/linear-agent/test/unit/webhook-test-context.ts
+  s_e4a45f2f832268::t_60fb97959ca3b4 94
+apps/linear-agent/test/scenarios/run-control-shutdown-timeout.test.ts
+  s_e4a45f2f832268::t_445dbb48ad2e86 3,337,341
+  s_e4a45f2f832268::t_288f744aefc9c5 1-2,4-336,338-340,342-352
+apps/linear-agent/test/unit/recovery-boot.test.ts
+  s_e4a45f2f832268::t_25f6a6e649b1ae 251-252
+  s_e4a45f2f832268::t_2f3e2b0525cc80 138,145-150,205,212-217,240,247-250
+  s_e4a45f2f832268::t_60fb97959ca3b4 97
+apps/linear-agent/test/unit/owner-binding.test.ts
+  s_e4a45f2f832268::t_c66797cf42ff6b 36-41
+apps/linear-agent/test/unit/db-turns.test.ts
+  s_e4a45f2f832268::t_2c8bb14d246637 70,77-82,171,183,190-196,224,241
+apps/linear-agent/src/domain/turn-status.ts
+  s_e4a45f2f832268::t_fe11f4296f0da7 10,23-24
+  s_e4a45f2f832268::t_134fe73bed864d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "fdd318945015d576d6b7e9e864f4b81a959e7452",
+  "prompts": {},
+  "sessions": {
+    "s_e4a45f2f832268": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56c8-8acb-75b3-91a4-3d29a5dbc3d5",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}

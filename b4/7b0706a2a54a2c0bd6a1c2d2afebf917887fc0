@@ -1,0 +1,29 @@
+scripts/conductor-cloud/example-acceptance.test.ts
+  s_10227804c48f8c::t_46407bfc10edd1 18
+  s_10227804c48f8c::t_7d7a6a7e2f2f05 44-59,61-62,64-73,75-80
+  s_10227804c48f8c::t_bbea7b74082f80 1-17,19-43,60,63,74,81
+scripts/conductor-cloud/example-acceptance.ts
+  s_10227804c48f8c::t_0c55795ae59b71 81,84,106,109
+  s_10227804c48f8c::t_d7dc5bb2edb02b 5-24,65-66,68,73,76-80,88,90-105,112-116,118-124,127-129,140-149,160,170-172
+  s_10227804c48f8c::t_038f7f68dd8725 173-177
+  s_10227804c48f8c::t_7d7a6a7e2f2f05 151-156
+  s_10227804c48f8c::t_e90b4d3435bcb8 178-180
+apps/conductor-cli/README.md
+  s_10227804c48f8c::t_bb79e7086b2b68 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "b47b0706a2a54a2c0bd6a1c2d2afebf917887fc0",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

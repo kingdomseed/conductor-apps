@@ -1,0 +1,41 @@
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_3e5988d6453d8d 24-28,79-101,162-172
+  s_10227804c48f8c::t_c13bf0a0f83494 173
+scripts/conductor-cloud/build-release.ts
+  s_10227804c48f8c::t_e755a9f865a3d7 8,15,41,198-203,205,217-240
+  s_10227804c48f8c::t_e8c03d63e9f84a 241
+apps/conductor-cli/src/openapi.ts
+  s_10227804c48f8c::t_e755a9f865a3d7 2,17,20,22,25-28,30,32-34
+scripts/conductor-cloud/secret-scan.ts
+  s_10227804c48f8c::t_3e5988d6453d8d 2,94-103,155
+scripts/conductor-cloud/build-release.test.ts
+  s_10227804c48f8c::t_4d27fbee1c2c4c 2-4,9-10,12,14,19-34,41-43
+  s_10227804c48f8c::t_559df9ca373ae0 35-40
+  s_10227804c48f8c::t_15f47a05188a1a 44-45
+scripts/conductor-cloud/finalize-proof.ts
+  s_10227804c48f8c::t_3e5988d6453d8d 12,21-25
+apps/conductor-cli/test/http-integration.test.ts
+  s_10227804c48f8c::t_4d27fbee1c2c4c 109-154,200-211,216-221
+  s_10227804c48f8c::t_66eaf8a886b2be 155-180
+  s_10227804c48f8c::t_31f5f5367f3553 212-215
+packages/conductor-client/src/transport.ts
+  s_10227804c48f8c::t_e755a9f865a3d7 157,163-165,299-304,325-327
+apps/conductor-cli/src/commands/system.ts
+  s_10227804c48f8c::t_e755a9f865a3d7 45-49,94-98,104-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "4f6e57f466facb49863dca5b1a809423f8b7e5f1",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

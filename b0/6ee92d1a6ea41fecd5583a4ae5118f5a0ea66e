@@ -1,0 +1,31 @@
+scripts/conductor-cloud/secret-scan.ts
+  s_10227804c48f8c::t_42393feea9ff09 18-20,37-47,162-163
+  s_10227804c48f8c::t_5a35582c52de9e 17
+scripts/conductor-cloud/quality-guards.test.ts
+  s_10227804c48f8c::t_42393feea9ff09 30,84-85,87-88,90,94-95,413-416,461-469
+  s_10227804c48f8c::t_f6669aabd126c7 86,89,91-93
+scripts/conductor-cloud/release-policy.ts
+  s_10227804c48f8c::t_42393feea9ff09 28-43
+.gitignore
+  s_10227804c48f8c::t_42393feea9ff09 3
+.github/workflows/conductor-cloud-release.yml
+  s_10227804c48f8c::t_42393feea9ff09 129-135
+scripts/conductor-cloud/sign-and-notarize-darwin.sh
+  s_10227804c48f8c::t_42393feea9ff09 64,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "b06ee92d1a6ea41fecd5583a4ae5118f5a0ea66e",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

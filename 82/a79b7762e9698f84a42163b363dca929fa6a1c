@@ -1,0 +1,44 @@
+apps/conductor-cli/test/registry.test.ts
+  s_10227804c48f8c::t_52eac593faa98f 3-5,40,44,49-52,57-77,79-91
+  s_10227804c48f8c::t_e41b67b0d25a08 2
+apps/conductor-cli/src/registry.ts
+  s_10227804c48f8c::t_52eac593faa98f 476-488,492,495-496,500,510,513-520,524-527
+  s_10227804c48f8c::t_16881927580624 498-499,505-509,511-512
+  s_10227804c48f8c::t_f30076a7c79db7 2-5,501-504
+apps/conductor-cli/src/polling.ts
+  s_10227804c48f8c::t_49177e1eae9016 8-12,97-98,100-103,163-172,175-184,188-203,209-223,225
+  s_10227804c48f8c::t_62d3ae8be089e5 173-174,185-187,204-208
+  s_10227804c48f8c::t_afd48deac6e69f 224
+  s_10227804c48f8c::t_5309a6845b69e5 226
+apps/conductor-cli/src/openapi.ts
+  s_10227804c48f8c::t_52eac593faa98f 4-8,26-32,83,90-92,97,101-102,106-113,117-124
+  s_10227804c48f8c::t_c76f3506b41e33 10-19
+  s_10227804c48f8c::t_244a0ed85c87b7 9
+apps/conductor-cli/test/http-integration.test.ts
+  s_10227804c48f8c::t_9b8f04b0cdde0d 346-350
+  s_10227804c48f8c::t_8ebc0c10936267 2,13-81,345,351-365
+  s_10227804c48f8c::t_df721d4bad2538 366-367
+apps/conductor-cli/src/commands/system.ts
+  s_10227804c48f8c::t_52eac593faa98f 54-55
+apps/conductor-cli/src/index.ts
+  s_10227804c48f8c::t_52eac593faa98f 3,9
+apps/conductor-cli/test/recovery-correlation.test.ts
+  s_10227804c48f8c::t_0e663aebca18a5 304,359
+  s_10227804c48f8c::t_95832b7e67cb3e 253-303,305-358,360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "82a79b7762e9698f84a42163b363dca929fa6a1c",
+  "prompts": {},
+  "sessions": {
+    "s_10227804c48f8c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f56fd-3bb8-71b0-8aec-86184334a0a8",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+packages/conductor-client/test/transport.test.ts
+  s_14a6fb0d9f19b1::t_40dd22942ed25a 140-162,170-192,402,404-407
+  s_14a6fb0d9f19b1::t_01a779ef0a88f1 163-169,403
+scripts/conductor-cloud/fake-api.ts
+  s_14a6fb0d9f19b1::t_b39ccb8a7eed96 24-26,285-288
+  s_14a6fb0d9f19b1::t_b3749a632d83c5 21-23,283-284
+apps/conductor-cli/src/polling.ts
+  s_14a6fb0d9f19b1::t_405154589c4d85 3,5,33,57
+  s_14a6fb0d9f19b1::t_d64532f400d357 16,38,45-46,62,80-83,100,110,115,120,126,142,160,171,188,191-192,196,199-200
+  s_14a6fb0d9f19b1::t_1c7e3cbc68e869 94-98
+apps/conductor-cli/src/commands/run.ts
+  s_14a6fb0d9f19b1::t_4d2cea1e2305ea 72
+  s_14a6fb0d9f19b1::t_caafd04aa9482c 74,88,99,110
+  s_14a6fb0d9f19b1::t_d6164893d52ec6 135
+  s_14a6fb0d9f19b1::t_01a779ef0a88f1 14
+apps/conductor-cli/src/commands/workspaces.ts
+  s_14a6fb0d9f19b1::t_4d2cea1e2305ea 123
+  s_14a6fb0d9f19b1::t_c30dd44a70c7b5 124
+apps/conductor-cli/src/commands/common.ts
+  s_14a6fb0d9f19b1::t_4d2cea1e2305ea 13
+apps/conductor-cli/README.md
+  s_14a6fb0d9f19b1::t_ebce602df10909 16-22,25-26,181-183
+  s_14a6fb0d9f19b1::t_cfe4c1546f6cd3 23-24
+apps/conductor-cli/src/pagination.ts
+  s_14a6fb0d9f19b1::t_2ab627bed6e6b3 7,23
+  s_14a6fb0d9f19b1::t_92c5d033e0977a 4-5,16,18-19,29,35
+apps/conductor-cli/src/commands/messages.ts
+  s_14a6fb0d9f19b1::t_d0f3fc95e3a3bf 176,209
+  s_14a6fb0d9f19b1::t_d6164893d52ec6 189
+  s_14a6fb0d9f19b1::t_3e95c7509bbbab 9-10,86,94-96
+packages/conductor-client/src/transport.ts
+  s_14a6fb0d9f19b1::t_6f0298f0c72bcd 288,296,301,303,306,326,334,348-357
+  s_14a6fb0d9f19b1::t_26b9f366b71f03 358-359
+apps/conductor-cli/src/output.ts
+  s_14a6fb0d9f19b1::t_a8c0c473ac53cd 196-201,203-205
+  s_14a6fb0d9f19b1::t_50fe067e001965 1,26,48,51,55,130,138,191-195,202,206
+  s_14a6fb0d9f19b1::t_fdbc26b27c850a 207
+apps/conductor-cli/test/pagination.test.ts
+  s_14a6fb0d9f19b1::t_fb29fa7ad1634e 3,6-9,25-28,43
+apps/conductor-cli/src/openapi.ts
+  s_14a6fb0d9f19b1::t_21064c8c35d08b 36-43,51,53
+scripts/conductor-cloud/fake-acceptance.ts
+  s_14a6fb0d9f19b1::t_6d6b14c8a82cd4 222-226
+  s_14a6fb0d9f19b1::t_b3749a632d83c5 17-18,20-22,203-221,227-238
+  s_14a6fb0d9f19b1::t_b39ccb8a7eed96 19,296-307
+apps/conductor-cli/test/input-output.test.ts
+  s_14a6fb0d9f19b1::t_0af888604aef94 10-16,78-92,94-99,181-199,201-211,213,215-224,235
+  s_14a6fb0d9f19b1::t_a8c0c473ac53cd 93,200,212,225-234
+scripts/conductor-cloud/build-release.test.ts
+  s_14a6fb0d9f19b1::t_70f622c3f8d426 7,13-24,29-31
+  s_14a6fb0d9f19b1::t_01a779ef0a88f1 25-28
+scripts/conductor-cloud/build-release.ts
+  s_14a6fb0d9f19b1::t_01a779ef0a88f1 93-94
+  s_14a6fb0d9f19b1::t_ebce602df10909 54-57,88-92,99,138-144,238-251
+  s_14a6fb0d9f19b1::t_9e53823066895e 252-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.12",
+  "base_commit_sha": "4dfbdc2748454c63e9e99f98caa8b1b9bc759d5a",
+  "prompts": {},
+  "sessions": {
+    "s_14a6fb0d9f19b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f5a00-61f3-7d42-9bf7-647458db7241",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <st199007@stud.uni-stuttgart.de>"
+    }
+  }
+}

@@ -14,7 +14,6 @@ function validEnv(
     LINEAR_ORGANIZATION_ID: "org-id",
     LINEAR_OWNER_USER_ID: "owner-id",
     CONDUCTOR_API_KEY: "conductor-key",
-    CONDUCTOR_PROJECT_ID: "project-id",
     ROUTING_MARKER_SIGNING_SECRET: SECRET_32,
     TOKEN_ENCRYPTION_KEY: SECRET_HEX,
     PUBLIC_BASE_URL: "https://agent.example.com",
@@ -50,7 +49,6 @@ describe("loadConfig", () => {
     expect(joined).toContain("LINEAR_ORGANIZATION_ID");
     expect(joined).toContain("LINEAR_OWNER_USER_ID");
     expect(joined).toContain("CONDUCTOR_API_KEY");
-    expect(joined).toContain("CONDUCTOR_PROJECT_ID");
     expect(joined).toContain("ROUTING_MARKER_SIGNING_SECRET");
     expect(joined).toContain("TOKEN_ENCRYPTION_KEY");
     expect(joined).toContain("PUBLIC_BASE_URL");

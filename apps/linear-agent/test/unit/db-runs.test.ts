@@ -26,6 +26,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "linear-owner",
       ownerConductorUserId: "conductor-owner",
       promptContext: "do the thing",
+      issueId: "issue-sid-40",
       issueIdentifier: "SID-40",
       now: 10,
     };
@@ -60,6 +61,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });
@@ -84,6 +86,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });
@@ -106,6 +109,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });
@@ -126,6 +130,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });
@@ -152,6 +157,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });
@@ -169,6 +175,7 @@ describe("RunsRepository", () => {
       ownerLinearUserId: "lu",
       ownerConductorUserId: "cu",
       promptContext: null,
+      issueId: null,
       issueIdentifier: null,
       now: 1,
     });

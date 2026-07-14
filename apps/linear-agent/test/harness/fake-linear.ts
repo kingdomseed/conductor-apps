@@ -147,6 +147,23 @@ export function startFakeLinear(identity: HarnessIdentity): FakeLinear {
       });
     }
 
+    if (query.includes("issueRepositorySuggestions")) {
+      const suggestions = script.repositorySuggestions ?? [
+        {
+          hostname: "github.com",
+          repositoryFullName: "jason-holt-digital/tome_keeper",
+          confidence: 0.98,
+        },
+      ];
+      return Response.json({
+        data: {
+          issueRepositorySuggestions: {
+            suggestions,
+          },
+        },
+      });
+    }
+
     if (query.includes("agentSessionUpdate")) {
       const sessionId = String(variables.id ?? "");
       const input = asJsonRecord(variables.input);

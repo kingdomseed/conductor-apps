@@ -25,6 +25,7 @@ function seedRun(db: Database): void {
     ownerLinearUserId: "lu",
     ownerConductorUserId: "cu",
     promptContext: null,
+    issueId: null,
     issueIdentifier: null,
     now: 1,
   });

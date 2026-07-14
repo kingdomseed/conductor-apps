@@ -2,6 +2,7 @@ import type { ZodError, ZodType } from "zod";
 import {
   type ConductorIdentity,
   type ConductorMessage,
+  type ConductorProject,
   type ConductorSessionStatus,
   type ConductorTranscriptMessage,
   type ConductorWorkspace,
@@ -9,6 +10,7 @@ import {
   type ConductorWorkspaceStatus,
   conductorIdentitySchema,
   conductorMessageSchema,
+  conductorProjectsPageSchema,
   conductorSessionMessagesPageSchema,
   conductorSessionStatusSchema,
   conductorWorkspaceReferenceSchema,
@@ -104,6 +106,12 @@ export class ConductorClient {
     const operation = "Conductor identity read";
     const body = await this.#requestJson(operation, "/me");
     return parseWithSchema(operation, conductorIdentitySchema, body);
+  }
+
+  async listProjects(): Promise<ConductorProject[]> {
+    const operation = "Conductor projects list";
+    const body = await this.#requestJson(operation, "/v0/projects");
+    return parseWithSchema(operation, conductorProjectsPageSchema, body).data;
   }
 
   async createWorkspace(input: CreateWorkspaceInput): Promise<ConductorWorkspace> {

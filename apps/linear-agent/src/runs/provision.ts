@@ -3,6 +3,7 @@ import { highestSessionIndex } from "@conductor-apps/conductor-client";
 import type { Run } from "../domain/types.ts";
 import { buildInitialPrompt } from "../prompt/normalize.ts";
 import { isTerminalPhase } from "./owner.ts";
+import { resolveConductorProjectId } from "./project-routing.ts";
 import {
   recoverTargetFromLinear,
   routingUrlForRun,
@@ -252,8 +253,9 @@ async function provisionRunExclusive(
             break;
           }
           case "reserved": {
+            const projectId = await resolveConductorProjectId(ctx, run);
             const createInput: { projectId: string; branch?: string } = {
-              projectId: ctx.config.conductorProjectId,
+              projectId,
             };
             if (ctx.config.conductorBranch !== undefined) {
               createInput.branch = ctx.config.conductorBranch;

@@ -12,10 +12,31 @@ import {
 describe("scenario: happy path", () => {
   test("created → thought → workspace → link → prompt → response → complete", async () => {
     const publicBaseUrl = "https://agent.example.com";
+    const tomeKeeperProjectId = randomUUID();
     const harness = await startScenarioHarness({
+      identity: { projectId: tomeKeeperProjectId },
       extras: { PUBLIC_BASE_URL: publicBaseUrl },
       script: {
         createDelayMs: 5,
+        conductorProjects: [
+          {
+            id: "mythic-project",
+            name: "MythicGME2e",
+            gitRemote: "https://github.com/jason-holt-digital/mythicgme2e",
+          },
+          {
+            id: tomeKeeperProjectId,
+            name: "tome_keeper",
+            gitRemote: "https://github.com/jason-holt-digital/tome_keeper",
+          },
+        ],
+        repositorySuggestions: [
+          {
+            hostname: "github.com",
+            repositoryFullName: "jason-holt-digital/tome_keeper",
+            confidence: 0.98,
+          },
+        ],
         workspaceStatuses: [
           {
             workspaceId: "ws-scenario-1",
@@ -70,6 +91,7 @@ describe("scenario: happy path", () => {
     expect(run?.workspaceId).toBe(harness.identity.workspaceId);
     expect(run?.conductorSessionId).toBe(harness.identity.sessionId);
     expect(run?.conductorDeepLink).toBe(harness.identity.deepLink);
+    expect(run?.issueId).toBe("issue-tom-65");
     expect(run?.issueIdentifier).toBe("TOM-65");
     expect(run?.createCalls).toBe(1);
 

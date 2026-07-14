@@ -60,7 +60,6 @@ export function buildTestEnv(input: {
     LINEAR_ORGANIZATION_ID: input.identity.organizationId,
     LINEAR_OWNER_USER_ID: input.identity.ownerLinearUserId,
     CONDUCTOR_API_KEY: TEST_SECRETS.conductorApiKey,
-    CONDUCTOR_PROJECT_ID: input.identity.projectId,
     ROUTING_MARKER_SIGNING_SECRET: TEST_SECRETS.routingMarkerSigningSecret,
     TOKEN_ENCRYPTION_KEY: TEST_SECRETS.tokenEncryptionKey,
     PUBLIC_BASE_URL: input.publicBaseUrl,

@@ -65,6 +65,18 @@ export type FakeTranscriptMessage = {
   receivedAt: string;
 };
 
+export type FakeConductorProject = {
+  id: string;
+  name: string;
+  gitRemote: string;
+};
+
+export type FakeRepositorySuggestion = {
+  repositoryFullName: string;
+  hostname: string;
+  confidence: number;
+};
+
 export type ScenarioScript = {
   workspaceStatuses?: FakeWorkspaceStatus[];
   sessionStatuses?: FakeSessionStatus[];
@@ -77,6 +89,10 @@ export type ScenarioScript = {
   readyAfterStatusReads?: number;
   /** Current Agent Session readback for launch-validity gate. */
   currentAgentSession?: FakeAgentSession | null;
+  /** Projects visible through the Conductor API. */
+  conductorProjects?: FakeConductorProject[];
+  /** Linear issueRepositorySuggestions response. */
+  repositorySuggestions?: FakeRepositorySuggestion[];
   /** External links already on the Agent Session (marker recovery). */
   externalLinks?: Array<{ label: string; url: string }>;
   /** Force GraphQL to reject the first N requests with HTTP 401. */

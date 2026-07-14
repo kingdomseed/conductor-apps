@@ -25,6 +25,18 @@ export const conductorWorkspaceSchema = z.object({
   deepLink: z.string().min(1),
 });
 
+export const conductorProjectSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  gitRemote: z.string().min(1),
+});
+
+export const conductorProjectsPageSchema = z.object({
+  data: z.array(conductorProjectSchema),
+  offset: z.number().finite(),
+  hasMore: z.boolean(),
+});
+
 export const conductorWorkspaceReferenceSchema = z.object({
   id: z.string().min(1),
   name: nullableString,
@@ -144,6 +156,8 @@ export const conductorFinalAnswerContentSchema = z.object({
 });
 
 export type ConductorIdentity = z.infer<typeof conductorIdentitySchema>;
+export type ConductorProject = z.infer<typeof conductorProjectSchema>;
+export type ConductorProjectsPage = z.infer<typeof conductorProjectsPageSchema>;
 export type ConductorWorkspace = z.infer<typeof conductorWorkspaceSchema>;
 export type ConductorWorkspaceReference = {
   workspaceId: string;

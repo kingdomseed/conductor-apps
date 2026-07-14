@@ -39,7 +39,6 @@ function stubConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     linearOrganizationId: "org-override-1",
     linearOwnerUserId: "owner",
     conductorApiKey: "ckey",
-    conductorProjectId: "proj",
     routingMarkerSigningSecret: "r".repeat(32),
     tokenEncryptionKey: TOKEN_KEY,
     publicBaseUrl: "https://agent.example.com",

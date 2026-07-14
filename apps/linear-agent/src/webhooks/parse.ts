@@ -28,6 +28,7 @@ export function parseAgentSessionEvent(body: unknown): ParsedAgentSessionEvent |
     webhookTimestamp: event.webhookTimestamp,
     agentSessionId: event.agentSession.id,
     creatorId: event.agentSession.creatorId,
+    issueId: event.agentSession.issueId,
     issueIdentifier: event.agentSession.issue?.identifier ?? null,
     promptContext: event.promptContext,
   };

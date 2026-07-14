@@ -11,6 +11,7 @@ type RunRow = {
   workspace_id: string | null;
   conductor_session_id: string | null;
   conductor_deep_link: string | null;
+  issue_id: string | null;
   issue_identifier: string | null;
   prompt_context: string | null;
   create_calls: number;
@@ -25,6 +26,7 @@ export type ClaimRunInput = {
   ownerLinearUserId: string;
   ownerConductorUserId: string;
   promptContext: string | null;
+  issueId: string | null;
   issueIdentifier: string | null;
   now: number;
 };
@@ -66,8 +68,8 @@ export class RunsRepository {
           INSERT INTO runs (
             organization_id, agent_session_id, phase,
             owner_linear_user_id, owner_conductor_user_id,
-            prompt_context, issue_identifier, created_at, updated_at
-          ) VALUES (?, ?, 'claimed', ?, ?, ?, ?, ?, ?)
+            prompt_context, issue_id, issue_identifier, created_at, updated_at
+          ) VALUES (?, ?, 'claimed', ?, ?, ?, ?, ?, ?, ?)
         `,
         )
         .run(
@@ -76,6 +78,7 @@ export class RunsRepository {
           input.ownerLinearUserId,
           input.ownerConductorUserId,
           input.promptContext,
+          input.issueId,
           input.issueIdentifier,
           input.now,
           input.now,
@@ -337,6 +340,7 @@ function mapRun(row: RunRow): Run {
     workspaceId: row.workspace_id,
     conductorSessionId: row.conductor_session_id,
     conductorDeepLink: row.conductor_deep_link,
+    issueId: row.issue_id,
     issueIdentifier: row.issue_identifier,
     promptContext: row.prompt_context,
     createCalls: row.create_calls,

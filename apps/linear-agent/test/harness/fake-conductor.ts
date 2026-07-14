@@ -63,6 +63,20 @@ export function startFakeConductor(identity: HarnessIdentity): FakeConductor {
         });
       }
 
+      if (request.method === "GET" && url.pathname === "/v0/projects") {
+        return Response.json({
+          data: script.conductorProjects ?? [
+            {
+              id: identity.projectId,
+              name: "tome_keeper",
+              gitRemote: "https://github.com/jason-holt-digital/tome_keeper",
+            },
+          ],
+          offset: 0,
+          hasMore: false,
+        });
+      }
+
       if (request.method === "POST" && url.pathname === "/v0/workspaces") {
         if (script.createWorkspaceGate !== undefined) {
           await script.createWorkspaceGate.wait();

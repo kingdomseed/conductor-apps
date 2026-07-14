@@ -9,6 +9,8 @@ export {
 export {
   type ConductorIdentity,
   type ConductorMessage,
+  type ConductorProject,
+  type ConductorProjectsPage,
   type ConductorSessionMessagesPage,
   type ConductorSessionStatus,
   type ConductorTranscriptMessage,
@@ -22,6 +24,8 @@ export {
   conductorLifecycleStepSchema,
   conductorMessageSchema,
   conductorMessageStateSchema,
+  conductorProjectSchema,
+  conductorProjectsPageSchema,
   conductorSessionMessagesPageSchema,
   conductorSessionStatusSchema,
   conductorSessionStatusValueSchema,

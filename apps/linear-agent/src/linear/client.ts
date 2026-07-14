@@ -2,11 +2,13 @@ import { type ZodError, type ZodType, z } from "zod";
 import {
   type LinearAgentSession,
   type LinearExternalLink,
+  type LinearRepositorySuggestion,
   type LinearViewerIdentity,
   linearAgentActivityCreateResultSchema,
   linearAgentSessionLinksSchema,
   linearAgentSessionSchema,
   linearGraphqlResponseSchema,
+  linearRepositorySuggestionsSchema,
   linearViewerIdentitySchema,
 } from "./schemas.ts";
 
@@ -66,6 +68,11 @@ export type AttachExternalUrlInput = {
   agentSessionId: string;
   label: string;
   url: string;
+};
+
+export type CandidateRepositoryInput = {
+  hostname: string;
+  repositoryFullName: string;
 };
 
 function summarizeZodError(error: ZodError): string {
@@ -193,6 +200,39 @@ export class LinearClient {
       );
     }
     return parsed.externalLinks;
+  }
+
+  async suggestRepositories(input: {
+    issueId: string;
+    agentSessionId: string;
+    candidateRepositories: CandidateRepositoryInput[];
+  }): Promise<LinearRepositorySuggestion[]> {
+    const operation = "Linear issue repository suggestions";
+    const data = await this.#graphql(operation, {
+      query: `
+        query ConductorAppsIssueRepositorySuggestions(
+          $issueId: String!
+          $agentSessionId: String!
+          $candidateRepositories: [CandidateRepository!]!
+        ) {
+          issueRepositorySuggestions(
+            issueId: $issueId
+            agentSessionId: $agentSessionId
+            candidateRepositories: $candidateRepositories
+          ) {
+            suggestions {
+              repositoryFullName
+              hostname
+              confidence
+            }
+          }
+        }
+      `,
+      variables: input,
+    });
+
+    return parseWithSchema(operation, linearRepositorySuggestionsSchema, data)
+      .issueRepositorySuggestions.suggestions;
   }
 
   async attachExternalUrl(input: AttachExternalUrlInput): Promise<void> {

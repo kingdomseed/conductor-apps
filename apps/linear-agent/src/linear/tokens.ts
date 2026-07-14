@@ -5,6 +5,7 @@ import type {
 } from "../db/installations.ts";
 import {
   type AttachExternalUrlInput,
+  type CandidateRepositoryInput,
   type CreateActivityInput,
   LinearApiError,
   LinearClient,
@@ -13,6 +14,7 @@ import { refreshAccessToken } from "./oauth.ts";
 import type {
   LinearAgentSession,
   LinearExternalLink,
+  LinearRepositorySuggestion,
   LinearViewerIdentity,
 } from "./schemas.ts";
 
@@ -70,6 +72,14 @@ export class AuthRetryLinearClient {
     return this.#withAuthRetry((client) =>
       client.readAgentSessionExternalLinks(agentSessionId),
     );
+  }
+
+  async suggestRepositories(input: {
+    issueId: string;
+    agentSessionId: string;
+    candidateRepositories: CandidateRepositoryInput[];
+  }): Promise<LinearRepositorySuggestion[]> {
+    return this.#withAuthRetry((client) => client.suggestRepositories(input));
   }
 
   async attachExternalUrl(input: AttachExternalUrlInput): Promise<void> {

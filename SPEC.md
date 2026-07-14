@@ -206,7 +206,6 @@ LINEAR_WEBHOOK_SIGNING_SECRET
 LINEAR_ORGANIZATION_ID
 LINEAR_OWNER_USER_ID
 CONDUCTOR_API_KEY
-CONDUCTOR_PROJECT_ID          # REQUIRED — no default project id (audit fix)
 ROUTING_MARKER_SIGNING_SECRET # ≥ 32 bytes
 TOKEN_ENCRYPTION_KEY          # ≥ 32 bytes; encrypts Linear tokens at rest
 PUBLIC_BASE_URL               # https:// required outside loopback
@@ -217,6 +216,11 @@ Optional: `PORT`, `DB_PATH`, poll/timeout tunables, `CONDUCTOR_BRANCH` (test onl
 
 - Validate `CONDUCTOR_API_KEY` via `GET /me` at startup; require `authMethod:
   "api-key"`; store the returned Conductor user id as the owner binding.
+- Route each new Linear issue to a Conductor project by listing Conductor
+  projects, sending their Git remotes as candidates to Linear's
+  `issueRepositorySuggestions(issueId, agentSessionId, candidateRepositories)`,
+  and creating the workspace in the top matching project. Never fall back to a
+  global default project.
 - **Token refresh (audit P0):** before every Linear API call, if `expires_at` is
   within 5 minutes, refresh with `refresh_token` and persist the new bundle. On
   refresh failure, dead-letter gracefully with a visible error activity and a

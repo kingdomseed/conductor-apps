@@ -1,0 +1,151 @@
+.agents/skills/ask-matt/SKILL.md
+  s_21f53fe207cc91::t_af16755325825d 1-76
+.agents/skills/code-review/SKILL.md
+  s_21f53fe207cc91::t_cedf11249e2992 1-89
+.agents/skills/codebase-design/DEEPENING.md
+  s_21f53fe207cc91::t_d7ecb827f649ae 1-37
+.agents/skills/codebase-design/DESIGN-IT-TWICE.md
+  s_21f53fe207cc91::t_5fa4ed168baa07 1-44
+.agents/skills/codebase-design/SKILL.md
+  s_21f53fe207cc91::t_82cd9f4a04ee6f 1-114
+.agents/skills/diagnosing-bugs/SKILL.md
+  s_21f53fe207cc91::t_db5ff0e5939e85 1-134
+.agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh
+  s_21f53fe207cc91::t_8bd18f231d3c89 1-41
+.agents/skills/domain-modeling/ADR-FORMAT.md
+  s_21f53fe207cc91::t_4f183b76ae6a92 1-47
+.agents/skills/domain-modeling/CONTEXT-FORMAT.md
+  s_21f53fe207cc91::t_79987f32419323 1-60
+.agents/skills/domain-modeling/SKILL.md
+  s_21f53fe207cc91::t_ff26739c91b9a3 1-74
+.agents/skills/grill-me/SKILL.md
+  s_21f53fe207cc91::t_32300fd1dd1920 1-7
+.agents/skills/grill-with-docs/SKILL.md
+  s_21f53fe207cc91::t_febfb43a8e70bd 1-7
+.agents/skills/grilling/SKILL.md
+  s_21f53fe207cc91::t_69882e6cdd80db 1-12
+.agents/skills/handoff/SKILL.md
+  s_21f53fe207cc91::t_ee38caa7e06b3a 1-16
+.agents/skills/implement/SKILL.md
+  s_21f53fe207cc91::t_753b2ca05b70a6 1-15
+.agents/skills/improve-codebase-architecture/HTML-REPORT.md
+  s_21f53fe207cc91::t_d653851585d3bd 1-123
+.agents/skills/improve-codebase-architecture/SKILL.md
+  s_21f53fe207cc91::t_1203b43c94cd50 1-66
+.agents/skills/prototype/LOGIC.md
+  s_21f53fe207cc91::t_c2f7e811adde0d 1-79
+.agents/skills/prototype/SKILL.md
+  s_21f53fe207cc91::t_ea43996b31efd6 1-30
+.agents/skills/prototype/UI.md
+  s_21f53fe207cc91::t_6e51a6728e3fe0 1-112
+.agents/skills/research/SKILL.md
+  s_21f53fe207cc91::t_010f7c3ff985d3 1-12
+.agents/skills/setup-matt-pocock-skills/SKILL.md
+  s_21f53fe207cc91::t_1ec38753496f5f 1-127
+.agents/skills/setup-matt-pocock-skills/domain.md
+  s_21f53fe207cc91::t_e5acd434e58076 1-51
+.agents/skills/setup-matt-pocock-skills/issue-tracker-github.md
+  s_21f53fe207cc91::t_0fbb89d384d8f2 1-45
+.agents/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md
+  s_21f53fe207cc91::t_6ca786d76bfa45 1-46
+.agents/skills/setup-matt-pocock-skills/issue-tracker-local.md
+  s_21f53fe207cc91::t_2019a93db64715 1-30
+.agents/skills/setup-matt-pocock-skills/triage-labels.md
+  s_21f53fe207cc91::t_d69eb60c2910ce 1-15
+.agents/skills/simplify-code-isomorphically/SKILL.md
+  s_ebe4dbba1d6021::t_29354ed5176f9e 1-222
+.agents/skills/simplify-code-isomorphically/agents/openai.yaml
+  s_21898373643195::t_3ca6b0c89a4d2a 1-9
+.agents/skills/simplify-code-isomorphically/assets/refactor-pencil-small.svg
+  s_21898373643195::t_1979979e541bf8 1-3
+.agents/skills/simplify-code-isomorphically/references/de-effect.md
+  s_21898373643195::t_1df5ac723eb739 1-168
+.agents/skills/simplify-code-isomorphically/references/de-layer.md
+  s_21898373643195::t_983fa592f454cd 1-116
+.agents/skills/simplify-code-isomorphically/references/de-prop.md
+  s_21898373643195::t_a2ab0c7b9387b0 1-404
+.agents/skills/simplify-code-isomorphically/references/de-render.md
+  s_21898373643195::t_f4bff5b64a9ad5 1-118
+.agents/skills/simplify-code-isomorphically/references/de-repeat.md
+  s_21898373643195::t_1239f3c70bee94 1-372
+.agents/skills/simplify-code-isomorphically/references/de-selector.md
+  s_21898373643195::t_2c07581d69094b 1-124
+.agents/skills/simplify-code-isomorphically/references/de-slop-and-de-smell.md
+  s_21898373643195::t_7ef20ea3b1a740 1-347
+.agents/skills/simplify-code-isomorphically/references/de-state.md
+  s_21898373643195::t_c322bc13277fea 1-120
+.agents/skills/simplify-code-isomorphically/references/de-type.md
+  s_21898373643195::t_9d18acff8e5995 1-132
+.agents/skills/simplify-code-isomorphically/references/guidance-examples.md
+  s_21898373643195::t_e5c6fa37b417cb 1-455
+.agents/skills/simplify-code-isomorphically/scripts/smell_scan.py
+  s_21898373643195::t_be3e75044147ef 1-452
+.agents/skills/tdd/SKILL.md
+  s_21f53fe207cc91::t_1bb957276a65d3 1-36
+.agents/skills/tdd/mocking.md
+  s_21f53fe207cc91::t_5ec0f595310f22 1-59
+.agents/skills/tdd/tests.md
+  s_21f53fe207cc91::t_a42277154d0387 1-77
+.agents/skills/teach/GLOSSARY-FORMAT.md
+  s_21f53fe207cc91::t_ab06d852541731 1-35
+.agents/skills/teach/LEARNING-RECORD-FORMAT.md
+  s_21f53fe207cc91::t_4df9951d10f4cc 1-46
+.agents/skills/teach/MISSION-FORMAT.md
+  s_21f53fe207cc91::t_74bc2c30723bdd 1-31
+.agents/skills/teach/RESOURCES-FORMAT.md
+  s_21f53fe207cc91::t_15f444376d74c9 1-32
+.agents/skills/teach/SKILL.md
+  s_21f53fe207cc91::t_64ba03cc85aeb2 1-140
+.agents/skills/to-spec/SKILL.md
+  s_21f53fe207cc91::t_18d19d6a12d979 1-75
+.agents/skills/to-tickets/SKILL.md
+  s_21f53fe207cc91::t_ce05e7c9876423 1-112
+.agents/skills/triage/AGENT-BRIEF.md
+  s_21f53fe207cc91::t_0869a0eae99a8e 1-207
+.agents/skills/triage/OUT-OF-SCOPE.md
+  s_21f53fe207cc91::t_63ce08a86bb238 1-105
+.agents/skills/triage/SKILL.md
+  s_21f53fe207cc91::t_28296c304ba6fb 1-112
+.agents/skills/wayfinder/SKILL.md
+  s_21f53fe207cc91::t_e43e74c9323485 1-127
+.agents/skills/writing-great-skills/GLOSSARY.md
+  s_21f53fe207cc91::t_f01695a820c980 1-201
+.agents/skills/writing-great-skills/SKILL.md
+  s_21f53fe207cc91::t_e3d4c71a01fe1e 1-83
+.agents/skills/INSTALL.md
+  s_21f53fe207cc91::t_8468d743199c86 1-41
+.agents/skills/subagent-orchestrator/SKILL.md
+  s_21f53fe207cc91::t_c95c2f86820615 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.13",
+  "base_commit_sha": "d4883e811947518ae3357e09e40dcb86f654915c",
+  "prompts": {},
+  "sessions": {
+    "s_21898373643195": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4c72-0f0f-7f92-818d-a03bb95323cb",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_21f53fe207cc91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f38b2-b435-7ad3-b9e2-6ad0505034d2",
+        "model": "gpt-5.5"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    },
+    "s_ebe4dbba1d6021": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f4cee-29b4-7ea1-8ef5-cb9756fa722f",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}

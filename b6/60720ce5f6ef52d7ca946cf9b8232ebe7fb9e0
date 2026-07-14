@@ -1,0 +1,75 @@
+SPEC.md
+  s_86e71e8f67b378::t_c4e81aa0665cc9 219-223
+apps/linear-agent/README.md
+  s_86e71e8f67b378::t_5400ad44c8060c 9,129,138
+apps/linear-agent/src/db/migrations/003_run_issue_id.sql
+  s_86e71e8f67b378::t_76161243dacf8a 1-2
+apps/linear-agent/src/db/runs.ts
+  s_86e71e8f67b378::t_dd4778012c3a19 14,29,71-72,81,343
+apps/linear-agent/src/domain/types.ts
+  s_86e71e8f67b378::t_c792cae46daa02 13
+apps/linear-agent/src/linear/client.ts
+  s_86e71e8f67b378::t_3c5465cb7899f7 5,11,73-77,205-237
+apps/linear-agent/src/linear/schemas.ts
+  s_86e71e8f67b378::t_0992aba5b0fe89 80-91,139
+apps/linear-agent/src/linear/tokens.ts
+  s_86e71e8f67b378::t_48c9dd06365141 8,17,77-84
+apps/linear-agent/src/runs/created.ts
+  s_86e71e8f67b378::t_3c278003f9cae5 98
+apps/linear-agent/src/runs/project-routing.ts
+  s_86e71e8f67b378::t_5dcd72d7213fa5 1-98
+apps/linear-agent/src/runs/provision.ts
+  s_86e71e8f67b378::t_946005f10c7453 6,256,258
+apps/linear-agent/src/webhooks/parse.ts
+  s_86e71e8f67b378::t_c5acc72c016633 31
+apps/linear-agent/src/webhooks/schemas.ts
+  s_86e71e8f67b378::t_5db2b731964ae1 50,80,93,110
+apps/linear-agent/test/harness/fake-conductor.ts
+  s_86e71e8f67b378::t_1a13a836b03b6f 66-79
+apps/linear-agent/test/harness/fake-linear.ts
+  s_86e71e8f67b378::t_062ef5da0f51fa 150-166
+apps/linear-agent/test/harness/types.ts
+  s_86e71e8f67b378::t_c8f5346417e576 68-79,92-95
+apps/linear-agent/test/harness/webhook.ts
+  s_86e71e8f67b378::t_46e70756ab66a7 10,55
+apps/linear-agent/test/scenarios/happy-path.test.ts
+  s_86e71e8f67b378::t_0b3122de98f9e2 15,17,21-39,94
+apps/linear-agent/test/scenarios/missing-env.test.ts
+  s_86e71e8f67b378::t_417f7eefb985ec 44
+apps/linear-agent/test/unit/db-runs.test.ts
+  s_86e71e8f67b378::t_9049748da2a555 29,64,89,112,133,160,178
+apps/linear-agent/test/unit/db-turns.test.ts
+  s_86e71e8f67b378::t_67484553fb8b4d 28
+apps/linear-agent/test/unit/http-webhook.test.ts
+  s_86e71e8f67b378::t_079efba3a23b61 201,270,295,314,335,359,388,436,489
+apps/linear-agent/test/unit/owner-binding.test.ts
+  s_86e71e8f67b378::t_6ca48e2f24554f 32
+apps/linear-agent/test/unit/provision-target.test.ts
+  s_86e71e8f67b378::t_08de72cd9571cb 71,190
+apps/linear-agent/test/unit/recovery-boot.test.ts
+  s_86e71e8f67b378::t_57dae66b4bdcb5 102
+apps/linear-agent/test/unit/webhook-parse.test.ts
+  s_86e71e8f67b378::t_d953e97a61db97 16,32,67,107,143
+packages/conductor-client/src/client.ts
+  s_86e71e8f67b378::t_93a56a301924f5 5,13,111-116
+packages/conductor-client/src/index.ts
+  s_86e71e8f67b378::t_cab45b07642b81 12-13,27-28
+packages/conductor-client/src/schemas.ts
+  s_86e71e8f67b378::t_0d69f41a21a1e3 28-39,159-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "b660720ce5f6ef52d7ca946cf9b8232ebe7fb9e0",
+  "prompts": {},
+  "sessions": {
+    "s_86e71e8f67b378": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019f5f8d-cd92-7b93-b949-fa8d9a84e852",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "Jason Holt <jason@jasonholtdigital.com>"
+    }
+  }
+}
